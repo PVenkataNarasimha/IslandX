@@ -9,3 +9,6 @@ artifacts/
 
 # Local notes for development sessions (describes the developer's PC); not published.
 HANDOFF.md
+
+# Local environment files may hold secrets.
+.env*
