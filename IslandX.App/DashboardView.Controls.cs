@@ -298,6 +298,47 @@ public partial class DashboardView
             ShortcutTiles.Children.Add(tile);
         }
         ShortcutTiles.Visibility = Vis(ShortcutTiles.Children.Count > 0);
+        FitShortcuts();
+    }
+
+    void ShortcutArea_SizeChanged(object sender, SizeChangedEventArgs e) => FitShortcuts();
+
+    /// <summary>
+    /// Sizes the shortcut tiles so all of them fit the space below the quick tiles, without scrolling:
+    /// up to 50 px tall in 4 columns; with more shortcuts, more columns and shorter tiles; when space
+    /// is very short, icons only (the name stays in the tooltip and for screen readers).
+    /// </summary>
+    void FitShortcuts()
+    {
+        int n = ShortcutTiles.Children.Count;
+        double height = ShortcutArea.ActualHeight;
+        if (n == 0 || height <= 0)
+        {
+            return;
+        }
+        const double Gap = 4, Tallest = 50, Shortest = 26, WithLabel = 40;
+        int columns = 4;
+        double tile = 0;
+        for (; columns <= 8; columns++)
+        {
+            int rows = (n + columns - 1) / columns;
+            tile = Math.Min(Tallest, height / rows - Gap);
+            if (tile >= WithLabel || columns == 8)
+            {
+                break;
+            }
+        }
+        columns = Math.Min(columns, 8);
+        tile = Math.Max(Shortest, Math.Floor(tile));
+        ShortcutTiles.Columns = columns;
+        foreach (var child in ShortcutTiles.Children.OfType<Button>())
+        {
+            child.Height = tile;
+            if (child.Content is Grid { Children: [StackPanel { Children: [_, TextBlock label] }] })
+            {
+                label.Visibility = Vis(tile >= WithLabel - 6);
+            }
+        }
     }
 
     // Brightness

@@ -29,6 +29,7 @@ public partial class App : Application
     IslandWindow? _island;
     TrayIcon? _tray;
     SettingsStore? _store;
+    DateTime _settingsStamp; // When settings.json was last read or written by this instance.
     ThemeLibrary? _themes;
     IslandSettings _settings = new();
     SettingsWindow? _settingsWindow;
@@ -99,6 +100,7 @@ public partial class App : Application
         {
             _store.Save(_settings); // A starting file the user can edit, or the old one brought up to date.
         }
+        _settingsStamp = SettingsStamp();
 
         _island = new IslandWindow();
         // The tray first: applying settings can already report a shortcut conflict through it.
@@ -220,9 +222,19 @@ public partial class App : Application
     void SaveNow()
     {
         _saveTimer.Stop();
+        // Another program wrote the file since we last read it (an editor, or another IslandX: during an
+        // update the closing old version and the starting new one overlap). Theirs is newer: take it
+        // instead of overwriting it.
+        if (SettingsStamp() != _settingsStamp)
+        {
+            Log("settings.json changed outside this IslandX; reloading it instead of saving over it.");
+            ReloadSettings();
+            return;
+        }
         try
         {
             _store!.Save(_settings);
+            _settingsStamp = SettingsStamp();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -259,6 +271,7 @@ public partial class App : Application
     void ReloadSettings()
     {
         var loaded = _store!.Load();
+        _settingsStamp = SettingsStamp();
         if (loaded.Error is not null)
         {
             ReportSettingsError(loaded.Error); // Keep the current settings.
@@ -273,6 +286,8 @@ public partial class App : Application
         _updates?.ApplySettings(_settings);
         _settingsVm?.Reload(_settings);
     }
+
+    DateTime SettingsStamp() => File.GetLastWriteTimeUtc(_store!.FilePath);
 
     static bool SameSettings(IslandSettings a, IslandSettings b) =>
         JsonSerializer.Serialize(a, IslandJson.Options) == JsonSerializer.Serialize(b, IslandJson.Options);

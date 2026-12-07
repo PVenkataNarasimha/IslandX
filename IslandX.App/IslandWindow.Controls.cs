@@ -135,7 +135,6 @@ public partial class IslandWindow
         d.SetDeviceNames(null, null);
         ShowDeviceNames(generation);
 
-        d.ControlsScroll.ScrollToTop();
         d.SetBrightness(null, []);
         _controlsRadiosShown = _s.ControlsRadios;
         _radiosLoading = _controlsRadiosShown;

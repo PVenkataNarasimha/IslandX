@@ -573,8 +573,9 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource Panel}">
-                    <ScrollViewer x:Name="ControlsScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
-                        <StackPanel>
+                    <!-- Fits without scrolling: shrinks a little when several displays are listed. -->
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top">
+                        <StackPanel Width="214">
                             <DockPanel>
                                 <TextBlock Style="{StaticResource Label}" Text="SOUND" Margin="0,0,8,0" />
                                 <TextBlock x:Name="OutputName" Style="{StaticResource Small}" FontSize="10.5" TextTrimming="CharacterEllipsis" TextAlignment="Right" />
@@ -600,7 +601,7 @@
                             <TextBlock Style="{StaticResource Label}" Text="BRIGHTNESS" />
                             <StackPanel x:Name="BrightnessRows" Margin="0,4,0,0" />
                         </StackPanel>
-                    </ScrollViewer>
+                    </Viewbox>
                 </Border>
                 <Border Grid.Column="1" Style="{StaticResource Panel}">
                     <Grid>
@@ -609,9 +610,10 @@
                             <UniformGrid x:Name="QuickTiles" DockPanel.Dock="Top" Columns="3" />
                             <TextBlock x:Name="RadioNote" DockPanel.Dock="Top" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="2,0,0,6" Visibility="Collapsed" />
                             <!-- Shortcuts open Windows' own page or tool, marked with an arrow: Windows has no app switch for these. -->
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <!-- Tiles size themselves to fit this space (no scrolling). -->
+                            <Grid x:Name="ShortcutArea" SizeChanged="ShortcutArea_SizeChanged">
                                 <UniformGrid x:Name="ShortcutTiles" Columns="4" VerticalAlignment="Top" />
-                            </ScrollViewer>
+                            </Grid>
                         </DockPanel>
                         <DockPanel x:Name="QuickDetailPanel" Visibility="Collapsed">
                             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
@@ -632,7 +634,7 @@
                                     <TextBlock x:Name="PasswordHint" Style="{StaticResource Small}" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" />
                                 </Grid>
                             </DockPanel>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False">
                                 <StackPanel x:Name="DetailList" />
                             </ScrollViewer>
                         </DockPanel>
