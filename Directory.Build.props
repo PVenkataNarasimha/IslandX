@@ -1,0 +1,13 @@
+﻿<Project>
+  <!-- Shared by every C# project in the solution. -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>0.15.5</Version>
+    <Product>IslandX</Product>
+    <Description>IslandX - Dynamic Island for Windows</Description>
+    <Copyright>IslandX</Copyright>
+  </PropertyGroup>
+</Project>

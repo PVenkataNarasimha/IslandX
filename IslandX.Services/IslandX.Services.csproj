@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windows integrations. The Windows 10 SDK target (19041) gives the WinRT media session and radio APIs.
+       System.Management (Microsoft) is only for the built-in screen's brightness (WMI). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <!-- Built against the Windows 11 22H2 SDK (Focus state); still runs on Windows 10 2004. -->
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\IslandX.Core\IslandX.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="11.0.0" />
+  </ItemGroup>
+</Project>

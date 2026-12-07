@@ -1,0 +1,223 @@
+namespace IslandX.Core;
+
+public enum Anchor { Center, Left, Right }
+
+public enum ExpandTrigger { HoverAndClick, Click, Hover }
+
+/// <summary>System follows Windows' "Animation effects" setting; Off changes size instantly.</summary>
+public enum MotionPreference { System, Full, Reduced, Off }
+
+/// <summary>
+/// Everything IslandX stores in settings.json. Sizes are in DIPs (1/96 inch),
+/// so they look the same at every display scale. Defaults and ranges match
+/// the C++ version. "Start with Windows" is not here: the registry Run key
+/// is its only source of truth.
+/// </summary>
+public sealed class IslandSettings
+{
+    public const string PrimaryMonitor = "primary";
+
+    /// <summary>Follow the monitor of the window in front.</summary>
+    public const string ActiveMonitor = "active";
+
+    // Position
+    public Anchor Anchor { get; set; } = Anchor.Center;
+    public int OffsetX { get; set; }
+    public int OffsetY { get; set; } = 8;
+
+    /// <summary>"primary", "active", or a display device name such as \\.\DISPLAY2.</summary>
+    public string Monitor { get; set; } = PrimaryMonitor;
+
+    /// <summary>Drag the compact island to move it; the new offsets are saved.</summary>
+    public bool AllowDrag { get; set; }
+
+    // Fullscreen and games
+    public bool HideInFullscreen { get; set; } = true;
+
+    /// <summary>Program file names (e.g. "valorant.exe") that hide the island while they are in front.</summary>
+    public List<string> ExcludedApps { get; set; } = [];
+
+    // Appearance
+    public IslandTheme Theme { get; set; } = ThemePresets.Default();
+
+    // Interaction
+    public ExpandTrigger Trigger { get; set; } = ExpandTrigger.HoverAndClick;
+    public int HoverDelayMs { get; set; } = 180;
+    public int CollapseDelayMs { get; set; } = 450;
+
+    // Keyboard shortcuts ("" = off)
+    public string ToggleHotkey { get; set; } = "Ctrl+Alt+I";
+    public string VisibilityHotkey { get; set; } = "Ctrl+Alt+Shift+I";
+
+    // Animation
+    /// <summary>1 = normal, 2 = twice as fast, 0.5 = half speed.</summary>
+    public double AnimationSpeed { get; set; } = 1.0;
+
+    /// <summary>0 = no overshoot, 100 = very bouncy.</summary>
+    public int Bounce { get; set; } = 45;
+
+    /// <summary>0 = content only fades in, 100 = it also zooms in strongly.</summary>
+    public int AnimationIntensity { get; set; } = 50;
+
+    public MotionPreference Motion { get; set; } = MotionPreference.System;
+
+    /// <summary>
+    /// Draw every Nth display frame while animating: 1 = every frame (144 fps on a 144 Hz screen),
+    /// 2 = half (72 fps), 3 = a third (48 fps). 0 = automatic: about 60-75 fps on any display.
+    /// Higher saves CPU (measured: half the CPU at 72 fps); the motion itself is unchanged.
+    /// </summary>
+    public int AnimationFrameStep { get; set; }
+
+    // Music (any app that reports to Windows' media controls)
+    public bool MusicEnabled { get; set; } = true;
+
+    /// <summary>Bars that follow the PC's output level while music plays.</summary>
+    public bool MusicWaveform { get; set; } = true;
+
+    /// <summary>Open the island for a few seconds when a new track starts.</summary>
+    public bool MusicShowOnTrackChange { get; set; } = true;
+
+    // Battery (laptops; nothing shows on a PC without a battery)
+    /// <summary>Widen the island for a moment when the charger is plugged in or out, or the battery runs low.</summary>
+    public bool BatteryActivities { get; set; } = true;
+
+    /// <summary>The battery icon fills up when the charger is plugged in.</summary>
+    public bool ChargingAnimation { get; set; } = true;
+
+    /// <summary>Battery level and status next to the clock in the open island.</summary>
+    public bool BatteryInPanel { get; set; } = true;
+
+    public BatteryCompactStyle BatteryCompact { get; set; } = BatteryCompactStyle.Dot;
+    public int BatteryLowPercent { get; set; } = 20;
+
+    /// <summary>Never above <see cref="BatteryLowPercent"/>.</summary>
+    public int BatteryCriticalPercent { get; set; } = 10;
+
+    // System monitor
+    /// <summary>A page of CPU, memory, GPU, disk and network use in the open island. Measured only while that page is open.</summary>
+    public bool SystemMonitorEnabled { get; set; } = true;
+
+    // Dashboard (opens when the island is clicked)
+    /// <summary>Click opens the dashboard; off: a click opens the same small panel as hovering.</summary>
+    public bool DashboardEnabled { get; set; } = true;
+
+    /// <summary>Count how long each app is in front, today only, on this PC (screentime.json).</summary>
+    public bool ScreenTimeEnabled { get; set; } = true;
+
+    /// <summary>Opt-in. Copied text is kept in memory only, never on disk.</summary>
+    public bool ClipboardHistoryEnabled { get; set; }
+
+    /// <summary>Opt-in: the city is sent to Open-Meteo (no account, no key) to get the weather.</summary>
+    public bool WeatherEnabled { get; set; }
+    public string WeatherCity { get; set; } = "";
+
+    /// <summary>The open island's clock: as Windows shows it, or always 12- or 24-hour.</summary>
+    public ClockFormat ClockFormat { get; set; } = ClockFormat.Windows;
+
+    /// <summary>The dashboard's Controls page (volume, brightness, Wi-Fi, Bluetooth).</summary>
+    public bool ControlsEnabled { get; set; } = true;
+
+    /// <summary>Wi-Fi and Bluetooth switches on the Controls page.</summary>
+    public bool ControlsRadios { get; set; } = true;
+
+    /// <summary>Shortcut buttons on the Controls page, in order (ids from ControlShortcuts).</summary>
+    public List<string>? ControlShortcutIds { get; set; }
+
+    /// <summary>Opt-in, installed version only: other apps' notifications appear on the island (never stored).</summary>
+    public bool NotificationsEnabled { get; set; }
+
+    /// <summary>IslandX's own quiet mode: notifications go to the history without popping up.</summary>
+    public bool NotificationsQuiet { get; set; }
+
+    /// <summary>Quiet while Windows' Focus is on (Windows 11 22H2 and later; read only).</summary>
+    public bool NotificationsQuietWithFocus { get; set; } = true;
+
+    /// <summary>How long a notification stays on the island.</summary>
+    public int NotificationSeconds { get; set; } = 5;
+
+    /// <summary>Keep notifications in memory (never on disk) for the dashboard's Notifications page.</summary>
+    public bool NotificationHistory { get; set; } = true;
+
+    /// <summary>Apps whose notifications IslandX ignores, by display name.</summary>
+    public List<string> NotificationMutedApps { get; set; } = [];
+
+    /// <summary>Opt-in, installed version only: the dashboard's Calendar page reads Windows' calendar.</summary>
+    public bool CalendarEnabled { get; set; }
+
+    /// <summary>A reminder on the island before each timed event.</summary>
+    public bool CalendarReminders { get; set; } = true;
+
+    public int CalendarReminderMinutes { get; set; } = 10;
+
+    /// <summary>A running focus timer counts down on the closed island (music takes precedence).</summary>
+    public bool FocusOnIsland { get; set; } = true;
+
+    public int FocusMinutes { get; set; } = 25;
+    public int BreakMinutes { get; set; } = 5;
+    public int TimerMinutes { get; set; } = 10;
+
+    // Auto-hide: fade the compact island when it hasn't been used for a while.
+    /// <summary>The closed island when nothing plays or happens.</summary>
+    public IdleStyle IdleStyle { get; set; } = IdleStyle.Clock;
+
+    public bool AutoHide { get; set; }
+    public int AutoHideDelaySeconds { get; set; } = 5;
+
+    /// <summary>Minimum 5 %, so the faded island can still be found and hovered.</summary>
+    public int AutoHideOpacity { get; set; } = 15;
+
+    /// <summary>
+    /// Clamps every value into its valid range. The file is user-editable,
+    /// so nothing in it is trusted. Returns this instance.
+    /// </summary>
+    public IslandSettings Normalize()
+    {
+        var d = new IslandSettings();
+        if (!Enum.IsDefined(Anchor)) Anchor = d.Anchor;
+        if (!Enum.IsDefined(Trigger)) Trigger = d.Trigger;
+        if (!Enum.IsDefined(Motion)) Motion = d.Motion;
+        if (!Enum.IsDefined(BatteryCompact)) BatteryCompact = d.BatteryCompact;
+        if (!Enum.IsDefined(ClockFormat)) ClockFormat = d.ClockFormat;
+        BatteryLowPercent = Math.Clamp(BatteryLowPercent, 5, 50);
+        BatteryCriticalPercent = Math.Clamp(BatteryCriticalPercent, 1, BatteryLowPercent);
+        WeatherCity = (WeatherCity ?? "").Trim();
+        if (WeatherCity.Length > 100) WeatherCity = WeatherCity[..100];
+        FocusMinutes = Math.Clamp(FocusMinutes, 1, 180);
+        BreakMinutes = Math.Clamp(BreakMinutes, 1, 60);
+        TimerMinutes = Math.Clamp(TimerMinutes, 1, 600);
+        OffsetX = Math.Clamp(OffsetX, -4000, 4000);
+        OffsetY = Math.Clamp(OffsetY, 0, 400);
+        if (string.IsNullOrWhiteSpace(Monitor)) Monitor = PrimaryMonitor;
+        ExcludedApps = NormalizeAppNames(ExcludedApps);
+        NotificationSeconds = Math.Clamp(NotificationSeconds, 2, 30);
+        CalendarReminderMinutes = Math.Clamp(CalendarReminderMinutes, 1, 120);
+        NotificationMutedApps = (NotificationMutedApps ?? []).Select(a => (a ?? "").Trim()).Where(a => a.Length is > 0 and <= 200)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(200).ToList();
+        (Theme ??= ThemePresets.Default()).Normalize();
+        HoverDelayMs = Math.Clamp(HoverDelayMs, 0, 3000);
+        CollapseDelayMs = Math.Clamp(CollapseDelayMs, 0, 5000);
+        ToggleHotkey = NormalizeHotkey(ToggleHotkey);
+        VisibilityHotkey = NormalizeHotkey(VisibilityHotkey);
+        AnimationSpeed = Values.Finite(AnimationSpeed, d.AnimationSpeed, 0.25, 4);
+        Bounce = Math.Clamp(Bounce, 0, 100);
+        AnimationIntensity = Math.Clamp(AnimationIntensity, 0, 100);
+        AnimationFrameStep = Math.Clamp(AnimationFrameStep, 0, 3);
+        AutoHideDelaySeconds = Math.Clamp(AutoHideDelaySeconds, 1, 600);
+        AutoHideOpacity = Math.Clamp(AutoHideOpacity, 5, 100);
+        ControlShortcutIds = ControlShortcuts.Clean(ControlShortcutIds);
+        return this;
+    }
+
+    /// <summary>"Valorant" or " C:\Games\valorant.EXE " both become "valorant.exe".</summary>
+    public static List<string> NormalizeAppNames(IEnumerable<string?>? names) =>
+        (names ?? [])
+            .Select(n => Path.GetFileName((n ?? "").Trim().Trim('"')).ToLowerInvariant())
+            .Where(n => n.Length is > 0 and <= 260)
+            .Select(n => n.EndsWith(".exe", StringComparison.Ordinal) ? n : n + ".exe")
+            .Distinct()
+            .Take(200)
+            .ToList();
+
+    /// <summary>Canonical text for a valid shortcut; "" (off) for anything else.</summary>
+    static string NormalizeHotkey(string? text) => Hotkey.TryParse(text, out var hk) ? hk.ToString() : "";
+}

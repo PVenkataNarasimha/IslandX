@@ -1,0 +1,306 @@
+﻿using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Threading;
+using IslandX.Core;
+using IslandX.Services;
+
+namespace IslandX.App;
+
+/// <summary>
+/// Startup and lifetime: single instance, settings (loaded from JSON,
+/// edited in the settings window, reloaded when the file changes), the
+/// island and the tray icon.
+/// </summary>
+public partial class App : Application
+{
+    // Same name as the C++ version, so the two never run at once (two islands).
+    const string MutexName = @"Local\IslandX.SingleInstance";
+
+    // A second start signals one of these: the running instance opens its
+    // settings, or exits ("IslandX.exe --exit", also for the uninstaller).
+    const string ShowSettingsEventName = @"Local\IslandX.ShowSettings";
+    const string ExitEventName = @"Local\IslandX.Exit";
+
+    Mutex? _mutex;
+    EventWaitHandle? _showSettingsEvent, _exitEvent;
+    RegisteredWaitHandle? _showSettingsWait, _exitWait;
+    IslandWindow? _island;
+    TrayIcon? _tray;
+    SettingsStore? _store;
+    ThemeLibrary? _themes;
+    IslandSettings _settings = new();
+    SettingsWindow? _settingsWindow;
+    SettingsViewModel? _settingsVm;
+    FileSystemWatcher? _watcher;
+    readonly DispatcherTimer _reloadTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+
+    static string Folder => SettingsStore.DefaultDirectory;
+    static string LogPath => Path.Combine(Folder, "islandx-app.log");
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        bool exitRequested = e.Args.Any(a => a.Equals("--exit", StringComparison.OrdinalIgnoreCase));
+        _mutex = new Mutex(true, MutexName, out bool isFirst);
+        if (exitRequested || !isFirst)
+        {
+            _mutex.Dispose();
+            _mutex = null;
+            if (exitRequested)
+            {
+                if (EventWaitHandle.TryOpenExisting(ExitEventName, out var exitEvent))
+                {
+                    exitEvent.Set();
+                    exitEvent.Dispose();
+                }
+            }
+            else if (EventWaitHandle.TryOpenExisting(ShowSettingsEventName, out var other))
+            {
+                other.Set();
+                other.Dispose();
+            }
+            else
+            {
+                // The running instance is the C++ version, which has no such event.
+                MessageBox.Show("Another version of IslandX is already running. Exit it from its tray icon first.",
+                    "IslandX", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            Shutdown();
+            return;
+        }
+        DispatcherUnhandledException += OnUnhandledException;
+        System.Windows.Forms.Application.EnableVisualStyles();
+        // The island is a small transparent (layered) window that WPF copies back through
+        // the CPU anyway, so software rendering costs little and keeps WPF from loading the
+        // GPU drivers: about 150 MB less memory, and the NVIDIA GPU is never woken.
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+
+        Directory.CreateDirectory(Folder);
+        // Install.ps1 leaves this when the folder copy started with Windows: keep that for the installed one.
+        string carryStartup = Path.Combine(Folder, "enable-startup");
+        if (AppPackage.IsPackaged && File.Exists(carryStartup))
+        {
+            File.Delete(carryStartup);
+            if (Autostart.SetEnabled(true) is { } refused)
+            {
+                Log($"Startup not carried over: {refused}");
+            }
+        }
+        _store = new SettingsStore(Path.Combine(Folder, "settings.json"));
+        _themes = new ThemeLibrary(Path.Combine(Folder, "themes"));
+        var loaded = _store.Load();
+        _settings = loaded.Settings;
+        if (!loaded.FileExists)
+        {
+            _store.Save(_settings); // A starting file the user can edit.
+        }
+
+        _island = new IslandWindow();
+        // The tray first: applying settings can already report a shortcut conflict through it.
+        _tray = new TrayIcon(_island, OpenSettings, OpenSettingsFolder, () => Shutdown());
+        _island.HotkeyFailed += text => _tray.ShowMessage("Keyboard shortcut unavailable",
+            $"{text} is already used by another app. Choose another in Settings > Keyboard shortcuts.",
+            System.Windows.Forms.ToolTipIcon.Warning);
+        _island.Moved += (x, y) =>
+        {
+            var moved = IslandJson.Clone(_settings);
+            moved.OffsetX = x;
+            moved.OffsetY = y;
+            OnSettingsEdited(moved);
+            _settingsVm?.Reload(moved);
+        };
+        _island.LogMessage += Log;
+        _island.SettingsRequested += OpenSettings;
+        _island.SettingsEdit += edit =>
+        {
+            var edited = IslandJson.Clone(_settings);
+            edit(edited);
+            OnSettingsEdited(edited.Normalize());
+            _settingsVm?.Reload(edited);
+        };
+        _island.Apply(_settings);
+        _island.Show();
+        if (loaded.Error is not null)
+        {
+            ReportSettingsError(loaded.Error);
+        }
+        else if (!loaded.FileExists)
+        {
+            _tray.ShowMessage("IslandX is running",
+                "Hover over or click the island at the top of the screen. Right-click it for settings.");
+        }
+
+        _saveTimer.Tick += (_, _) => SaveNow();
+        WatchSettingsFile();
+
+        _showSettingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSettingsEventName);
+        _showSettingsWait = ThreadPool.RegisterWaitForSingleObject(_showSettingsEvent,
+            (_, _) => Dispatcher.BeginInvoke(OpenSettings), null, Timeout.Infinite, executeOnlyOnce: false);
+        _exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ExitEventName);
+        _exitWait = ThreadPool.RegisterWaitForSingleObject(_exitEvent,
+            (_, _) => Dispatcher.BeginInvoke(() => Shutdown()), null, Timeout.Infinite, executeOnlyOnce: true);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_saveTimer.IsEnabled)
+        {
+            SaveNow(); // Don't lose the last edit.
+        }
+        _showSettingsWait?.Unregister(null);
+        _showSettingsEvent?.Dispose();
+        _exitWait?.Unregister(null);
+        _exitEvent?.Dispose();
+        _watcher?.Dispose();
+        _reloadTimer.Stop();
+        _settingsWindow?.Close();
+        _tray?.Dispose();
+        _island?.Close();
+        if (_mutex is not null)
+        {
+            _mutex.ReleaseMutex();
+            _mutex.Dispose();
+        }
+        base.OnExit(e);
+    }
+
+    // Settings window
+
+    void OpenSettings()
+    {
+        if (_settingsWindow is not null)
+        {
+            if (_settingsWindow.WindowState == WindowState.Minimized)
+            {
+                _settingsWindow.WindowState = WindowState.Normal;
+            }
+            _settingsWindow.Activate();
+            return;
+        }
+        _settingsVm = new SettingsViewModel(_settings, _themes!);
+        _settingsVm.Changed += OnSettingsEdited;
+        _settingsWindow = new SettingsWindow(_settingsVm, _island!, Folder);
+        _settingsWindow.Closed += (_, _) =>
+        {
+            _settingsVm.Changed -= OnSettingsEdited;
+            _settingsWindow = null;
+            _settingsVm = null;
+            // Settings is the biggest one-off allocation: give its memory back once it is gone,
+            // instead of holding it until the next natural collection (measured: +25 MB kept).
+            var collect = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            collect.Tick += (_, _) =>
+            {
+                collect.Stop();
+                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            };
+            collect.Start();
+        };
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    /// <summary>An edit in the settings window: apply it now, save shortly after.</summary>
+    void OnSettingsEdited(IslandSettings settings)
+    {
+        _settings = settings;
+        _island!.Apply(settings);
+        _saveTimer.Stop();
+        _saveTimer.Start(); // Debounced: a slider drag saves once.
+    }
+
+    void SaveNow()
+    {
+        _saveTimer.Stop();
+        try
+        {
+            _store!.Save(_settings);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log($"Saving settings failed: {e}");
+            _tray?.ShowMessage("IslandX couldn't save settings", e.Message, System.Windows.Forms.ToolTipIcon.Warning);
+        }
+    }
+
+    // Live reload: edits to settings.json made outside IslandX apply when the file is saved.
+
+    void WatchSettingsFile()
+    {
+        _reloadTimer.Tick += (_, _) =>
+        {
+            _reloadTimer.Stop();
+            ReloadSettings();
+        };
+        _watcher = new FileSystemWatcher(Folder, "settings.json")
+        {
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+        };
+        // Debounced: editors often save in several steps.
+        FileSystemEventHandler changed = (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            _reloadTimer.Stop();
+            _reloadTimer.Start();
+        });
+        _watcher.Changed += changed;
+        _watcher.Created += changed;
+        _watcher.Renamed += (s, e) => changed(s, e);
+        _watcher.EnableRaisingEvents = true;
+    }
+
+    void ReloadSettings()
+    {
+        var loaded = _store!.Load();
+        if (loaded.Error is not null)
+        {
+            ReportSettingsError(loaded.Error); // Keep the current settings.
+            return;
+        }
+        if (!loaded.FileExists || SameSettings(loaded.Settings, _settings))
+        {
+            return; // Our own save, or nothing that matters changed.
+        }
+        _settings = loaded.Settings;
+        _island!.Apply(_settings);
+        _settingsVm?.Reload(_settings);
+    }
+
+    static bool SameSettings(IslandSettings a, IslandSettings b) =>
+        JsonSerializer.Serialize(a, IslandJson.Options) == JsonSerializer.Serialize(b, IslandJson.Options);
+
+    void ReportSettingsError(string error)
+    {
+        Log($"settings.json could not be read: {error}");
+        _tray?.ShowMessage("IslandX settings error",
+            "settings.json has an error, so IslandX kept its current settings. " +
+            "Details are in islandx-app.log.", System.Windows.Forms.ToolTipIcon.Warning);
+    }
+
+    static void OpenSettingsFolder() =>
+        Process.Start(new ProcessStartInfo(Folder) { UseShellExecute = true });
+
+    void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log($"Unhandled error: {e.Exception}");
+        MessageBox.Show($"IslandX hit an error and will close.\n\n{e.Exception.Message}\n\nDetails: {LogPath}",
+            "IslandX", MessageBoxButton.OK, MessageBoxImage.Error);
+        e.Handled = true;
+        Shutdown(1);
+    }
+
+    static void Log(string message)
+    {
+        try
+        {
+            File.AppendAllText(LogPath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}");
+        }
+        catch (IOException)
+        {
+            // Logging must never take the app down.
+        }
+    }
+}

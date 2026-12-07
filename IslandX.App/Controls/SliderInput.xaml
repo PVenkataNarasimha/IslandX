@@ -1,0 +1,15 @@
+<UserControl x:Class="IslandX.App.Controls.SliderInput"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="96" />
+        </Grid.ColumnDefinitions>
+        <!-- Limits and value are set from code, in that order: a binding race
+             could otherwise clamp a setting and save the clamped value. -->
+        <Slider x:Name="Slider" VerticalAlignment="Center" IsSnapToTickEnabled="True" />
+        <TextBox x:Name="Box" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
+                 HorizontalContentAlignment="Right" />
+    </Grid>
+</UserControl>

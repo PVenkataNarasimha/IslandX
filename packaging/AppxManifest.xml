@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSIX manifest for IslandX. build.ps1 fills in $version$ and $publisher$. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap3 desktop desktop6 rescap">
+  <Identity Name="IslandX" Publisher="$publisher$" Version="$version$" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>IslandX</DisplayName>
+    <PublisherDisplayName>IslandX</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- Settings, notes and screen time stay in %LOCALAPPDATA%\IslandX, the same folder as the unpackaged
+         version (no copy hidden inside the package), so they carry over and "Open folder" shows them. -->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Applications>
+    <Application Id="IslandX" Executable="IslandX.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="IslandX" Description="Dynamic Island for Windows" BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- "Start with Windows" when installed; off until turned on in IslandX's settings. -->
+        <desktop:Extension Category="windows.startupTask" Executable="IslandX.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="IslandXStartup" Enabled="false" DisplayName="IslandX" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <uap:Capability Name="appointments" />
+    <uap3:Capability Name="userNotificationListener" />
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+    <DeviceCapability Name="radios" />
+  </Capabilities>
+</Package>

@@ -1,0 +1,34 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <!-- Built against the Windows 11 22H2 SDK (Focus state); still runs on Windows 10 2004. -->
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (NotifyIcon); WPF has none. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>IslandX</AssemblyName>
+    <RootNamespace>IslandX.App</RootNamespace>
+    <ApplicationIcon>..\res\islandx.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WFO0003 is for WinForms apps; this is a WPF app, which takes its DPI mode from the manifest. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms' global using would clash with WPF types (Application, MessageBox...). -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\res\islandx.ico" Link="islandx.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\IslandX.Core\IslandX.Core.csproj" />
+    <ProjectReference Include="..\IslandX.Services\IslandX.Services.csproj" />
+  </ItemGroup>
+
+</Project>

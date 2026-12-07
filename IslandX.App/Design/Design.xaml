@@ -1,0 +1,283 @@
+<!--
+    IslandX design system: one set of colors, radii, spacing and type for the
+    settings window, dialogs and (from Phase 2) the island's own panels.
+    Brushes the user's theme drives (accent) are DynamicResources set from code
+    (DesignSystem.ApplyAccent); everything else is fixed here.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Palette -->
+    <Color x:Key="BaseColor">#FF121216</Color>
+    <SolidColorBrush x:Key="Ix.Base" Color="{StaticResource BaseColor}" />
+    <SolidColorBrush x:Key="Ix.Surface" Color="#0FFFFFFF" />
+    <SolidColorBrush x:Key="Ix.SurfaceHover" Color="#17FFFFFF" />
+    <SolidColorBrush x:Key="Ix.SurfaceStrong" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="Ix.Stroke" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="Ix.StrokeStrong" Color="#2EFFFFFF" />
+    <SolidColorBrush x:Key="Ix.Text" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="Ix.TextSecondary" Color="#A6FFFFFF" />
+    <SolidColorBrush x:Key="Ix.TextTertiary" Color="#6EFFFFFF" />
+    <SolidColorBrush x:Key="Ix.Success" Color="#FF5BD68A" />
+    <SolidColorBrush x:Key="Ix.Warning" Color="#FFF3B451" />
+    <SolidColorBrush x:Key="Ix.Error" Color="#FFEF7470" />
+    <SolidColorBrush x:Key="Ix.Info" Color="#FF8AB4FF" />
+    <!-- Replaced at run time by the theme's accent (see DesignSystem). -->
+    <SolidColorBrush x:Key="Ix.Accent" Color="#FF7C83FF" />
+    <SolidColorBrush x:Key="Ix.OnAccent" Color="#FF0B0B0F" />
+    <SolidColorBrush x:Key="Ix.AccentSoft" Color="#337C83FF" />
+
+    <!-- Shape and spacing -->
+    <CornerRadius x:Key="Ix.RadiusCard">14</CornerRadius>
+    <CornerRadius x:Key="Ix.RadiusControl">8</CornerRadius>
+    <Thickness x:Key="Ix.CardPadding">20,16</Thickness>
+    <FontFamily x:Key="Ix.Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <FontFamily x:Key="Ix.Font">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="Ix.Display">Segoe UI Variable Display, Segoe UI</FontFamily>
+
+    <!-- Type -->
+    <Style x:Key="Ix.PageTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Ix.Display}" />
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Ix.Text}" />
+    </Style>
+    <Style x:Key="Ix.PageSubtitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,4,0,20" />
+        <Setter Property="Foreground" Value="{StaticResource Ix.TextSecondary}" />
+    </Style>
+    <Style x:Key="Ix.CardTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+        <Setter Property="Foreground" Value="{StaticResource Ix.Text}" />
+    </Style>
+    <Style x:Key="Ix.Eyebrow" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Ix.TextTertiary}" />
+    </Style>
+    <Style x:Key="Ix.Note" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,8,0,0" />
+        <Setter Property="Foreground" Value="{StaticResource Ix.TextSecondary}" />
+    </Style>
+    <Style x:Key="Ix.Icon" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Ix.Icons}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Surfaces -->
+    <Style x:Key="Ix.Card" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Ix.Surface}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Ix.Stroke}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Ix.RadiusCard}" />
+        <Setter Property="Padding" Value="{StaticResource Ix.CardPadding}" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style x:Key="Ix.Divider" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{StaticResource Ix.Stroke}" />
+        <Setter Property="Margin" Value="0,10" />
+    </Style>
+
+    <!-- Buttons: soft filled by default, accent for the main action, quiet for icon-only. -->
+    <Style x:Key="Ix.Button" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource Ix.SurfaceHover}" />
+        <Setter Property="Foreground" Value="{StaticResource Ix.Text}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Ix.Stroke}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid SnapsToDevicePixels="True">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource Ix.RadiusControl}" />
+                        <Border x:Name="Tint" CornerRadius="{StaticResource Ix.RadiusControl}" Background="White" Opacity="0" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Tint" Property="Opacity" Value="0.06" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Tint" Property="Opacity" Value="0.02" />
+                            <Setter TargetName="Bg" Property="Opacity" Value="0.85" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Ix.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bg" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Ix.AccentButton" TargetType="Button" BasedOn="{StaticResource Ix.Button}">
+        <Setter Property="Background" Value="{DynamicResource Ix.Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ix.OnAccent}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style x:Key="Ix.QuietButton" TargetType="Button" BasedOn="{StaticResource Ix.Button}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="8,6" />
+    </Style>
+
+    <!-- Switch: a CheckBox drawn as a toggle, text on the right. -->
+    <Style x:Key="Ix.Switch" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource Ix.Text}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="Track" Width="40" Height="22" CornerRadius="11" VerticalAlignment="Center"
+                                Background="Transparent" BorderBrush="{StaticResource Ix.StrokeStrong}" BorderThickness="1.5">
+                            <Ellipse x:Name="Knob" Width="12" Height="12" HorizontalAlignment="Left" Margin="4,0,0,0"
+                                     Fill="{StaticResource Ix.TextSecondary}">
+                                <Ellipse.RenderTransform>
+                                    <TranslateTransform x:Name="KnobMove" X="0" />
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
+                        </Border>
+                        <ContentPresenter Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource Ix.Accent}" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Ix.Accent}" />
+                            <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource Ix.OnAccent}" />
+                            <Setter TargetName="Knob" Property="Width" Value="14" />
+                            <Setter TargetName="Knob" Property="Height" Value="14" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="KnobMove" Storyboard.TargetProperty="X" To="17" Duration="0:0:0.16">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="KnobMove" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.16">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Track" Property="Opacity" Value="0.9" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource Ix.Text}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Sidebar -->
+    <Style x:Key="Ix.NavItem" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource Ix.TextSecondary}" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid>
+                        <Border x:Name="Bg" CornerRadius="{StaticResource Ix.RadiusControl}" Background="Transparent" />
+                        <Border x:Name="Bar" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
+                                Background="{DynamicResource Ix.Accent}" Opacity="0" />
+                        <ContentPresenter Margin="12,0,8,0" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{StaticResource Ix.Surface}" />
+                            <Setter Property="Foreground" Value="{StaticResource Ix.Text}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{StaticResource Ix.SurfaceHover}" />
+                            <Setter TargetName="Bar" Property="Opacity" Value="1" />
+                            <Setter Property="Foreground" Value="{StaticResource Ix.Text}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Ix.StrokeStrong}" />
+                            <Setter TargetName="Bg" Property="BorderThickness" Value="1" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- A section heading in the sidebar: not selectable. -->
+    <Style x:Key="Ix.NavHeader" TargetType="ListBoxItem">
+        <Setter Property="IsEnabled" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <ContentPresenter Margin="12,14,0,4" TextBlock.FontSize="11" TextBlock.FontWeight="SemiBold"
+                                      TextBlock.Foreground="{StaticResource Ix.TextTertiary}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Status pill (Diagnostics, Overview): a colored dot and a word. Colors set per state from code. -->
+    <Style x:Key="Ix.Pill" TargetType="Border">
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="8,2,10,2" />
+        <Setter Property="Background" Value="{StaticResource Ix.Surface}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Chip: a small clickable module tile on the Overview page. -->
+    <Style x:Key="Ix.Chip" TargetType="Button" BasedOn="{StaticResource Ix.Button}">
+        <Setter Property="Padding" Value="12,9" />
+        <Setter Property="Margin" Value="0,0,8,8" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Background" Value="{StaticResource Ix.Surface}" />
+    </Style>
+</ResourceDictionary>

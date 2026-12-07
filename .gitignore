@@ -1,0 +1,13 @@
+build/
+*.obj
+*.pdb
+*.ilk
+*.res
+bin/
+obj/
+.vs/
+*.user
+artifacts/
+
+# Local notes for development sessions (describes the developer's PC); not published.
+HANDOFF.md

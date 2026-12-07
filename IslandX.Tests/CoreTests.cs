@@ -1,0 +1,753 @@
+﻿using System.Text.Json;
+using System.Globalization;
+using IslandX.Core;
+
+namespace IslandX.Tests;
+
+public class SpringTests
+{
+    [Theory]
+    [InlineData(60)]
+    [InlineData(144)]
+    public void SettlesExactlyOnTarget_AtAnyRefreshRate(int hz)
+    {
+        var s = new Spring { Response = 0.46, Damping = 0.8 };
+        s.Snap(128);
+        s.Target = 400;
+        int frames = 0;
+        while (Spring.Advance(1.0 / hz, s))
+        {
+            Assert.True(++frames < hz * 5, "spring never settled");
+        }
+        Assert.Equal(400, s.Value);
+        Assert.True(s.IsSettled);
+        Assert.False(Spring.Advance(1.0 / hz, s)); // Idle: no more frames.
+    }
+
+    [Fact]
+    public void LongStall_DoesNotJump()
+    {
+        var s = new Spring();
+        s.Snap(0);
+        s.Target = 100;
+        Spring.Advance(5.0, s); // Clamped to one 1/30 s frame.
+        Assert.InRange(s.Value, 0, 50);
+    }
+}
+
+public sealed class TempDir : IDisposable
+{
+    public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "IslandX.Tests." + Guid.NewGuid());
+
+    public TempDir() => Directory.CreateDirectory(Path);
+
+    public string File(string name) => System.IO.Path.Combine(Path, name);
+
+    public void Dispose() => Directory.Delete(Path, recursive: true);
+}
+
+public class SettingsTests
+{
+    [Fact]
+    public void Normalize_ClampsOutOfRangeAndRepairsColors()
+    {
+        var s = new IslandSettings
+        {
+            Anchor = (Anchor)42,
+            Monitor = " ",
+            AnimationSpeed = double.NaN,
+            Theme = new IslandTheme
+            {
+                CompactWidth = 5,
+                ExpandedHeight = 10_000,
+                BackgroundColor = "red",
+                BackgroundOpacity = 0,
+                GradientAngle = -90,
+                FontScale = double.PositiveInfinity,
+                Name = "  ",
+            },
+        }.Normalize();
+
+        Assert.Equal(Anchor.Center, s.Anchor);
+        Assert.Equal(IslandSettings.PrimaryMonitor, s.Monitor);
+        Assert.Equal(1.0, s.AnimationSpeed);
+        Assert.Equal(60, s.Theme.CompactWidth);
+        Assert.Equal(600, s.Theme.ExpandedHeight);
+        Assert.Equal(new IslandTheme().BackgroundColor, s.Theme.BackgroundColor);
+        Assert.Equal(10, s.Theme.BackgroundOpacity); // Never fully transparent: it must still take clicks.
+        Assert.Equal(270, s.Theme.GradientAngle);
+        Assert.Equal(1.0, s.Theme.FontScale);
+        Assert.Equal(IslandTheme.CustomName, s.Theme.Name);
+    }
+
+    [Fact]
+    public void MissingTheme_InFile_GetsDefault()
+    {
+        using var dir = new TempDir();
+        System.IO.File.WriteAllText(dir.File("settings.json"), "{ \"Theme\": null, \"OffsetY\": 20 }");
+        var loaded = new SettingsStore(dir.File("settings.json")).Load();
+        Assert.Null(loaded.Error);
+        Assert.Equal(20, loaded.Settings.OffsetY);
+        Assert.Equal(ThemePresets.DefaultName, loaded.Settings.Theme.Name);
+    }
+
+    [Fact]
+    public void Store_RoundTrips_AndReportsBadFileWithoutTouchingIt()
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(dir.File("settings.json"));
+        Assert.False(store.Load().FileExists);
+
+        var saved = new IslandSettings { Anchor = Anchor.Right, Motion = MotionPreference.Off };
+        saved.Theme.ExpandedWidth = 500;
+        saved.Theme.TextColor = "#FF112233";
+        store.Save(saved);
+        var loaded = store.Load();
+        Assert.Null(loaded.Error);
+        Assert.Equal(Anchor.Right, loaded.Settings.Anchor);
+        Assert.Equal(MotionPreference.Off, loaded.Settings.Motion);
+        Assert.Equal(500, loaded.Settings.Theme.ExpandedWidth);
+        Assert.Equal("#FF112233", loaded.Settings.Theme.TextColor);
+
+        System.IO.File.WriteAllText(store.FilePath, "{ \"Anchor\": \"Sideways\" ");
+        var bad = store.Load();
+        Assert.NotNull(bad.Error);
+        Assert.Equal(new IslandSettings().Anchor, bad.Settings.Anchor);
+        Assert.Equal("{ \"Anchor\": \"Sideways\" ", System.IO.File.ReadAllText(store.FilePath));
+    }
+
+    [Fact]
+    public void Clone_IsDeep()
+    {
+        var a = new IslandSettings();
+        var b = IslandJson.Clone(a);
+        b.Theme.CompactWidth = 300;
+        Assert.Equal(128, a.Theme.CompactWidth);
+    }
+}
+
+public class ThemeTests
+{
+    [Fact]
+    public void GlassSheen_IsOffForOldThemes_AndClamped()
+    {
+        // A theme saved before GlassSheen existed must look the same as before.
+        var old = JsonSerializer.Deserialize<IslandTheme>("{\"Name\":\"Mine\",\"BackgroundColor\":\"#FF101010\"}", IslandJson.Options)!;
+        Assert.Equal(0, old.GlassSheen);
+        Assert.Equal(25, ThemePresets.Default().GlassSheen);
+        Assert.Equal(25, new IslandSettings().Theme.GlassSheen);
+        Assert.Equal(100, new IslandTheme { GlassSheen = 500 }.Normalize().GlassSheen);
+    }
+
+    [Fact]
+    public void Presets_AreAllValid_AndDistinct()
+    {
+        var presets = ThemePresets.All();
+        Assert.Equal(6, presets.Count);
+        Assert.Equal(presets.Count, presets.Select(p => p.Name).Distinct().Count());
+        foreach (var p in presets)
+        {
+            // Normalize must change nothing: catches a typo or out-of-range value in a preset.
+            string before = JsonSerializer.Serialize(p, IslandJson.Options);
+            Assert.Equal(before, JsonSerializer.Serialize(IslandJson.Clone(p).Normalize(), IslandJson.Options));
+        }
+    }
+
+    [Fact]
+    public void Library_SavesListsAndDeletes()
+    {
+        using var dir = new TempDir();
+        var lib = new ThemeLibrary(dir.Path);
+        Assert.Empty(lib.LoadAll());
+
+        var theme = ThemePresets.All()[4];
+        theme.Name = "My: neon?"; // Characters that aren't allowed in file names.
+        lib.Save(theme);
+        lib.Save(new IslandTheme { Name = "Another" });
+        Assert.Equal(["Another", "My: neon?"], lib.LoadAll().Select(t => t.Name));
+
+        lib.Delete("My: neon?");
+        Assert.Equal(["Another"], lib.LoadAll().Select(t => t.Name));
+    }
+
+    [Fact]
+    public void Library_SkipsBrokenFiles()
+    {
+        using var dir = new TempDir();
+        System.IO.File.WriteAllText(dir.File("broken.json"), "not json");
+        new ThemeLibrary(dir.Path).Save(new IslandTheme { Name = "Good" });
+        Assert.Equal(["Good"], new ThemeLibrary(dir.Path).LoadAll().Select(t => t.Name));
+    }
+
+    [Fact]
+    public void Import_ValidatesAndClamps()
+    {
+        using var dir = new TempDir();
+        string path = dir.File("t.json");
+        System.IO.File.WriteAllText(path, "{ \"Name\": \"Mine\", \"GlowSize\": 9999, \"AccentColor\": \"javascript:\" }");
+        var theme = ThemeLibrary.Read(path);
+        Assert.Equal("Mine", theme.Name);
+        Assert.Equal(40, theme.GlowSize);
+        Assert.Equal(new IslandTheme().AccentColor, theme.AccentColor);
+
+        System.IO.File.WriteAllText(path, "[1, 2, 3]");
+        Assert.Throws<InvalidDataException>(() => ThemeLibrary.Read(path));
+
+        System.IO.File.WriteAllText(path, new string(' ', 70 * 1024));
+        Assert.Throws<InvalidDataException>(() => ThemeLibrary.Read(path));
+
+        Assert.Throws<InvalidDataException>(() => ThemeLibrary.Read(dir.File("missing.json")));
+    }
+
+    [Fact]
+    public void Export_ThenImport_RoundTrips()
+    {
+        using var dir = new TempDir();
+        var neon = ThemePresets.All()[4];
+        ThemeLibrary.Export(neon, dir.File("neon.json"));
+        var back = ThemeLibrary.Read(dir.File("neon.json"));
+        Assert.Equal(JsonSerializer.Serialize(neon, IslandJson.Options), JsonSerializer.Serialize(back, IslandJson.Options));
+    }
+}
+
+public class HotkeyTests
+{
+    [Theory]
+    [InlineData("Ctrl+Alt+I", "Ctrl+Alt+I")]
+    [InlineData(" alt + ctrl + i ", "Ctrl+Alt+I")] // Any order and case; canonical output.
+    [InlineData("Win+Shift+F12", "Shift+Win+F12")]
+    [InlineData("Control+Space", "Ctrl+Space")]
+    [InlineData("ctrl+7", "Ctrl+7")]
+    public void Parses_AndFormatsCanonically(string text, string expected)
+    {
+        Assert.True(Hotkey.TryParse(text, out var hk));
+        Assert.Equal(expected, hk.ToString());
+        Assert.True(Hotkey.TryParse(hk.ToString(), out var again));
+        Assert.Equal(hk, again);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("I")]              // No modifier: would steal a normal key.
+    [InlineData("Ctrl+Alt")]       // No key.
+    [InlineData("Ctrl+F25")]
+    [InlineData("Ctrl+A+B")]       // Two keys.
+    [InlineData("Ctrl+Enter")]     // Unsupported key.
+    public void Rejects_Invalid(string? text) => Assert.False(Hotkey.TryParse(text, out _));
+
+    [Fact]
+    public void VirtualKeys_MatchWin32()
+    {
+        Assert.True(Hotkey.TryParse("Ctrl+Alt+I", out var hk));
+        Assert.Equal(HotkeyModifiers.Control | HotkeyModifiers.Alt, hk.Modifiers);
+        Assert.Equal(0x49, hk.VirtualKey); // VK 'I'
+        Assert.True(Hotkey.TryParse("Ctrl+F1", out hk));
+        Assert.Equal(0x70, hk.VirtualKey); // VK_F1
+    }
+}
+
+public class Phase3SettingsTests
+{
+    [Fact]
+    public void ExcludedApps_AreNormalized()
+    {
+        var names = IslandSettings.NormalizeAppNames(["Valorant", @" C:\Games\GTA5.EXE ", "\"obs64.exe\"", "valorant.exe", "", "   ", null]);
+        Assert.Equal(["valorant.exe", "gta5.exe", "obs64.exe"], names);
+    }
+
+    [Fact]
+    public void Normalize_HandlesNewSettings()
+    {
+        var s = new IslandSettings
+        {
+            ExcludedApps = null!,
+            ToggleHotkey = "nonsense",
+            VisibilityHotkey = "shift+ctrl+h",
+            AnimationIntensity = 500,
+            AutoHideOpacity = 0,      // Invisible would also mean unclickable.
+            AutoHideDelaySeconds = -3,
+            AnimationFrameStep = 9,
+        }.Normalize();
+        Assert.Equal(3, s.AnimationFrameStep);
+        Assert.Equal(0, new IslandSettings().AnimationFrameStep); // Automatic by default.
+        Assert.Empty(s.ExcludedApps);
+        Assert.Equal("", s.ToggleHotkey);               // Invalid: off.
+        Assert.Equal("Ctrl+Shift+H", s.VisibilityHotkey);
+        Assert.Equal(100, s.AnimationIntensity);
+        Assert.Equal(5, s.AutoHideOpacity);
+        Assert.Equal(1, s.AutoHideDelaySeconds);
+    }
+}
+
+public class MediaTests
+{
+    static readonly DateTimeOffset T0 = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Timeline_AdvancesOnlyWhilePlaying_AndClamps()
+    {
+        var playing = new MediaTimeline(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(200), T0, Playing: true);
+        Assert.Equal(TimeSpan.FromSeconds(40), playing.At(T0.AddSeconds(10)));
+        Assert.Equal(TimeSpan.FromSeconds(200), playing.At(T0.AddHours(1)));    // Never past the end.
+        Assert.Equal(0.2, playing.Fraction(T0.AddSeconds(10)), 6);
+
+        var paused = playing with { Playing = false };
+        Assert.Equal(TimeSpan.FromSeconds(30), paused.At(T0.AddSeconds(10)));
+
+        var doubled = playing with { Rate = 2 };
+        Assert.Equal(TimeSpan.FromSeconds(50), doubled.At(T0.AddSeconds(10)));
+
+        var neverStamped = playing with { Updated = default };                  // Some players leave it at 1601.
+        Assert.Equal(TimeSpan.FromSeconds(30), neverStamped.At(T0));
+
+        var live = new MediaTimeline(TimeSpan.FromSeconds(30), TimeSpan.Zero, T0, true); // No duration (a stream).
+        Assert.Equal(0, live.Fraction(T0.AddSeconds(5)));
+        Assert.Equal(TimeSpan.FromSeconds(35), live.At(T0.AddSeconds(5)));
+    }
+
+    [Theory]
+    [InlineData(0, "0:00")]
+    [InlineData(7, "0:07")]
+    [InlineData(187, "3:07")]
+    [InlineData(3729, "1:02:09")]
+    [InlineData(-5, "0:00")]
+    public void Format(int seconds, string expected) => Assert.Equal(expected, MediaTimeline.Format(TimeSpan.FromSeconds(seconds)));
+
+    [Theory]
+    [InlineData("Spotify.exe", "Spotify")]
+    [InlineData("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Spotify")]
+    [InlineData("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "Media Player")]
+    [InlineData("MSEdge", "Microsoft Edge")]
+    [InlineData("Chrome", "Google Chrome")]
+    [InlineData("308046B0AF4A39CB", "")]                                     // Firefox: a hash.
+    [InlineData(@"C:\Program Files\foo\winamp.exe", "Winamp")]
+    [InlineData("Contoso.CoolPlayer_abc123!App", "CoolPlayer")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void FriendlyAppNames(string? id, string expected) => Assert.Equal(expected, MediaApps.FriendlyName(id));
+
+    [Fact]
+    public void MusicSettings_DefaultOn() =>
+        Assert.True(new IslandSettings().MusicEnabled && new IslandSettings().MusicWaveform && new IslandSettings().MusicShowOnTrackChange);
+}
+
+public class BatteryTests
+{
+    static BatteryState OnBattery(int percent) => new(true, false, false, false, percent, -1);
+
+    [Theory]
+    [InlineData(50, 0)]
+    [InlineData(20, 1)]
+    [InlineData(11, 1)]
+    [InlineData(10, 2)]
+    [InlineData(-1, 0)] // Unknown level: no warning.
+    public void LowLevel(int percent, int expected) => Assert.Equal(expected, OnBattery(percent).LowLevel(20, 10));
+
+    [Fact]
+    public void PluggedInOrNoBattery_IsNeverLow()
+    {
+        Assert.Equal(0, (OnBattery(5) with { AcOnline = true }).LowLevel(20, 10));
+        Assert.Equal(0, BatteryState.None.LowLevel(20, 10));
+    }
+
+    [Fact]
+    public void StatusText()
+    {
+        Assert.Equal("AC power", BatteryState.None.StatusText);
+        Assert.Equal("Charging", (OnBattery(40) with { AcOnline = true, Charging = true }).StatusText);
+        Assert.Equal("Fully charged", (OnBattery(100) with { AcOnline = true }).StatusText);
+        Assert.Equal("Plugged in", (OnBattery(80) with { AcOnline = true }).StatusText);
+        Assert.Equal("2 h 5 min left", (OnBattery(80) with { SecondsLeft = 7500 }).StatusText);
+        Assert.Equal("42 min left", (OnBattery(30) with { SecondsLeft = 2520 }).StatusText);
+        Assert.Equal("Battery saver", (OnBattery(30) with { Saver = true }).StatusText);
+    }
+
+    [Fact]
+    public void Settings_CriticalNeverAboveLow()
+    {
+        var s = new IslandSettings { BatteryLowPercent = 15, BatteryCriticalPercent = 40, BatteryCompact = (BatteryCompactStyle)9 }.Normalize();
+        Assert.Equal(15, s.BatteryCriticalPercent);
+        Assert.Equal(BatteryCompactStyle.Dot, s.BatteryCompact);
+        Assert.Equal(5, new IslandSettings { BatteryLowPercent = 0 }.Normalize().BatteryLowPercent);
+    }
+}
+
+public class ActivityQueueTests
+{
+    static IslandActivity A(string kind, int priority, string title = "") => new() { Kind = kind, Priority = priority, Title = title };
+
+    [Fact]
+    public void FirstShowsAtOnce_SameKindReplacesInPlace()
+    {
+        var q = new ActivityQueue();
+        Assert.True(q.Push(A("power", 2, "Charging"), 0, islandOpen: false));
+        Assert.True(q.Push(A("power", 2, "On battery"), 10, false));
+        Assert.Equal("On battery", q.Current!.Title);
+        Assert.Equal(0, q.WaitingCount);
+    }
+
+    [Fact]
+    public void HigherPriorityInterrupts_AndTheOtherResumes()
+    {
+        var q = new ActivityQueue();
+        q.Push(A("power", 2), 0, false);
+        Assert.True(q.Push(A("battery", 4), 10, false));
+        Assert.Equal("battery", q.Current!.Kind);
+        Assert.Equal("power", q.Next(20)!.Kind);
+        Assert.Null(q.Next(30));
+    }
+
+    [Fact]
+    public void LowerPriorityWaits_StaleOnesAreDropped()
+    {
+        var q = new ActivityQueue();
+        q.Push(A("battery", 4), 0, false);
+        Assert.False(q.Push(A("power", 2), 0, false));
+        Assert.Null(q.Next(ActivityQueue.MaxWaitMs + 1)); // Waited too long.
+    }
+
+    [Fact]
+    public void OpenIsland_QueuesAndPauses_WithoutReplayingTheEffect()
+    {
+        var q = new ActivityQueue();
+        q.Push(A("power", 2) with { ChargingEffect = true }, 0, false);
+        q.Pause(5);
+        Assert.Null(q.Current);
+        Assert.False(q.Push(A("other", 1), 6, islandOpen: true));
+        var resumed = q.Next(10)!;
+        Assert.Equal("power", resumed.Kind);
+        Assert.False(resumed.ChargingEffect);
+        Assert.Equal("other", q.Next(20)!.Kind);
+    }
+
+    [Fact]
+    public void EqualPriority_OldestFirst()
+    {
+        var q = new ActivityQueue();
+        q.Push(A("x", 3), 0, true);
+        q.Push(A("y", 3), 1, true);
+        Assert.Equal("x", q.Next(2)!.Kind);
+    }
+}
+
+public class SystemStatsTests
+{
+    [Fact]
+    public void Cpu_FromSystemTimes()
+    {
+        // Kernel includes idle: 100 ticks total (kernel 60 + user 40), 25 of them idle.
+        Assert.Equal(75, SystemStats.CpuPercent(0, 0, 0, 25, 60, 40)!.Value, 6);
+        Assert.Null(SystemStats.CpuPercent(5, 5, 5, 5, 5, 5)); // No time passed.
+    }
+
+    [Fact]
+    public void Gpu_SumsProcessesPerEngine_TakesTheBusiest()
+    {
+        var engines = new[]
+        {
+            ("pid_1_luid_0x0_0x1A_phys_0_eng_0_engtype_3D", 20.0),
+            ("pid_2_luid_0x0_0x1A_phys_0_eng_0_engtype_3D", 15.0),
+            ("pid_2_luid_0x0_0x1A_phys_0_eng_3_engtype_VideoDecode", 30.0),
+            ("pid_3_luid_0x0_0x2B_phys_0_eng_0_engtype_3D", 10.0),          // Another adapter.
+            ("garbage", 99.0),
+            ("pid_4_luid_0x0_0x1A_phys_0_eng_0_engtype_3D", double.NaN),
+        };
+        Assert.Equal(35, SystemStats.GpuPercent(engines), 6);
+        Assert.Equal(0, SystemStats.GpuPercent([]));
+        Assert.Equal(100, SystemStats.GpuPercent([("pid_1_luid_0x0_0x1_phys_0_eng_0_engtype_3D", 70.0), ("pid_2_luid_0x0_0x1_phys_0_eng_0_engtype_3D", 70.0)]));
+    }
+
+    [Fact]
+    public void Formats()
+    {
+        Assert.Equal("–", SystemStats.FormatRate(null));
+        Assert.Equal("0 B/s", SystemStats.FormatRate(0));
+        Assert.Equal("999 B/s", SystemStats.FormatRate(999));
+        Assert.Equal((1.0).ToString("0.#") + " KB/s", SystemStats.FormatRate(1024));
+        Assert.Equal("820 KB/s", SystemStats.FormatRate(820 * 1024));
+        Assert.Equal((12.5).ToString("0.#") + " MB/s", SystemStats.FormatRate(12.5 * 1024 * 1024));
+        Assert.Equal("42%", SystemStats.FormatPercent(41.6));
+        Assert.Equal("–", SystemStats.FormatPercent(null));
+    }
+}
+
+public class FocusTimerTests
+{
+    static readonly DateTimeOffset T0 = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Countdown_PausesAndResumes()
+    {
+        var f = new FocusTimer();
+        f.SetMode(FocusMode.Timer, TimeSpan.FromMinutes(10));
+        Assert.False(f.HasStarted);
+        f.Start(T0);
+        Assert.Equal(TimeSpan.FromMinutes(7), f.Shown(T0.AddMinutes(3)));
+        f.Pause(T0.AddMinutes(3));
+        Assert.Equal(TimeSpan.FromMinutes(7), f.Shown(T0.AddHours(1)));   // Paused: frozen.
+        Assert.Null(f.Remaining(T0.AddHours(1)));
+        f.Start(T0.AddHours(1));
+        Assert.Equal(TimeSpan.FromMinutes(7), f.Remaining(T0.AddHours(1)));
+        Assert.True(f.IsDone(T0.AddHours(1).AddMinutes(7)));
+        Assert.Equal(TimeSpan.Zero, f.Shown(T0.AddDays(1)));               // Never negative.
+        f.Finish(T0.AddDays(1), TimeSpan.FromMinutes(25), TimeSpan.FromMinutes(5));
+        Assert.False(f.IsRunning);
+    }
+
+    [Fact]
+    public void Pomodoro_AlternatesFocusAndBreak()
+    {
+        var f = new FocusTimer();
+        f.SetMode(FocusMode.Pomodoro, TimeSpan.FromMinutes(25));
+        f.Start(T0);
+        f.Finish(T0.AddMinutes(25), TimeSpan.FromMinutes(25), TimeSpan.FromMinutes(5));
+        Assert.True(f.OnBreak);
+        Assert.True(f.IsRunning);                                          // The break starts by itself.
+        Assert.Equal(TimeSpan.FromMinutes(5), f.Shown(T0.AddMinutes(25)));
+        f.Finish(T0.AddMinutes(30), TimeSpan.FromMinutes(25), TimeSpan.FromMinutes(5));
+        Assert.False(f.OnBreak);
+    }
+
+    [Fact]
+    public void Stopwatch_CountsUp()
+    {
+        var f = new FocusTimer();
+        f.SetMode(FocusMode.Stopwatch, TimeSpan.FromMinutes(1));
+        f.Start(T0);
+        Assert.Equal(TimeSpan.FromMinutes(90), f.Shown(T0.AddMinutes(90)));
+        Assert.False(f.IsDone(T0.AddDays(1)));
+        Assert.Equal("1:30:00", FocusTimer.Format(f.Shown(T0.AddMinutes(90))));
+        Assert.Equal("18:38", FocusTimer.Format(TimeSpan.FromSeconds(18 * 60 + 38)));
+    }
+}
+
+public class ScreenTimeTests
+{
+    [Fact]
+    public void SplitsAcrossHours()
+    {
+        var day = new ScreenTimeDay();
+        var start = new DateTime(2026, 12, 7, 9, 40, 0);
+        day.Add("code.exe", "Visual Studio Code", @"C:\code.exe", start, start.AddMinutes(30));
+        Assert.Equal(1800, day.TotalSeconds, 6);
+        Assert.Equal(1200, day.Hours[9], 6);
+        Assert.Equal(600, day.Hours[10], 6);
+        Assert.Equal("30m", ScreenTimeDay.Format(day.TotalSeconds));
+        Assert.Equal("4h 24m", ScreenTimeDay.Format(4 * 3600 + 24 * 60));
+    }
+
+    [Fact]
+    public void NewDay_StartsOver_AndCountsFromMidnight()
+    {
+        var day = new ScreenTimeDay();
+        day.Add("a.exe", "A", "", new DateTime(2026, 12, 7, 20, 0, 0), new DateTime(2026, 12, 7, 21, 0, 0));
+        day.Add("b.exe", "B", "", new DateTime(2026, 12, 7, 23, 50, 0), new DateTime(2026, 12, 8, 0, 10, 0));
+        Assert.Equal(new DateOnly(2026, 12, 8), day.Date);
+        Assert.False(day.Apps.ContainsKey("a.exe"));
+        Assert.Equal(600, day.TotalSeconds, 6);
+        Assert.Equal("B", day.Top(1).Single().Name);
+    }
+}
+
+public class ClipboardAndNotesTests
+{
+    static readonly DateTimeOffset T0 = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void History_DedupesAndCaps()
+    {
+        var h = new ClipboardHistory();
+        Assert.False(h.Add("   ", T0));
+        Assert.False(h.Add(null, T0));
+        h.Add("one", T0);
+        h.Add("two", T0);
+        h.Add("one", T0.AddMinutes(1));
+        Assert.Equal(["one", "two"], h.Items.Select(i => i.Text));
+        for (int i = 0; i < 40; i++)
+        {
+            h.Add($"x{i}", T0);
+        }
+        Assert.Equal(ClipboardHistory.MaxItems, h.Items.Count);
+        h.Add(new string('a', ClipboardHistory.MaxLength + 10), T0);
+        Assert.Equal(ClipboardHistory.MaxLength, h.Items[0].Text.Length);
+    }
+
+    [Theory]
+    [InlineData(10, "now")]
+    [InlineData(4 * 60, "4m")]
+    [InlineData(23 * 3600, "23h")]
+    [InlineData(3 * 86400, "3d")]
+    public void Ago(int seconds, string expected) => Assert.Equal(expected, ClipboardHistory.Ago(TimeSpan.FromSeconds(seconds)));
+
+    [Fact]
+    public void Preview_IsOneLine() => Assert.Equal("Studio hours: Mo…", ClipboardHistory.Preview("Studio  hours:\r\n Mon-Fri", 16));
+
+    [Fact]
+    public void NoteSummary_CountsChecklist()
+    {
+        var s = NoteSummary.Of("Launch checklist\n[x] logo\n- [X] site\n[ ] video\n[ ] post\n[ ] email");
+        Assert.Equal(("Launch checklist", 2, 5), (s.Title, s.Done, s.Total));
+        Assert.Equal("Empty note", NoteSummary.Of("  \n").Title);
+        Assert.Equal("buy milk", NoteSummary.Of("[ ] buy milk").Title);
+    }
+
+    [Fact]
+    public void NotesFile_IsCapped()
+    {
+        var f = new NotesFile { Notes = [.. Enumerable.Range(0, 300).Select(_ => new Note { Text = null! })] }.Normalize();
+        Assert.Equal(NotesFile.MaxNotes, f.Notes.Count);
+        Assert.All(f.Notes, n => Assert.Equal("", n.Text));
+    }
+
+    [Fact]
+    public void WeatherCodes_AreDescribed()
+    {
+        Assert.Equal(WeatherKind.Clear, WeatherCodes.Kind(0));
+        Assert.Equal(WeatherKind.Rain, WeatherCodes.Kind(63));
+        Assert.Equal(WeatherKind.Storm, WeatherCodes.Kind(95));
+        Assert.Equal("Snow showers", WeatherCodes.Describe(85));
+    }
+
+    [Fact]
+    public void Phase6Settings_PrivacyDefaults_AndClamps()
+    {
+        var d = new IslandSettings();
+        Assert.False(d.ClipboardHistoryEnabled); // Opt-in.
+        Assert.False(d.WeatherEnabled);          // Opt-in: uses the internet.
+        var s = new IslandSettings { FocusMinutes = 0, TimerMinutes = 9999, WeatherCity = null! }.Normalize();
+        Assert.Equal((1, 600, ""), (s.FocusMinutes, s.TimerMinutes, s.WeatherCity));
+    }
+}
+
+public class CalendarEventTests
+{
+    static readonly DateTimeOffset Now = new(2026, 12, 7, 14, 0, 0, TimeSpan.Zero);
+
+    static CalendarEvent At(DateTimeOffset start, bool allDay = false) => new("Standup", start, TimeSpan.FromMinutes(30), allDay, "");
+
+    [Fact]
+    public void When_DescribesTheStart()
+    {
+        Assert.Equal("All day", At(Now, allDay: true).When(Now));
+        Assert.Equal("Now", At(Now.AddMinutes(-10)).When(Now));
+        Assert.Equal("In 25 min", At(Now.AddMinutes(24.5)).When(Now));
+        Assert.Equal(Now.AddHours(3).ToLocalTime().ToString("t"), At(Now.AddHours(3)).When(Now));
+        Assert.Equal(Now.AddHours(-2).ToLocalTime().ToString("t"), At(Now.AddHours(-2)).When(Now)); // Over: its time.
+    }
+}
+
+public class ClockTests
+{
+    [Fact]
+    public void Time_FollowsTheChosenFormat()
+    {
+        var at = new DateTime(2026, 12, 7, 15, 5, 0);
+        Assert.Equal("15:05", Clock.Time(at, ClockFormat.TwentyFourHour, CultureInfo.GetCultureInfo("en-US")));
+        Assert.Equal("3:05 PM", Clock.Time(at, ClockFormat.TwelveHour, CultureInfo.GetCultureInfo("en-US")));
+        Assert.Equal("9:05 AM", Clock.Time(at.AddHours(-6), ClockFormat.TwelveHour, CultureInfo.GetCultureInfo("de-DE"))); // No AM/PM words in German.
+        Assert.Equal(at.ToString("t", CultureInfo.GetCultureInfo("en-GB")), Clock.Time(at, ClockFormat.Windows, CultureInfo.GetCultureInfo("en-GB")));
+    }
+}
+
+public class NotificationHistoryTests
+{
+    static NotificationRecord N(string app, string title, int minute) =>
+        new(app, title, "", new DateTimeOffset(2026, 12, 7, 10, minute, 0, TimeSpan.Zero));
+
+    [Fact]
+    public void Add_KeepsNewestFirst_CapsAndCountsUnread()
+    {
+        var h = new NotificationHistory();
+        for (int i = 0; i < NotificationHistory.Max + 5; i++)
+        {
+            h.Add(N("Mail", $"m{i}", i % 60));
+        }
+        Assert.Equal(NotificationHistory.Max, h.Items.Count);
+        Assert.Equal($"m{NotificationHistory.Max + 4}", h.Items[0].Title);
+        Assert.Equal(NotificationHistory.Max, h.Unread); // Never more unread than kept.
+        h.MarkRead();
+        Assert.Equal(0, h.Unread);
+    }
+
+    [Fact]
+    public void Groups_ByApp_NewestAppFirst_AndRemoveApp()
+    {
+        var h = new NotificationHistory();
+        h.Add(N("Teams", "a", 1));
+        h.Add(N("Mail", "b", 2));
+        h.Add(N("teams", "c", 3)); // Same app, other case.
+        var groups = h.Groups();
+        Assert.Equal(2, groups.Count);
+        Assert.Equal(["c", "a"], groups[0].Select(n => n.Title));
+        h.RemoveApp(" TEAMS ");
+        Assert.Single(h.Items);
+        Assert.Equal(1, h.Unread);
+    }
+
+    [Fact]
+    public void IsMuted_IgnoresCaseAndSpaces_NeverMutesUnknownApp()
+    {
+        Assert.True(NotificationHistory.IsMuted(["WhatsApp"], " whatsapp"));
+        Assert.False(NotificationHistory.IsMuted(["WhatsApp"], "Mail"));
+        Assert.False(NotificationHistory.IsMuted([""], ""));
+    }
+
+    [Fact]
+    public void Settings_ClampSeconds_AndCleanMutedApps()
+    {
+        var s = new IslandSettings { NotificationSeconds = 99, NotificationMutedApps = [" Mail ", "mail", "", null!] }.Normalize();
+        Assert.Equal(30, s.NotificationSeconds);
+        Assert.Equal(["Mail"], s.NotificationMutedApps);
+        Assert.True(new IslandSettings().NotificationsQuietWithFocus);
+        Assert.Equal(IdleStyle.Clock, new IslandSettings().IdleStyle); // Never an empty pill by default.
+        Assert.Equal(("9:55", "PM"), Clock.Split("9:55 PM"));
+        Assert.Equal(("21:55", ""), Clock.Split("21:55"));
+        Assert.Equal(("9:55", "上午"), Clock.Split("上午 9:55"));
+        // Shortcut ids: unknown and repeated ones dropped, order kept; none saved means the defaults.
+        Assert.Equal(["vpn", "airplane"], ControlShortcuts.Clean(["vpn", "nope", "airplane", "vpn"]));
+        Assert.Equal(ControlShortcuts.Default, new IslandSettings().Normalize().ControlShortcutIds);
+        Assert.All(ControlShortcuts.Default, id => Assert.NotNull(ControlShortcuts.Find(id)));
+        Assert.False(new IslandSettings().NotificationsQuiet);
+    }
+}
+
+public class CalendarGridTests
+{
+    static readonly TimeSpan Offset = TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 7));
+    static CalendarEvent At(string subject, int day, int hour, double hours, bool allDay = false) =>
+        new(subject, new DateTimeOffset(2026, 12, day, hour, 0, 0, Offset), TimeSpan.FromHours(hours), allDay, "");
+
+    [Fact]
+    public void Ranges_ForDayWeekMonth()
+    {
+        var mon = new DateOnly(2026, 12, 7); // A Monday.
+        Assert.Equal((mon, 1), CalendarGrid.Range(CalendarView.Day, mon, DayOfWeek.Monday));
+        Assert.Equal((new DateOnly(2026, 12, 6), 7), CalendarGrid.Range(CalendarView.Week, new DateOnly(2026, 12, 9), DayOfWeek.Sunday));
+        Assert.Equal((new DateOnly(2026, 11, 30), 42), CalendarGrid.Range(CalendarView.Month, new DateOnly(2026, 12, 20), DayOfWeek.Monday));
+        Assert.Equal(new DateOnly(2027, 1, 1), CalendarGrid.Step(CalendarView.Month, new DateOnly(2026, 12, 31), 1));
+        Assert.Equal(new DateOnly(2026, 11, 30), CalendarGrid.Step(CalendarView.Week, mon, -1));
+    }
+
+    [Fact]
+    public void IsOn_EndIsExclusive_AndSpansDays()
+    {
+        Assert.True(At("late", 7, 23, 2).IsOn(new DateOnly(2026, 12, 8)));
+        Assert.False(At("to midnight", 7, 22, 2).IsOn(new DateOnly(2026, 12, 8)));
+        Assert.True(At("all day", 7, 0, 24, allDay: true).IsOn(new DateOnly(2026, 12, 7)));
+        Assert.False(At("all day", 7, 0, 24, allDay: true).IsOn(new DateOnly(2026, 12, 8)));
+    }
+
+    [Fact]
+    public void NextReminder_SkipsAllDayStartedAndShown()
+    {
+        var now = new DateTimeOffset(2026, 12, 7, 9, 0, 0, Offset);
+        var events = new[] { At("all day", 7, 0, 24, true), At("started", 7, 8, 2), At("standup", 7, 10, 0.5), At("lunch", 7, 12, 1) };
+        var next = CalendarGrid.NextReminder(events, now, TimeSpan.FromMinutes(10), new HashSet<string>());
+        Assert.Equal("standup", next!.Value.Event.Subject);
+        Assert.Equal(now.AddMinutes(50), next.Value.At);
+        next = CalendarGrid.NextReminder(events, now, TimeSpan.FromHours(4), new HashSet<string> { events[2].Key });
+        Assert.Equal("lunch", next!.Value.Event.Subject);
+        Assert.Equal(now, next.Value.At); // Already inside the lead time: at once.
+    }
+}

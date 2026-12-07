@@ -1,0 +1,21 @@
+<Window x:Class="IslandX.App.IslandWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:IslandX.App"
+        Title="IslandX"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        Focusable="True">
+
+    <!-- The window is a fixed transparent canvas sized for the expanded island
+         plus its effects; only the island inside it animates. Fully transparent
+         pixels let clicks through to the apps below. -->
+    <Grid>
+        <local:IslandView x:Name="View" VerticalAlignment="Top" HorizontalAlignment="Center" />
+    </Grid>
+</Window>
