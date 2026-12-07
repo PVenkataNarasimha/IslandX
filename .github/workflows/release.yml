@@ -33,11 +33,11 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
@@ -63,12 +63,20 @@ jobs:
           SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
           SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
         run: |
-          if (-not $env:SIGNING_CERT_PFX_BASE64) { throw 'The SIGNING_CERT_PFX_BASE64 secret is missing (see RELEASING.md).' }
+          if (-not $env:SIGNING_CERT_PFX_BASE64 -or -not $env:SIGNING_CERT_PASSWORD) {
+            "::error::The SIGNING_CERT_PFX_BASE64 or SIGNING_CERT_PASSWORD secret is missing (see RELEASING.md)."
+            exit 1
+          }
           $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
           try {
-            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_CERT_PFX_BASE64))
-            powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build.ps1 -CertificatePath $pfx
-            if ($LASTEXITCODE) { throw 'Packaging failed.' }
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_CERT_PFX_BASE64.Trim()))
+            # Run in Windows PowerShell (System.Drawing, signtool); report any failure as a visible annotation.
+            powershell -NoProfile -ExecutionPolicy Bypass -Command "try { & '.\packaging\build.ps1' -CertificatePath '$pfx' } catch { Write-Output ('::error::Packaging failed: ' + `$_.Exception.Message); exit 1 }"
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          catch {
+            "::error::Packaging failed: $($_.Exception.Message)"
+            exit 1
           }
           finally {
             Remove-Item $pfx -Force -ErrorAction SilentlyContinue
