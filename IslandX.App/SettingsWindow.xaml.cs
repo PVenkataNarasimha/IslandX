@@ -16,14 +16,14 @@ namespace IslandX.App;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    static readonly string[] PageNames = ["PageOverview", "PageGeneral", "PageIsland", "PageAppearance", "PageThemes", "PageAnimations", "PageDisplay", "PageMusic", "PageNotifications", "PageCalendar", "PageBattery", "PageSystem", "PageScreenTime", "PageClipboard", "PageProductivity", "PageQuickActions", "PageStartup", "PagePrivacy", "PageDiagnostics", "PageAbout"];
+    static readonly string[] PageNames = ["PageOverview", "PageGeneral", "PageAppearance", "PageIsland", "PageControlCenter", "PageMusic", "PageNotifications", "PageSystem", "PageBattery", "PageClipboard", "PageProductivity", "PageDisplays", "PageStartup", "PageUpdates", "PageDiagnostics", "PageAbout"];
 
     // Pages that change how the island looks show the live preview above them.
-    static readonly HashSet<string> PreviewPages = ["PageIsland", "PageAppearance", "PageThemes", "PageAnimations"];
+    static readonly HashSet<string> PreviewPages = ["PageIsland", "PageAppearance"];
 
     readonly SettingsViewModel _vm;
 
-    public SettingsWindow(SettingsViewModel vm, IslandWindow island, string settingsFolder)
+    public SettingsWindow(SettingsViewModel vm, IslandWindow island, UpdateController updates, string settingsFolder)
     {
         InitializeComponent();
         _vm = vm;
@@ -46,7 +46,8 @@ public partial class SettingsWindow : Window
         OnSavedThemesChanged(null, null);
 
         InitDiagnostics(island);
-        InitOverview(island, settingsFolder);
+        InitOverview();
+        InitUpdates(updates);
         RenderShortcutList();
         Nav.SelectionChanged += (_, _) => ShowPage();
         ShowPage();
@@ -70,9 +71,7 @@ public partial class SettingsWindow : Window
                 island.ClearScreenTime();
             }
         };
-        ClearScreenTimeButton2.Click += (_, _) => ClearScreenTimeButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         ClearClipboardButton.Click += (_, _) => island.ClearClipboardHistory();
-        ClearClipboardButton2.Click += (_, _) => island.ClearClipboardHistory();
         DeleteNotesButton.Click += (_, _) =>
         {
             if (Confirm("Delete all your notes? This can't be undone."))
@@ -80,7 +79,6 @@ public partial class SettingsWindow : Window
                 island.DeleteAllNotes();
             }
         };
-        DeleteNotesButton2.Click += (_, _) => DeleteNotesButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         PackageNote.Text = AppPackage.IsPackaged
             ? "This is the installed version of IslandX, so Windows can give it notifications and calendar events once you allow it."
             : "You are running IslandX from a folder, not the installed version. Windows gives notifications and calendars only to installed apps, so these work only after installing IslandX with its installer.";
@@ -178,13 +176,18 @@ public partial class SettingsWindow : Window
         {
             ShowOverview();
         }
-        else
+        if (selected == "PageUpdates")
         {
-            StopOverview();
+            RenderUpdates();
         }
         if (selected == "PageDiagnostics")
         {
             RenderDiagnostics();
+            StartResources();
+        }
+        else
+        {
+            StopResources();
         }
     }
 

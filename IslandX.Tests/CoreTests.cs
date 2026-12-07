@@ -820,3 +820,125 @@ public class MigrationTests
         Assert.Equal(1, t.BorderWidth());
     }
 }
+
+public class UpdateTests
+{
+    static string Asset(string name, long size = 70_000_000, string? digest = null, string host = "github.com") =>
+        System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["name"] = name,
+            ["size"] = size,
+            ["browser_download_url"] = $"https://{host}/o/r/releases/download/x/{name}",
+            ["digest"] = digest is null ? null : $"sha256:{digest}",
+        });
+
+    static string Release(string tag, bool pre = false, bool draft = false, params string[] assets) =>
+        "{" + $"\"tag_name\": \"{tag}\", \"name\": \"IslandX {tag}\", \"body\": \"Notes for {tag}\", \"prerelease\": {(pre ? "true" : "false")}, "
+        + $"\"draft\": {(draft ? "true" : "false")}, \"published_at\": \"2026-12-07T10:00:00Z\", "
+        + $"\"html_url\": \"https://github.com/o/r/releases/tag/{tag}\", \"assets\": [{string.Join(",", assets)}]" + "}";
+
+    static string Pkg(string v) => Asset($"IslandX-{v}.msix");
+
+    [Theory]
+    [InlineData("v0.16.1", true, "0.16.1.0")]
+    [InlineData("0.16.1", true, "0.16.1.0")]
+    [InlineData("v1.2.3.0", true, "1.2.3.0")]
+    [InlineData("v1.2.3.4", false, "0.0.0.0")]
+    [InlineData("v1.2", false, "0.0.0.0")]
+    [InlineData("latest", false, "0.0.0.0")]
+    [InlineData("v1.2.3-beta", false, "0.0.0.0")]
+    public void Tags_ParseOnlyPlainVersions(string tag, bool ok, string expected)
+    {
+        Assert.Equal(ok, Releases.TryParseVersion(tag, out var v));
+        Assert.Equal(Version.Parse(expected), v);
+    }
+
+    [Fact]
+    public void Pick_NewestStable_NoDowngrade_NoPrerelease()
+    {
+        string json = $"[{Release("v0.18.0", pre: true, assets: Pkg("0.18.0"))},{Release("v0.17.0", assets: Pkg("0.17.0"))},{Release("v0.16.1", assets: Pkg("0.16.1"))},{Release("v0.15.0", assets: Pkg("0.15.0"))}]";
+        var all = Releases.Parse(json);
+        Assert.Equal(new Version(0, 17, 0, 0), Releases.Pick(all, UpdateChannel.Stable, new Version(0, 16, 0, 0))!.Version);
+        Assert.Equal(new Version(0, 18, 0, 0), Releases.Pick(all, UpdateChannel.Preview, new Version(0, 16, 0, 0))!.Version);
+        Assert.Null(Releases.Pick(all, UpdateChannel.Stable, new Version(0, 17, 0, 0)));   // Same version: nothing.
+        Assert.Null(Releases.Pick(all, UpdateChannel.Stable, new Version(0, 19, 0)));      // Never a downgrade.
+        Assert.Equal("0.17.0", Releases.Latest(all, UpdateChannel.Stable)!.VersionText);
+    }
+
+    [Fact]
+    public void Pick_SkipsDrafts_SourceZips_AndOversizedPackages()
+    {
+        string json = $"[{Release("v0.20.0", draft: true, assets: Pkg("0.20.0"))},"
+            + $"{Release("v0.19.0", assets: Asset("Source code.zip"))},"
+            + $"{Release("v0.18.0", assets: Asset("IslandX-0.18.0.msix", size: Releases.MaxPackageBytes + 1))},"
+            + $"{Release("v0.17.0", assets: Asset("IslandX-0.17.0.msix", host: "evil.example.com"))},"
+            + $"{Release("v0.16.5", assets: Pkg("0.16.5"))}]";
+        var all = Releases.Parse(json);
+        Assert.DoesNotContain(all, r => r.Version.Minor == 20);
+        Assert.Empty(all.Single(r => r.Version.Minor == 17).Assets); // Untrusted host dropped.
+        Assert.Equal("0.16.5", Releases.Pick(all, UpdateChannel.Stable, new Version(0, 16, 0))!.VersionText);
+    }
+
+    [Fact]
+    public void Assets_DigestAndChecksumFile()
+    {
+        string hash = new('a', 64);
+        var r = Releases.Parse(Release("v1.0.0", assets: [Asset("IslandX-1.0.0.msix", digest: hash), Asset("IslandX-1.0.0.msix.sha256", size: 100)])).Single();
+        Assert.Equal(hash, r.Package!.Sha256);
+        Assert.NotNull(r.Checksum);
+        Assert.Equal(hash, Releases.ParseSha256($"{hash.ToUpperInvariant()}  IslandX-1.0.0.msix\n"));
+        Assert.Null(Releases.ParseSha256("not a hash"));
+    }
+
+    [Theory]
+    [InlineData("https://github.com/o/r/releases/download/v1/x.msix", true)]
+    [InlineData("https://objects.githubusercontent.com/abc", true)]
+    [InlineData("https://release-assets.githubusercontent.com/abc", true)]
+    [InlineData("http://github.com/o/r", false)]
+    [InlineData("https://github.com.evil.example/x", false)]
+    [InlineData("https://notgithubusercontent.com/x", false)]
+    [InlineData("file:///C:/x.msix", false)]
+    public void OnlyGitHubHttps(string url, bool trusted) => Assert.Equal(trusted, Releases.IsTrustedUrl(url));
+
+    [Fact]
+    public void MalformedJson_Throws_EmptyListOk()
+    {
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => Releases.Parse("{ not json"));
+        Assert.Empty(Releases.Parse("[]"));
+    }
+
+    [Fact]
+    public void Config_RejectsOddNames()
+    {
+        Assert.True(new UpdateConfig("PVenkataNarasimha", "IslandX").IsValid);
+        Assert.False(new UpdateConfig("", "IslandX").IsValid);
+        Assert.False(new UpdateConfig("a/b", "IslandX").IsValid);
+        Assert.Contains("/repos/o/r/releases", new UpdateConfig("o", "r").ReleasesApi);
+    }
+
+    [Fact]
+    public void State_RecordsVersionChanges_AndCapsHistory()
+    {
+        var s = new UpdateState();
+        var now = DateTimeOffset.Now;
+        Assert.False(s.NoteRunning("0.16.0", now)); // First run: nothing to record.
+        Assert.False(s.NoteRunning("0.16.0", now));
+        Assert.True(s.NoteRunning("0.16.1", now));
+        Assert.Equal("Installed (was 0.16.0)", s.History[0].Result);
+        for (int i = 0; i < 40; i++)
+        {
+            s.Add(new UpdateHistoryEntry(now, "x", "y"));
+        }
+        Assert.Equal(30, s.History.Count);
+    }
+
+    [Fact]
+    public void UpdateSettings_Defaults()
+    {
+        var s = new IslandSettings { UpdateChannel = (UpdateChannel)7 }.Normalize();
+        Assert.True(s.UpdatesAutoCheck);
+        Assert.True(s.UpdatesAutoDownload);
+        Assert.False(s.UpdatesAutoInstall);
+        Assert.Equal(UpdateChannel.Stable, s.UpdateChannel);
+    }
+}

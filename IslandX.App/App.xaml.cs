@@ -33,6 +33,7 @@ public partial class App : Application
     IslandSettings _settings = new();
     SettingsWindow? _settingsWindow;
     SettingsViewModel? _settingsVm;
+    UpdateController? _updates;
     FileSystemWatcher? _watcher;
     readonly DispatcherTimer _reloadTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -124,6 +125,7 @@ public partial class App : Application
         };
         _island.Apply(_settings);
         _island.Show();
+        _updates = new UpdateController(_island, _settings, Folder, SaveNow, Log);
         if (loaded.Error is not null)
         {
             ReportSettingsError(loaded.Error);
@@ -158,6 +160,7 @@ public partial class App : Application
         _watcher?.Dispose();
         _reloadTimer.Stop();
         _settingsWindow?.Close();
+        _updates?.Dispose();
         _tray?.Dispose();
         _island?.Close();
         if (_mutex is not null)
@@ -183,7 +186,7 @@ public partial class App : Application
         }
         _settingsVm = new SettingsViewModel(_settings, _themes!);
         _settingsVm.Changed += OnSettingsEdited;
-        _settingsWindow = new SettingsWindow(_settingsVm, _island!, Folder);
+        _settingsWindow = new SettingsWindow(_settingsVm, _island!, _updates!, Folder);
         _settingsWindow.Closed += (_, _) =>
         {
             _settingsVm.Changed -= OnSettingsEdited;
@@ -209,6 +212,7 @@ public partial class App : Application
     {
         _settings = settings;
         _island!.Apply(settings);
+        _updates?.ApplySettings(settings);
         _saveTimer.Stop();
         _saveTimer.Start(); // Debounced: a slider drag saves once.
     }
@@ -266,6 +270,7 @@ public partial class App : Application
         }
         _settings = loaded.Settings;
         _island!.Apply(_settings);
+        _updates?.ApplySettings(_settings);
         _settingsVm?.Reload(_settings);
     }
 

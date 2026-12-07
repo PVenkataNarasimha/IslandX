@@ -1,13 +1,11 @@
-build/
-*.obj
-*.pdb
-*.ilk
-*.res
 bin/
 obj/
 .vs/
 *.user
 artifacts/
+
+# Signing keys never go into the repository (see RELEASING.md).
+*.pfx
 
 # Local notes for development sessions (describes the developer's PC); not published.
 HANDOFF.md

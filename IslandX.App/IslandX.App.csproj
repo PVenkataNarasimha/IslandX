@@ -25,6 +25,11 @@
   <ItemGroup>
     <Resource Include="..\res\islandx.ico" Link="islandx.ico" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Update source, from Directory.Build.props. -->
+    <AssemblyMetadata Include="IslandXGitHubOwner" Value="$(IslandXGitHubOwner)" />
+    <AssemblyMetadata Include="IslandXGitHubRepo" Value="$(IslandXGitHubRepo)" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\IslandX.Core\IslandX.Core.csproj" />

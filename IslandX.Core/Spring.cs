@@ -2,7 +2,7 @@ namespace IslandX.Core;
 
 /// <summary>
 /// A damped spring that animates one value toward a target. Ported from the
-/// C++ island (src/island.cpp), whose tuning it keeps.
+/// earlier C++ island, whose tuning it keeps.
 /// </summary>
 public sealed class Spring
 {

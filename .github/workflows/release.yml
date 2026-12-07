@@ -1,0 +1,88 @@
+# Builds, tests, signs and publishes IslandX when a version tag is pushed (v1.2.3).
+# The release gets the update package (.msix + .sha256) that installed copies of IslandX
+# download, and the installer zip for new users. See RELEASING.md.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   SIGNING_CERT_PFX_BASE64   the "CN=IslandX" signing certificate (.pfx), base64-encoded
+#   SIGNING_CERT_PASSWORD     its password
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to release, e.g. v0.17.0'
+        required: true
+      prerelease:
+        description: 'Publish as a pre-release (only the Preview channel installs it)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Check the tag matches the version
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content Directory.Build.props
+          $version = [string]$props.Project.PropertyGroup.Version
+          if ($env:TAG -ne "v$version") { throw "Tag $env:TAG doesn't match <Version>$version</Version> in Directory.Build.props." }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Build and test
+        shell: pwsh
+        run: |
+          dotnet build IslandX.sln -c Release
+          if ($LASTEXITCODE) { throw 'Build failed.' }
+          dotnet test IslandX.Tests -c Release --no-build
+          if ($LASTEXITCODE) { throw 'Tests failed.' }
+
+      - name: Package and sign
+        shell: pwsh
+        env:
+          SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          if (-not $env:SIGNING_CERT_PFX_BASE64) { throw 'The SIGNING_CERT_PFX_BASE64 secret is missing (see RELEASING.md).' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_CERT_PFX_BASE64))
+            powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build.ps1 -CertificatePath $pfx
+            if ($LASTEXITCODE) { throw 'Packaging failed.' }
+          }
+          finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ github.event.inputs.prerelease || 'false' }}
+        run: |
+          $dir = "artifacts\IslandX-$env:VERSION"
+          $files = @("$dir\IslandX-$env:VERSION.msix", "$dir\IslandX-$env:VERSION.msix.sha256", "$dir\IslandX.cer", "artifacts\IslandX-$env:VERSION.zip")
+          $flags = @('--title', "IslandX $env:VERSION", '--generate-notes', '--verify-tag')
+          if ($env:PRERELEASE -eq 'true') { $flags += '--prerelease' } else { $flags += '--latest' }
+          gh release create $env:TAG @files @flags
+          if ($LASTEXITCODE) { throw 'Creating the release failed.' }

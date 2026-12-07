@@ -45,6 +45,18 @@ public sealed class IslandSettings
     // Appearance
     public IslandTheme Theme { get; set; } = ThemePresets.Default();
 
+    // Updates (GitHub Releases)
+    /// <summary>Check for a new version at startup and every few hours.</summary>
+    public bool UpdatesAutoCheck { get; set; } = true;
+
+    /// <summary>Download a found update in the background, ready to install.</summary>
+    public bool UpdatesAutoDownload { get; set; } = true;
+
+    /// <summary>Install a downloaded update by itself (IslandX restarts) while the island isn't in use.</summary>
+    public bool UpdatesAutoInstall { get; set; }
+
+    public UpdateChannel UpdateChannel { get; set; } = UpdateChannel.Stable;
+
     /// <summary>Fine outlines on cards, tiles and buttons (Settings and the dashboard). Off: shapes stand apart by shade and spacing.</summary>
     public bool Outlines { get; set; }
 
@@ -186,6 +198,7 @@ public sealed class IslandSettings
         if (!Enum.IsDefined(Motion)) Motion = d.Motion;
         if (!Enum.IsDefined(BatteryCompact)) BatteryCompact = d.BatteryCompact;
         if (!Enum.IsDefined(ClockFormat)) ClockFormat = d.ClockFormat;
+        if (!Enum.IsDefined(UpdateChannel)) UpdateChannel = d.UpdateChannel;
         BatteryLowPercent = Math.Clamp(BatteryLowPercent, 5, 50);
         BatteryCriticalPercent = Math.Clamp(BatteryCriticalPercent, 1, BatteryLowPercent);
         WeatherCity = (WeatherCity ?? "").Trim();

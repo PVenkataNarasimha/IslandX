@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:IslandX.App"
         xmlns:c="clr-namespace:IslandX.App.Controls"
+        xmlns:core="clr-namespace:IslandX.Core;assembly=IslandX.Core"
         Title="IslandX Settings"
         Width="1180" Height="800" MinWidth="860" MinHeight="560"
         WindowStartupLocation="CenterScreen"
@@ -90,48 +91,35 @@
             </StackPanel>
             <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource Ix.NavItem}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Settings pages">
+                <ListBoxItem Style="{StaticResource Ix.NavHeader}" Content="MAIN" />
                 <ListBoxItem Tag="PageOverview" IsSelected="True">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE80F;" /><TextBlock Text="Overview" /></StackPanel>
                 </ListBoxItem>
-
-                <ListBoxItem Style="{StaticResource Ix.NavHeader}" Content="ISLAND" />
                 <ListBoxItem Tag="PageGeneral">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;" /><TextBlock Text="General" /></StackPanel>
-                </ListBoxItem>
-                <ListBoxItem Tag="PageIsland">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7C4;" /><TextBlock Text="Dynamic Island" /></StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="PageAppearance">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE790;" /><TextBlock Text="Appearance" /></StackPanel>
                 </ListBoxItem>
-                <ListBoxItem Tag="PageThemes">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE771;" /><TextBlock Text="Themes" /></StackPanel>
+                <ListBoxItem Tag="PageIsland">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7C4;" /><TextBlock Text="Dynamic Island" /></StackPanel>
                 </ListBoxItem>
-                <ListBoxItem Tag="PageAnimations">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE945;" /><TextBlock Text="Animations" /></StackPanel>
-                </ListBoxItem>
-                <ListBoxItem Tag="PageDisplay">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F4;" /><TextBlock Text="Display" /></StackPanel>
+                <ListBoxItem Tag="PageControlCenter">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9E9;" /><TextBlock Text="Control Center" /></StackPanel>
                 </ListBoxItem>
 
-                <ListBoxItem Style="{StaticResource Ix.NavHeader}" Content="MODULES" />
+                <ListBoxItem Style="{StaticResource Ix.NavHeader}" Content="FEATURES" />
                 <ListBoxItem Tag="PageMusic">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8D6;" /><TextBlock Text="Music" /></StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="PageNotifications">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xEA8F;" /><TextBlock Text="Notifications" /></StackPanel>
                 </ListBoxItem>
-                <ListBoxItem Tag="PageCalendar">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE787;" /><TextBlock Text="Calendar" /></StackPanel>
+                <ListBoxItem Tag="PageSystem">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D9;" /><TextBlock Text="System Monitor" /></StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="PageBattery">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE83F;" /><TextBlock Text="Battery" /></StackPanel>
-                </ListBoxItem>
-                <ListBoxItem Tag="PageSystem">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D9;" /><TextBlock Text="System monitor" /></StackPanel>
-                </ListBoxItem>
-                <ListBoxItem Tag="PageScreenTime">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE823;" /><TextBlock Text="Screen time" /></StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="PageClipboard">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE77F;" /><TextBlock Text="Clipboard" /></StackPanel>
@@ -139,22 +127,24 @@
                 <ListBoxItem Tag="PageProductivity">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE916;" /><TextBlock Text="Productivity" /></StackPanel>
                 </ListBoxItem>
-                <ListBoxItem Tag="PageQuickActions">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9E9;" /><TextBlock Text="Quick actions" /></StackPanel>
-                </ListBoxItem>
 
                 <ListBoxItem Style="{StaticResource Ix.NavHeader}" Content="SYSTEM" />
+                <ListBoxItem Tag="PageDisplays">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F4;" /><TextBlock Text="Displays" /></StackPanel>
+                </ListBoxItem>
                 <ListBoxItem Tag="PageStartup">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7E8;" /><TextBlock Text="Startup" /></StackPanel>
                 </ListBoxItem>
-                <ListBoxItem Tag="PagePrivacy">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE72E;" /><TextBlock Text="Privacy" /></StackPanel>
+                <ListBoxItem Tag="PageUpdates">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE895;" /><TextBlock Text="Updates" /></StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="PageDiagnostics">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9F9;" /><TextBlock Text="Diagnostics" /></StackPanel>
                 </ListBoxItem>
+
+                <ListBoxItem Style="{StaticResource Ix.NavHeader}" Content="ABOUT" />
                 <ListBoxItem Tag="PageAbout">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;" /><TextBlock Text="About" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;" /><TextBlock Text="About IslandX" /></StackPanel>
                 </ListBoxItem>
             </ListBox>
         </DockPanel>
@@ -191,76 +181,50 @@
 
                 <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
                     <Grid>
-                        <!-- Overview -->
+                        <!-- Overview: status at a glance, nothing more. -->
                         <StackPanel x:Name="PageOverview" Style="{StaticResource Page}">
                             <TextBlock Text="Overview" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="How IslandX is doing, at a glance." />
+                            <TextBlock Style="{StaticResource Subtitle}" Text="IslandX at a glance." />
                             <Border Style="{StaticResource Card}" Padding="22,18">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                        <TextBlock Text="THEME" Style="{StaticResource Ix.Eyebrow}" HorizontalAlignment="Right" />
-                                        <TextBlock Text="{Binding CurrentThemeName, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,2,0,8" />
-                                        <Button x:Name="OverviewThemesButton" Content="Change theme" HorizontalAlignment="Right" />
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="9" Height="9" Fill="{StaticResource Ix.Success}" VerticalAlignment="Center" />
+                                        <TextBlock Text="IslandX is running" FontFamily="{StaticResource Ix.Display}" FontSize="22" FontWeight="SemiBold" Margin="10,0,0,0" />
                                     </StackPanel>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="9" Height="9" Fill="{StaticResource Ix.Success}" VerticalAlignment="Center" />
-                                            <TextBlock Text="IslandX is running" FontFamily="{StaticResource Ix.Display}" FontSize="22" FontWeight="SemiBold" Margin="10,0,0,0" />
-                                        </StackPanel>
-                                        <TextBlock x:Name="OverviewRunInfo" Style="{StaticResource Note}" Margin="19,4,0,0" />
-                                    </StackPanel>
-                                </DockPanel>
+                                    <TextBlock x:Name="OverviewRunInfo" Style="{StaticResource Note}" Margin="19,4,0,0" />
+                                </StackPanel>
                             </Border>
-                            <UniformGrid Columns="3" Margin="-6,0,-6,0">
-                                <Border Style="{StaticResource Card}" Margin="6,0,6,12">
+                            <UniformGrid Columns="4" Margin="-6,0,-6,0">
+                                <Button x:Name="OverviewVersionTile" Style="{StaticResource Ix.Chip}" Margin="6,0,6,12" Padding="18,14" HorizontalContentAlignment="Left">
+                                    <StackPanel>
+                                        <TextBlock Text="VERSION" Style="{StaticResource Ix.Eyebrow}" />
+                                        <TextBlock x:Name="OverviewVersion" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,2" />
+                                        <TextBlock x:Name="OverviewUpdate" Style="{StaticResource Note}" Margin="0" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="OverviewThemeTile" Style="{StaticResource Ix.Chip}" Margin="6,0,6,12" Padding="18,14" HorizontalContentAlignment="Left">
+                                    <StackPanel>
+                                        <TextBlock Text="THEME" Style="{StaticResource Ix.Eyebrow}" />
+                                        <TextBlock Text="{Binding CurrentThemeName, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,2" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Style="{StaticResource Note}" Margin="0" Text="Appearance" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="OverviewStartupTile" Style="{StaticResource Ix.Chip}" Margin="6,0,6,12" Padding="18,14" HorizontalContentAlignment="Left">
                                     <StackPanel>
                                         <TextBlock Text="STARTUP" Style="{StaticResource Ix.Eyebrow}" />
                                         <TextBlock x:Name="OverviewStartup" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,2" />
                                         <TextBlock x:Name="OverviewStartupDetail" Style="{StaticResource Note}" Margin="0" />
                                     </StackPanel>
-                                </Border>
-                                <Border Style="{StaticResource Card}" Margin="6,0,6,12">
+                                </Button>
+                                <Button x:Name="OverviewModulesTile" Style="{StaticResource Ix.Chip}" Margin="6,0,6,12" Padding="18,14" HorizontalContentAlignment="Left" IsHitTestVisible="False" Focusable="False">
                                     <StackPanel>
-                                        <TextBlock Text="DISPLAYS" Style="{StaticResource Ix.Eyebrow}" />
-                                        <TextBlock x:Name="OverviewDisplays" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,2" />
-                                        <TextBlock x:Name="OverviewDisplaysDetail" Style="{StaticResource Note}" Margin="0" />
+                                        <TextBlock Text="MODULES" Style="{StaticResource Ix.Eyebrow}" />
+                                        <TextBlock x:Name="OverviewModuleCount" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,2" />
+                                        <TextBlock Style="{StaticResource Note}" Margin="0" Text="Click one below to change it" />
                                     </StackPanel>
-                                </Border>
-                                <Border Style="{StaticResource Card}" Margin="6,0,6,12">
-                                    <DockPanel>
-                                        <Button x:Name="OverviewDiagnosticsButton" DockPanel.Dock="Bottom" Content="Open diagnostics" HorizontalAlignment="Left" Margin="0,8,0,0" />
-                                        <StackPanel>
-                                            <TextBlock Text="DIAGNOSTICS" Style="{StaticResource Ix.Eyebrow}" />
-                                            <TextBlock x:Name="OverviewDiagnostics" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,2" />
-                                            <TextBlock x:Name="OverviewDiagnosticsDetail" Style="{StaticResource Note}" Margin="0" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Border>
+                                </Button>
                             </UniformGrid>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Modules" Style="{StaticResource CardTitle}" />
-                                    <WrapPanel x:Name="OverviewModules" />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Resources" Style="{StaticResource CardTitle}" />
-                                    <UniformGrid x:Name="OverviewResources" Columns="4" />
-                                    <TextBlock Style="{StaticResource Note}" Text="Measured every 2 seconds while this page is open. IslandX's CPU is its share of the whole PC." />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Shortcuts" Style="{StaticResource CardTitle}" />
-                                    <WrapPanel>
-                                        <Button x:Name="OverviewToggleButton" Content="Open or close the island" Style="{StaticResource Ix.AccentButton}" Margin="0,0,8,8" />
-                                        <Button x:Name="OverviewAppearanceButton" Content="Appearance" Margin="0,0,8,8" />
-                                        <Button x:Name="OverviewIslandButton" Content="Island behavior" Margin="0,0,8,8" />
-                                        <Button x:Name="OverviewFolderButton" Content="Open settings folder" Margin="0,0,8,8" />
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
+                            <WrapPanel x:Name="OverviewModules" Margin="0,4,0,0" />
                         </StackPanel>
 
                         <!-- General -->
@@ -347,12 +311,67 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- Appearance -->
+                        <!-- Appearance: theme, the island's look, and motion. -->
                         <StackPanel x:Name="PageAppearance" Style="{StaticResource Page}">
                             <TextBlock Text="Appearance" Style="{StaticResource PageTitle}" />
                             <TextBlock Style="{StaticResource Subtitle}">
-                                <Run Text="Editing the current theme:" /> <Run Text="{Binding CurrentThemeName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Ix.Text}" /><Run Text=". Changes show in the preview and on the island at once, and are saved automatically." />
+                                <Run Text="Theme:" /> <Run Text="{Binding CurrentThemeName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Ix.Text}" /><Run Text=". Any change below makes it your Custom theme, saved automatically." />
                             </TextBlock>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Built-in themes" Style="{StaticResource CardTitle}" />
+                                    <ItemsControl ItemsSource="{Binding Presets}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="3" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Click="OnPresetClick" Height="128" Margin="0,0,10,10" Padding="8"
+                                                        Background="{StaticResource Ix.Surface}" HorizontalContentAlignment="Stretch"
+                                                        VerticalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Name}" Margin="4,8,0,0" FontSize="13" FontWeight="SemiBold" />
+                                                        <Border CornerRadius="8">
+                                                            <Border.Background>
+                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                    <GradientStop Color="#FF1E2A5A" Offset="0" />
+                                                                    <GradientStop Color="#FF8A3D6B" Offset="1" />
+                                                                </LinearGradientBrush>
+                                                            </Border.Background>
+                                                            <Viewbox Margin="8">
+                                                                <local:IslandView Loaded="OnPresetPreviewLoaded" Margin="24" IsHitTestVisible="False" />
+                                                            </Viewbox>
+                                                        </Border>
+                                                    </DockPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="My themes" Style="{StaticResource CardTitle}" />
+                                    <DockPanel Margin="0,0,0,10">
+                                        <Button x:Name="SaveThemeButton" DockPanel.Dock="Right" Content="Save current theme" Style="{StaticResource Ix.AccentButton}" Margin="8,0,0,0" />
+                                        <TextBox x:Name="ThemeNameBox" AutomationProperties.Name="Theme name"
+                                                 ToolTip="A name for the current theme. Saving with an existing name replaces that theme." />
+                                    </DockPanel>
+                                    <ListBox x:Name="SavedThemeList" ItemsSource="{Binding SavedThemes}" DisplayMemberPath="Name"
+                                             MinHeight="60" MaxHeight="220" AutomationProperties.Name="Saved themes" />
+                                    <TextBlock x:Name="NoSavedThemes" Style="{StaticResource Note}" Text="No saved themes yet." />
+                                    <WrapPanel Margin="0,10,0,0">
+                                        <Button x:Name="ApplySavedButton" Content="Apply" Margin="0,0,8,0" />
+                                        <Button x:Name="DeleteSavedButton" Content="Delete" Margin="0,0,24,0" />
+                                        <Button x:Name="ImportButton" Content="Import theme…" Margin="0,0,8,0" />
+                                        <Button x:Name="ExportButton" Content="Export current theme…" />
+                                    </WrapPanel>
+                                    <TextBlock Style="{StaticResource Note}"
+                                               Text="Themes are small JSON files. Imported files are checked, and every value is kept within its allowed range." />
+                                </StackPanel>
+                            </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Size and shape" Style="{StaticResource CardTitle}" />
@@ -465,77 +484,9 @@
                                                Text="Background blur isn't available on the island: Windows can't blur what is behind a window with per-pixel transparency, which its rounded shape needs. The glass look is a tint and a sheen instead. Shadow and glow are drawn only while the island moves, but they make each animation frame costlier." />
                                 </StackPanel>
                             </Border>
-                        </StackPanel>
-
-                        <!-- Themes -->
-                        <StackPanel x:Name="PageThemes" Style="{StaticResource Page}">
-                            <TextBlock Text="Themes" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}">
-                                <Run Text="Current theme:" /> <Run Text="{Binding CurrentThemeName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Ix.Text}" /><Run Text=". Any change on the Appearance page turns it into your Custom theme; save it below to keep it." />
-                            </TextBlock>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Built-in themes" Style="{StaticResource CardTitle}" />
-                                    <ItemsControl ItemsSource="{Binding Presets}" Focusable="False">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <UniformGrid Columns="3" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Click="OnPresetClick" Height="128" Margin="0,0,10,10" Padding="8"
-                                                        Background="{StaticResource Ix.Surface}" HorizontalContentAlignment="Stretch"
-                                                        VerticalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
-                                                    <DockPanel>
-                                                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Name}" Margin="4,8,0,0" FontSize="13" FontWeight="SemiBold" />
-                                                        <Border CornerRadius="8">
-                                                            <Border.Background>
-                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                    <GradientStop Color="#FF1E2A5A" Offset="0" />
-                                                                    <GradientStop Color="#FF8A3D6B" Offset="1" />
-                                                                </LinearGradientBrush>
-                                                            </Border.Background>
-                                                            <Viewbox Margin="8">
-                                                                <local:IslandView Loaded="OnPresetPreviewLoaded" Margin="24" IsHitTestVisible="False" />
-                                                            </Viewbox>
-                                                        </Border>
-                                                    </DockPanel>
-                                                </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="My themes" Style="{StaticResource CardTitle}" />
-                                    <DockPanel Margin="0,0,0,10">
-                                        <Button x:Name="SaveThemeButton" DockPanel.Dock="Right" Content="Save current theme" Style="{StaticResource Ix.AccentButton}" Margin="8,0,0,0" />
-                                        <TextBox x:Name="ThemeNameBox" AutomationProperties.Name="Theme name"
-                                                 ToolTip="A name for the current theme. Saving with an existing name replaces that theme." />
-                                    </DockPanel>
-                                    <ListBox x:Name="SavedThemeList" ItemsSource="{Binding SavedThemes}" DisplayMemberPath="Name"
-                                             MinHeight="60" MaxHeight="220" AutomationProperties.Name="Saved themes" />
-                                    <TextBlock x:Name="NoSavedThemes" Style="{StaticResource Note}" Text="No saved themes yet." />
-                                    <WrapPanel Margin="0,10,0,0">
-                                        <Button x:Name="ApplySavedButton" Content="Apply" Margin="0,0,8,0" />
-                                        <Button x:Name="DeleteSavedButton" Content="Delete" Margin="0,0,24,0" />
-                                        <Button x:Name="ImportButton" Content="Import theme…" Margin="0,0,8,0" />
-                                        <Button x:Name="ExportButton" Content="Export current theme…" />
-                                    </WrapPanel>
-                                    <TextBlock Style="{StaticResource Note}"
-                                               Text="Themes are small JSON files. Imported files are checked, and every value is kept within its allowed range." />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- Animations -->
-                        <StackPanel x:Name="PageAnimations" Style="{StaticResource Page}">
-                            <TextBlock Text="Animations" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="Spring motion for opening, closing and resizing." />
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
+                                    <TextBlock Text="Motion" Style="{StaticResource CardTitle}" />
                                     <c:Row Label="Motion">
                                         <ComboBox ItemsSource="{Binding Motions}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                                   SelectedValue="{c:Setting Motion}" AutomationProperties.Name="Motion" />
@@ -571,55 +522,28 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- Display -->
-                        <StackPanel x:Name="PageDisplay" Style="{StaticResource Page}">
-                            <TextBlock Text="Display" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="Where the island sits, and when it gets out of the way." />
+                        <!-- Control Center -->
+                        <StackPanel x:Name="PageControlCenter" Style="{StaticResource Page}">
+                            <TextBlock Text="Control Center" Style="{StaticResource PageTitle}" />
+                            <TextBlock Style="{StaticResource Subtitle}"  Text="The dashboard's Controls page." />
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <c:Row Label="Show the island on">
-                                        <DockPanel>
-                                            <Button x:Name="RefreshMonitorsButton" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,7"
-                                                    ToolTip="Refresh the list of displays" AutomationProperties.Name="Refresh the list of displays">
-                                                <TextBlock FontFamily="{StaticResource Ix.Icons}" Text="&#xE72C;" />
-                                            </Button>
-                                            <ComboBox ItemsSource="{Binding Monitors}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                      SelectedValue="{c:Setting Monitor}" AutomationProperties.Name="Display" />
-                                        </DockPanel>
+                                    <c:Row Label="Controls page" Description="Sound, microphone, brightness, Wi-Fi, Bluetooth and shortcuts in the dashboard's dock.">
+                                        <CheckBox Content="Show the Controls page" IsChecked="{c:Setting ControlsEnabled}" />
                                     </c:Row>
-                                    <c:Row Label="Position">
-                                        <ComboBox ItemsSource="{Binding Anchors}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                  SelectedValue="{c:Setting Anchor}" AutomationProperties.Name="Position" />
-                                    </c:Row>
-                                    <c:Row Label="Horizontal offset" Description="Moves the island right (positive) or left (negative).">
-                                        <c:SliderInput Minimum="-2000" Maximum="2000" Unit="px" AutomationProperties.Name="Horizontal offset" Value="{c:Setting OffsetX}" />
-                                    </c:Row>
-                                    <c:Row Label="Distance from the top">
-                                        <c:SliderInput Minimum="0" Maximum="400" Unit="px" AutomationProperties.Name="Distance from the top" Value="{c:Setting OffsetY}" />
-                                    </c:Row>
-                                    <c:Row Label="Move by dragging">
-                                        <CheckBox Content="Drag the compact island to move it" IsChecked="{c:Setting AllowDrag}" />
+                                    <c:Row Label="Wi-Fi and Bluetooth" Description="Switches for the radios on the Controls page.">
+                                        <CheckBox Content="Show Wi-Fi and Bluetooth switches" IsChecked="{c:Setting ControlsRadios}" />
                                     </c:Row>
                                     <TextBlock Style="{StaticResource Note}"
-                                               Text="Sizes are in device-independent pixels, so the island looks the same at every display scale. If the chosen display is disconnected, the island moves to the primary display and returns when it is reconnected." />
+                                               Text="Brightness works on the laptop screen and on external monitors that support DDC/CI (turned on in the monitor's own menu). Windows gives apps no way to switch the default sound device." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Fullscreen and games" Style="{StaticResource CardTitle}" />
-                                    <c:Row Label="Fullscreen apps">
-                                        <CheckBox Content="Hide the island while a fullscreen game, video or presentation is on its display"
-                                                  IsChecked="{c:Setting HideInFullscreen}" />
-                                    </c:Row>
-                                    <c:Row Label="Always hide for these apps"
-                                           Description="One program per line, e.g. valorant.exe. The island hides while one of them is in front, fullscreen or not.">
-                                        <TextBox AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="80" MaxHeight="160"
-                                                 VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
-                                                 Text="{c:Setting ExcludedApps, Converter={StaticResource Lines}}"
-                                                 AutomationProperties.Name="Apps that hide the island" />
-                                    </c:Row>
-                                    <TextBlock Style="{StaticResource Note}"
-                                               Text="Detection reacts when the app in front changes, plus a light check every 2 seconds for windows that turn fullscreen later. The island disappears at once, so it never draws over a game." />
+                                    <TextBlock Text="Shortcuts" Style="{StaticResource CardTitle}" />
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
+                                               Text="Buttons on the Controls page that open Windows' own page or tool. Windows offers apps no switch for Airplane mode, Night light, VPN, hotspot, power mode, battery saver or Do not disturb, so these open the right place instead of pretending to switch them. Tick to show; use the arrows to reorder." />
+                                    <StackPanel x:Name="ShortcutList" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -699,42 +623,21 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- Calendar -->
-                        <StackPanel x:Name="PageCalendar" Style="{StaticResource Page}">
-                            <TextBlock Text="Calendar" Style="{StaticResource PageTitle}" />
-                            <TextBlock x:Name="CalendarPackageNote" Style="{StaticResource Subtitle}" />
+                        <!-- System monitor -->
+                        <StackPanel x:Name="PageSystem" Style="{StaticResource Page}">
+                            <TextBlock Text="System monitor" Style="{StaticResource PageTitle}" />
+                            <TextBlock Style="{StaticResource Subtitle}" Text="CPU, memory, GPU, disk and network, measured only while shown." />
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <c:Row Label="Calendar" Description="The dashboard's Calendar page shows your events by day, week or month. Click an event for its details.">
-                                        <CheckBox Content="Read my calendar" IsChecked="{c:Setting CalendarEnabled}" />
-                                    </c:Row>
-                                    <c:Row Label="Windows permission">
-                                        <Button x:Name="CalendarPrivacyButton" Content="Open calendar access" HorizontalAlignment="Left" />
+                                    <c:Row Label="System page" Description="Scroll over the open island, or click the dots at its top, to switch pages.">
+                                        <CheckBox Content="Show CPU, memory, GPU, disk and network use in the open island" IsChecked="{c:Setting SystemMonitorEnabled}" />
                                     </c:Row>
                                     <TextBlock Style="{StaticResource Note}"
-                                               Text="Events come from the accounts added to Windows (Settings &gt; Accounts &gt; Email and accounts). Accounts only the new Outlook app knows about may not appear." />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Reminders" Style="{StaticResource CardTitle}" />
-                                    <c:Row Label="Reminders" Description="The island shows each timed event shortly before it starts. All-day events don't get one.">
-                                        <CheckBox Content="Remind me on the island" IsChecked="{c:Setting CalendarReminders}" />
-                                    </c:Row>
-                                    <c:Row Label="How early">
-                                        <c:SliderInput Minimum="1" Maximum="120" Unit="min" AutomationProperties.Name="Minutes before an event" Value="{c:Setting CalendarReminderMinutes}" />
-                                    </c:Row>
-                                    <c:Row Label="Test" Description="Adds &quot;IslandX test event&quot; to IslandX's own calendar (named IslandX, never one of yours), 1 minute after the reminder time, then reads it back. Its reminder appears on the island about a minute later.">
-                                        <StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                                <Button x:Name="CalendarTestButton" Content="Add a test event" />
-                                                <Button x:Name="CalendarRemoveTestButton" Content="Remove test events" Margin="8,0,0,0" />
-                                            </StackPanel>
-                                            <TextBlock x:Name="CalendarTestResult" Style="{StaticResource Note}" Margin="0,6,0,0" />
-                                        </StackPanel>
-                                    </c:Row>
+                                               Text="Measured once a second, only while the System page or the dashboard is open. When the island closes, measuring stops." />
                                     <TextBlock Style="{StaticResource Note}"
-                                               Text="Reminders read the next couple of hours of your calendar every 15 minutes, so an event added less than 15 minutes before its reminder may be missed. Calendar apps may show their own reminders as well." />
+                                               Text="GPU is the busiest engine of any graphics adapter, as in Task Manager. Disk is how busy all disks are. Network adds up every connected adapter." />
+                                    <TextBlock Style="{StaticResource Note}"
+                                               Text="Temperatures are not shown: Windows has no public way to read them. Tools that show them install a kernel driver, which IslandX does not do." />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -770,43 +673,6 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- System monitor -->
-                        <StackPanel x:Name="PageSystem" Style="{StaticResource Page}">
-                            <TextBlock Text="System monitor" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="CPU, memory, GPU, disk and network, measured only while shown." />
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <c:Row Label="System page" Description="Scroll over the open island, or click the dots at its top, to switch pages.">
-                                        <CheckBox Content="Show CPU, memory, GPU, disk and network use in the open island" IsChecked="{c:Setting SystemMonitorEnabled}" />
-                                    </c:Row>
-                                    <TextBlock Style="{StaticResource Note}"
-                                               Text="Measured once a second, only while the System page or the dashboard is open. When the island closes, measuring stops." />
-                                    <TextBlock Style="{StaticResource Note}"
-                                               Text="GPU is the busiest engine of any graphics adapter, as in Task Manager. Disk is how busy all disks are. Network adds up every connected adapter." />
-                                    <TextBlock Style="{StaticResource Note}"
-                                               Text="Temperatures are not shown: Windows has no public way to read them. Tools that show them install a kernel driver, which IslandX does not do." />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- Screen time -->
-                        <StackPanel x:Name="PageScreenTime" Style="{StaticResource Page}">
-                            <TextBlock Text="Screen time" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="How long each app is in front today, kept only on this PC." />
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <c:Row Label="Screen time" Description="Today only (screentime.json). Time while the PC is locked or asleep isn't counted.">
-                                        <CheckBox Content="Count how long each app is in front" IsChecked="{c:Setting ScreenTimeEnabled}" />
-                                    </c:Row>
-                                    <c:Row Label="Today's data">
-                                        <Button x:Name="ClearScreenTimeButton2" Content="Delete today's screen time" HorizontalAlignment="Left" />
-                                    </c:Row>
-                                    <TextBlock Style="{StaticResource Note}"
-                                               Text="Microsoft Store apps can show as Application Frame Host: Windows runs their windows inside that host. Time while the PC is unlocked but unused still counts toward the app in front." />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
                         <!-- Clipboard -->
                         <StackPanel x:Name="PageClipboard" Style="{StaticResource Page}">
                             <TextBlock Text="Clipboard" Style="{StaticResource PageTitle}" />
@@ -817,7 +683,7 @@
                                         <CheckBox Content="Keep the text I copy in the dashboard" IsChecked="{c:Setting ClipboardHistoryEnabled}" />
                                     </c:Row>
                                     <c:Row Label="History">
-                                        <Button x:Name="ClearClipboardButton2" Content="Clear history" HorizontalAlignment="Left" />
+                                        <Button x:Name="ClearClipboardButton" Content="Clear history" HorizontalAlignment="Left" />
                                     </c:Row>
                                     <TextBlock Style="{StaticResource Note}"
                                                Text="Only text is kept, the last 25 copies, in memory: never written to disk, gone when IslandX exits or when you turn this off." />
@@ -830,7 +696,7 @@
                         <!-- Productivity -->
                         <StackPanel x:Name="PageProductivity" Style="{StaticResource Page}">
                             <TextBlock Text="Productivity" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="Focus timer, notes and weather in the dashboard." />
+                            <TextBlock Style="{StaticResource Subtitle}" Text="Focus timer, calendar, screen time, notes and weather." />
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Focus timer" Style="{StaticResource CardTitle}" />
@@ -852,9 +718,58 @@
                             </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
+                                    <TextBlock Text="Calendar" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Calendar" Description="The dashboard's Calendar page shows your events by day, week or month. Click an event for its details.">
+                                        <CheckBox Content="Read my calendar" IsChecked="{c:Setting CalendarEnabled}" />
+                                    </c:Row>
+                                    <c:Row Label="Windows permission">
+                                        <Button x:Name="CalendarPrivacyButton" Content="Open calendar access" HorizontalAlignment="Left" />
+                                    </c:Row>
+                                    <TextBlock x:Name="CalendarPackageNote" Style="{StaticResource Note}" />
+                                    <TextBlock Style="{StaticResource Note}"
+                                               Text="Events come from the accounts added to Windows (Settings &gt; Accounts &gt; Email and accounts). Accounts only the new Outlook app knows about may not appear." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Reminders" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Reminders" Description="The island shows each timed event shortly before it starts. All-day events don't get one.">
+                                        <CheckBox Content="Remind me on the island" IsChecked="{c:Setting CalendarReminders}" />
+                                    </c:Row>
+                                    <c:Row Label="How early">
+                                        <c:SliderInput Minimum="1" Maximum="120" Unit="min" AutomationProperties.Name="Minutes before an event" Value="{c:Setting CalendarReminderMinutes}" />
+                                    </c:Row>
+                                    <c:Row Label="Test" Description="Adds &quot;IslandX test event&quot; to IslandX's own calendar (named IslandX, never one of yours), 1 minute after the reminder time, then reads it back. Its reminder appears on the island about a minute later.">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button x:Name="CalendarTestButton" Content="Add a test event" />
+                                                <Button x:Name="CalendarRemoveTestButton" Content="Remove test events" Margin="8,0,0,0" />
+                                            </StackPanel>
+                                            <TextBlock x:Name="CalendarTestResult" Style="{StaticResource Note}" Margin="0,6,0,0" />
+                                        </StackPanel>
+                                    </c:Row>
+                                    <TextBlock Style="{StaticResource Note}"
+                                               Text="Reminders read the next couple of hours of your calendar every 15 minutes, so an event added less than 15 minutes before its reminder may be missed. Calendar apps may show their own reminders as well." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Screen time" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Screen time" Description="Today only (screentime.json). Time while the PC is locked or asleep isn't counted.">
+                                        <CheckBox Content="Count how long each app is in front" IsChecked="{c:Setting ScreenTimeEnabled}" />
+                                    </c:Row>
+                                    <c:Row Label="Today's data">
+                                        <Button x:Name="ClearScreenTimeButton" Content="Delete today's screen time" HorizontalAlignment="Left" />
+                                    </c:Row>
+                                    <TextBlock Style="{StaticResource Note}"
+                                               Text="Microsoft Store apps can show as Application Frame Host: Windows runs their windows inside that host. Time while the PC is unlocked but unused still counts toward the app in front." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
                                     <TextBlock Text="Notes" Style="{StaticResource CardTitle}" />
                                     <c:Row Label="Your notes" Description="Kept on this PC (notes.json).">
-                                        <Button x:Name="DeleteNotesButton2" Content="Delete all notes" HorizontalAlignment="Left" />
+                                        <Button x:Name="DeleteNotesButton" Content="Delete all notes" HorizontalAlignment="Left" />
                                     </c:Row>
                                 </StackPanel>
                             </Border>
@@ -873,28 +788,55 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- Quick actions -->
-                        <StackPanel x:Name="PageQuickActions" Style="{StaticResource Page}">
-                            <TextBlock Text="Quick actions" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="The dashboard's Controls page: sound, microphone, brightness, radios and Windows shortcuts." />
+                        <!-- Displays -->
+                        <StackPanel x:Name="PageDisplays" Style="{StaticResource Page}">
+                            <TextBlock Text="Displays" Style="{StaticResource PageTitle}" />
+                            <TextBlock Style="{StaticResource Subtitle}" Text="Where the island sits, and when it gets out of the way." />
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <c:Row Label="Controls page" Description="Sound, microphone, brightness, Wi-Fi, Bluetooth and shortcuts in the dashboard's dock.">
-                                        <CheckBox Content="Show the Controls page" IsChecked="{c:Setting ControlsEnabled}" />
+                                    <c:Row Label="Show the island on">
+                                        <DockPanel>
+                                            <Button x:Name="RefreshMonitorsButton" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,7"
+                                                    ToolTip="Refresh the list of displays" AutomationProperties.Name="Refresh the list of displays">
+                                                <TextBlock FontFamily="{StaticResource Ix.Icons}" Text="&#xE72C;" />
+                                            </Button>
+                                            <ComboBox ItemsSource="{Binding Monitors}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                      SelectedValue="{c:Setting Monitor}" AutomationProperties.Name="Display" />
+                                        </DockPanel>
                                     </c:Row>
-                                    <c:Row Label="Wi-Fi and Bluetooth" Description="Switches for the radios on the Controls page.">
-                                        <CheckBox Content="Show Wi-Fi and Bluetooth switches" IsChecked="{c:Setting ControlsRadios}" />
+                                    <c:Row Label="Position">
+                                        <ComboBox ItemsSource="{Binding Anchors}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{c:Setting Anchor}" AutomationProperties.Name="Position" />
+                                    </c:Row>
+                                    <c:Row Label="Horizontal offset" Description="Moves the island right (positive) or left (negative).">
+                                        <c:SliderInput Minimum="-2000" Maximum="2000" Unit="px" AutomationProperties.Name="Horizontal offset" Value="{c:Setting OffsetX}" />
+                                    </c:Row>
+                                    <c:Row Label="Distance from the top">
+                                        <c:SliderInput Minimum="0" Maximum="400" Unit="px" AutomationProperties.Name="Distance from the top" Value="{c:Setting OffsetY}" />
+                                    </c:Row>
+                                    <c:Row Label="Move by dragging">
+                                        <CheckBox Content="Drag the compact island to move it" IsChecked="{c:Setting AllowDrag}" />
                                     </c:Row>
                                     <TextBlock Style="{StaticResource Note}"
-                                               Text="Brightness works on the laptop screen and on external monitors that support DDC/CI (turned on in the monitor's own menu). Windows gives apps no way to switch the default sound device." />
+                                               Text="Sizes are in device-independent pixels, so the island looks the same at every display scale. If the chosen display is disconnected, the island moves to the primary display and returns when it is reconnected." />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Shortcuts" Style="{StaticResource CardTitle}" />
-                                    <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
-                                               Text="Buttons on the Controls page that open Windows' own page or tool. Windows offers apps no switch for Airplane mode, Night light, VPN, hotspot, power mode, battery saver or Do not disturb, so these open the right place instead of pretending to switch them. Tick to show; use the arrows to reorder." />
-                                    <StackPanel x:Name="ShortcutList" />
+                                    <TextBlock Text="Fullscreen and games" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Fullscreen apps">
+                                        <CheckBox Content="Hide the island while a fullscreen game, video or presentation is on its display"
+                                                  IsChecked="{c:Setting HideInFullscreen}" />
+                                    </c:Row>
+                                    <c:Row Label="Always hide for these apps"
+                                           Description="One program per line, e.g. valorant.exe. The island hides while one of them is in front, fullscreen or not.">
+                                        <TextBox AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="80" MaxHeight="160"
+                                                 VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
+                                                 Text="{c:Setting ExcludedApps, Converter={StaticResource Lines}}"
+                                                 AutomationProperties.Name="Apps that hide the island" />
+                                    </c:Row>
+                                    <TextBlock Style="{StaticResource Note}"
+                                               Text="Detection reacts when the app in front changes, plus a light check every 2 seconds for windows that turn fullscreen later. The island disappears at once, so it never draws over a game." />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -911,25 +853,77 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- Privacy -->
-                        <StackPanel x:Name="PagePrivacy" Style="{StaticResource Page}">
-                            <TextBlock Text="Privacy" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}"
-                                       Text="IslandX has no account and no telemetry. Everything below stays on this PC. Only the weather (off unless you turn it on) uses the internet." />
+                        <!-- Updates -->
+                        <StackPanel x:Name="PageUpdates" Style="{StaticResource Page}">
+                            <TextBlock Text="Updates" Style="{StaticResource PageTitle}" />
+                            <TextBlock x:Name="UpdateSource" Style="{StaticResource Subtitle}" />
+                            <Border Style="{StaticResource Card}" Padding="22,18">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button x:Name="UpdateCheckButton" Content="Check for updates" />
+                                            <Button x:Name="UpdateDownloadButton" Content="Download" Margin="8,0,0,0" Visibility="Collapsed" />
+                                            <Button x:Name="UpdateInstallButton" Content="Install and restart" Style="{StaticResource Ix.AccentButton}" Margin="8,0,0,0" Visibility="Collapsed" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock x:Name="UpdateHeadline" FontFamily="{StaticResource Ix.Display}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="UpdateDetail" Style="{StaticResource Note}" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ProgressBar x:Name="UpdateProgress" Height="4" Margin="0,14,0,0" Maximum="1" Visibility="Collapsed"
+                                                 AutomationProperties.Name="Download progress" />
+                                    <TextBlock x:Name="UpdateMessage" Style="{StaticResource Note}" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+                                    <UniformGrid Columns="3" Margin="0,16,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="INSTALLED" Style="{StaticResource Ix.Eyebrow}" />
+                                            <TextBlock x:Name="UpdateInstalled" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="LATEST AVAILABLE" Style="{StaticResource Ix.Eyebrow}" />
+                                            <TextBlock x:Name="UpdateLatest" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="LAST CHECKED" Style="{StaticResource Ix.Eyebrow}" />
+                                            <TextBlock x:Name="UpdateLastCheck" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Your data" Style="{StaticResource CardTitle}" />
-                                    <c:Row Label="Screen time" Description="Today's time per app (screentime.json).">
-                                        <Button x:Name="ClearScreenTimeButton" Content="Delete" HorizontalAlignment="Left" />
+                                    <TextBlock Text="Automatic updates" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Check automatically" Description="When IslandX starts, then every 6 hours.">
+                                        <CheckBox x:Name="UpdateAutoCheck" Content="Check for updates" IsChecked="{c:Setting UpdatesAutoCheck}" />
                                     </c:Row>
-                                    <c:Row Label="Clipboard history" Description="In memory only, never on disk.">
-                                        <Button x:Name="ClearClipboardButton" Content="Clear" HorizontalAlignment="Left" />
+                                    <c:Row Label="Download automatically" Description="In the background, verified before it is kept.">
+                                        <CheckBox Content="Download updates" IsChecked="{c:Setting UpdatesAutoDownload}" />
                                     </c:Row>
-                                    <c:Row Label="Notes" Description="Your notes (notes.json).">
-                                        <Button x:Name="DeleteNotesButton" Content="Delete all" HorizontalAlignment="Left" />
+                                    <c:Row Label="Install automatically" Description="IslandX restarts by itself, only while the island isn't open. Off: you choose when.">
+                                        <CheckBox Content="Install updates" IsChecked="{c:Setting UpdatesAutoInstall}" />
                                     </c:Row>
+                                    <c:Row Label="Channel" Description="Stable gets released versions only. Preview also gets pre-releases, which may have problems.">
+                                        <ComboBox SelectedValuePath="Tag" SelectedValue="{c:Setting UpdateChannel}" AutomationProperties.Name="Update channel" HorizontalAlignment="Left" MinWidth="180">
+                                            <ComboBoxItem Content="Stable" Tag="{x:Static core:UpdateChannel.Stable}" />
+                                            <ComboBoxItem Content="Preview" Tag="{x:Static core:UpdateChannel.Preview}" />
+                                        </ComboBox>
+                                    </c:Row>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="UpdateNotesCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button x:Name="UpdateReleasePage" DockPanel.Dock="Right" Content="View on GitHub" />
+                                        <TextBlock x:Name="UpdateNotesTitle" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <TextBlock x:Name="UpdateNotes" TextWrapping="Wrap" FontSize="13" Margin="0,8,0,0" Foreground="{StaticResource Ix.TextSecondary}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="History" Style="{StaticResource CardTitle}" />
+                                    <StackPanel x:Name="UpdateHistoryList" />
                                     <TextBlock Style="{StaticResource Note}"
-                                               Text="Notifications and what's playing are shown, never stored. Settings and themes are JSON files in your local app data folder." />
+                                               Text="Every package is checked before it is installed: its SHA-256 must match the release, and Windows installs it only if it is signed by IslandX's certificate. If an update fails, the installed version keeps running. Your settings and data are kept." />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -942,6 +936,13 @@
                             </DockPanel>
                             <TextBlock Style="{StaticResource Subtitle}"
                                        Text="What works on this PC, checked for real. A module shows Working only after a test (or real use) has succeeded; Not tested means it hasn't been checked yet." />
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Resources" Style="{StaticResource CardTitle}" />
+                                    <UniformGrid x:Name="DiagnosticsResources" Columns="4" />
+                                    <TextBlock Style="{StaticResource Note}" Text="Measured every 2 seconds while this page is open. IslandX's CPU is its share of the whole PC." />
+                                </StackPanel>
+                            </Border>
                             <StackPanel x:Name="DiagnosticsList" />
                         </StackPanel>
 

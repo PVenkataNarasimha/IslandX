@@ -45,10 +45,6 @@ public partial class SettingsWindow
         {
             RenderDiagnostics();
         }
-        if (PageOverview.IsVisible)
-        {
-            RenderOverviewSummary();
-        }
     }
 
     /// <summary>The current state: off or unavailable now wins over an older result; otherwise the latest test or use.</summary>
@@ -165,7 +161,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "calendar", Name = "Calendar", Glyph = "", Page = "PageCalendar",
+            Id = "calendar", Name = "Calendar", Glyph = "", Page = "PageProductivity",
             Api = "AppointmentStore (needs the installed version and your permission)",
             Status = () =>
                 !AppPackage.IsPackaged ? new(DiagState.Unavailable, "Needs the installed version of IslandX.")
@@ -183,7 +179,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "calendar-reminder", Name = "Calendar reminders", Glyph = "", Page = "PageCalendar",
+            Id = "calendar-reminder", Name = "Calendar reminders", Glyph = "", Page = "PageProductivity",
             Api = "AppointmentStore, read every 15 minutes; one timer for the next reminder",
             Status = () =>
                 !AppPackage.IsPackaged ? new(DiagState.Unavailable, "Needs the installed version of IslandX.")
@@ -230,7 +226,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "brightness", Name = "Brightness", Glyph = "", Page = "PageQuickActions",
+            Id = "brightness", Name = "Brightness", Glyph = "", Page = "PageControlCenter",
             Api = "WMI WmiMonitorBrightness (built-in screen), DDC/CI (external monitors)",
             Status = () => new(DiagState.NotTested, "Displays not checked yet."),
             Test = () => Task.Run(() =>
@@ -257,7 +253,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "volume", Name = "Volume", Glyph = "", Page = "PageQuickActions",
+            Id = "volume", Name = "Volume", Glyph = "", Page = "PageControlCenter",
             Api = "Core Audio IAudioEndpointVolume",
             Status = () => new(DiagState.NotTested, "Not checked yet."),
             Test = () => Task.Run(() =>
@@ -270,7 +266,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "radios", Name = "Wi-Fi and Bluetooth", Glyph = "", Page = "PageQuickActions",
+            Id = "radios", Name = "Wi-Fi and Bluetooth", Glyph = "", Page = "PageControlCenter",
             Api = "Windows.Devices.Radios",
             Status = () => new(DiagState.NotTested, "Not checked yet."),
             Test = async () =>
@@ -312,7 +308,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "displays", Name = "Displays", Glyph = "", Page = "PageDisplay",
+            Id = "displays", Name = "Displays", Glyph = "", Page = "PageDisplays",
             Api = "EnumDisplayMonitors, display configuration",
             Status = () =>
             {

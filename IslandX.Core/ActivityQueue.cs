@@ -35,7 +35,7 @@ public sealed record IslandActivity
 
 /// <summary>
 /// Decides which activity is on screen. A port of the C++ island's queue
-/// (PushActivity / NextActivity in src/island.cpp). Times are milliseconds
+/// (ported from the earlier C++ version's PushActivity / NextActivity). Times are milliseconds
 /// from any steady clock, so it is testable.
 /// </summary>
 public sealed class ActivityQueue

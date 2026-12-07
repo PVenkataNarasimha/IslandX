@@ -1,0 +1,201 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace IslandX.Core;
+
+/// <summary>Stable: published releases only. Preview: pre-releases too (only when the user picks it).</summary>
+public enum UpdateChannel { Stable, Preview }
+
+/// <summary>
+/// Where updates come from: one GitHub repository's Releases. The values are set once,
+/// in Directory.Build.props (IslandXGitHubOwner / IslandXGitHubRepo), and reach the app as
+/// assembly metadata; nothing else in the code names the repository.
+/// </summary>
+public sealed record UpdateConfig(string Owner, string Repo)
+{
+    static readonly Regex Name = new("^[A-Za-z0-9_.-]{1,100}$");
+
+    public bool IsValid => Name.IsMatch(Owner) && Name.IsMatch(Repo);
+
+    /// <summary>The newest releases, newest first (one request covers both channels).</summary>
+    public string ReleasesApi => $"https://api.github.com/repos/{Owner}/{Repo}/releases?per_page=15";
+
+    public string ReleasesPage => $"https://github.com/{Owner}/{Repo}/releases";
+}
+
+public sealed record ReleaseAsset(string Name, string Url, long Size, string? Sha256);
+
+/// <param name="Version">From the tag (v1.2.3); always 4 parts, the last 0 (as in the MSIX version).</param>
+public sealed record ReleaseInfo(
+    Version Version, string Tag, string Title, string Notes, bool Prerelease, DateTimeOffset Published,
+    IReadOnlyList<ReleaseAsset> Assets, string PageUrl)
+{
+    /// <summary>"1.2.3"</summary>
+    public string VersionText => Releases.Text(Version);
+
+    /// <summary>The update package: IslandX-1.2.3.msix. Never the source code archive.</summary>
+    public ReleaseAsset? Package => Assets.FirstOrDefault(a => a.Name.Equals($"IslandX-{VersionText}.msix", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Its SHA-256 checksum file: IslandX-1.2.3.msix.sha256.</summary>
+    public ReleaseAsset? Checksum => Assets.FirstOrDefault(a => a.Name.Equals($"IslandX-{VersionText}.msix.sha256", StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>Reading GitHub's release list and choosing the update. Everything from the network is untrusted.</summary>
+public static class Releases
+{
+    /// <summary>Largest package accepted (the app is about 70 MB).</summary>
+    public const long MaxPackageBytes = 300L * 1024 * 1024;
+
+    static readonly Regex Tag = new(@"^v?(\d{1,5})\.(\d{1,5})\.(\d{1,5})(?:\.(\d{1,5}))?$");
+    static readonly Regex Hex64 = new(@"\b([0-9a-fA-F]{64})\b");
+
+    /// <summary>"v0.16.1" or "0.16.1" (or 4 parts with the last 0). Anything else is not a release IslandX installs.</summary>
+    public static bool TryParseVersion(string? tag, out Version version)
+    {
+        version = new Version(0, 0, 0, 0);
+        var m = Tag.Match((tag ?? "").Trim());
+        if (!m.Success || (m.Groups[4].Success && m.Groups[4].Value != "0"))
+        {
+            return false;
+        }
+        version = new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value), 0);
+        return true;
+    }
+
+    /// <summary>Any version as 4 parts (missing parts 0), so 0.16.1 equals 0.16.1.0.</summary>
+    public static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
+
+    public static string Text(Version v) => $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+
+    /// <summary>Only HTTPS links to GitHub and its download hosts.</summary>
+    /// <param name="allowLoopback">Only for a local test feed: also links to this PC.</param>
+    public static bool IsTrustedUrl(string? url, bool allowLoopback = false) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && ((uri.Scheme == Uri.UriSchemeHttps && IsTrustedHost(uri.Host)) || (allowLoopback && uri.IsLoopback && uri.Scheme is "http" or "https"));
+
+    public static bool IsTrustedHost(string host) =>
+        host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+        || host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase)
+        || host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The first 64-digit hex value in a checksum file ("&lt;hash&gt;  file.msix" or just the hash), lower case.</summary>
+    public static string? ParseSha256(string? text)
+    {
+        var m = Hex64.Match(text ?? "");
+        return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
+    }
+
+    /// <summary>
+    /// Releases from GitHub's JSON (a list, or one release). Drafts, tags that aren't versions,
+    /// and assets with untrusted links are left out. Throws <see cref="JsonException"/> on malformed JSON.
+    /// </summary>
+    public static List<ReleaseInfo> Parse(string json, bool allowLoopback = false)
+    {
+        using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
+        var items = doc.RootElement.ValueKind == JsonValueKind.Array ? doc.RootElement.EnumerateArray().ToList() : [doc.RootElement];
+        var list = new List<ReleaseInfo>();
+        foreach (var r in items)
+        {
+            if (r.ValueKind != JsonValueKind.Object || Bool(r, "draft") || !TryParseVersion(Str(r, "tag_name"), out var version))
+            {
+                continue;
+            }
+            var assets = new List<ReleaseAsset>();
+            if (r.TryGetProperty("assets", out var a) && a.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var asset in a.EnumerateArray())
+                {
+                    string url = Str(asset, "browser_download_url");
+                    string name = Str(asset, "name");
+                    long size = asset.TryGetProperty("size", out var s) && s.TryGetInt64(out long n) ? n : -1;
+                    // GitHub reports "sha256:<hex>" for assets uploaded since 2025.
+                    string? digest = Str(asset, "digest") is { } d && d.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? ParseSha256(d[7..]) : null;
+                    if (name.Length is > 0 and <= 200 && IsTrustedUrl(url, allowLoopback))
+                    {
+                        assets.Add(new ReleaseAsset(name, url, size, digest));
+                    }
+                }
+            }
+            string page = Str(r, "html_url");
+            list.Add(new ReleaseInfo(version, Str(r, "tag_name"), Limit(Str(r, "name"), 200), Limit(Str(r, "body"), 20_000),
+                Bool(r, "prerelease"),
+                DateTimeOffset.TryParse(Str(r, "published_at"), out var at) ? at : DateTimeOffset.MinValue,
+                assets, IsTrustedUrl(page) ? page : ""));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// The update to offer: the highest version above the installed one that has a package
+    /// of the right size. Stable never offers a pre-release. Never a lower version (no downgrades).
+    /// </summary>
+    public static ReleaseInfo? Pick(IEnumerable<ReleaseInfo> releases, UpdateChannel channel, Version installed)
+    {
+        var current = Normalize(installed);
+        return releases
+            .Where(r => channel == UpdateChannel.Preview || !r.Prerelease)
+            .Where(r => r.Version > current && r.Package is { Size: > 0 and <= MaxPackageBytes })
+            .OrderByDescending(r => r.Version)
+            .FirstOrDefault();
+    }
+
+    /// <summary>The newest release of the channel, whether or not it is newer (to show "latest available").</summary>
+    public static ReleaseInfo? Latest(IEnumerable<ReleaseInfo> releases, UpdateChannel channel) =>
+        releases.Where(r => channel == UpdateChannel.Preview || !r.Prerelease).OrderByDescending(r => r.Version).FirstOrDefault();
+
+    static string Str(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+
+    static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+
+    static string Limit(string s, int max) => s.Length <= max ? s : s[..max];
+}
+
+public sealed record UpdateHistoryEntry(DateTimeOffset At, string Version, string Result);
+
+/// <summary>What the updater remembers between runs (updates.json): history, last check, rate-limit pause.</summary>
+public sealed class UpdateState
+{
+    public List<UpdateHistoryEntry> History { get; set; } = [];
+    public DateTimeOffset? LastCheck { get; set; }
+
+    /// <summary>The newest version seen at the last check, "" when none.</summary>
+    public string LatestVersion { get; set; } = "";
+
+    /// <summary>GitHub's rate limit: no automatic check before this time.</summary>
+    public DateTimeOffset? PausedUntil { get; set; }
+
+    /// <summary>The version that ran last time; a different one now means an update was installed.</summary>
+    public string LastRunVersion { get; set; } = "";
+
+    /// <summary>The version being installed right now; still set at the next start means the install didn't complete.</summary>
+    public string Pending { get; set; } = "";
+
+    /// <summary>The version whose island alert was shown, so it shows once.</summary>
+    public string AnnouncedVersion { get; set; } = "";
+
+    public void Add(UpdateHistoryEntry entry)
+    {
+        History.Insert(0, entry);
+        if (History.Count > 30)
+        {
+            History.RemoveRange(30, History.Count - 30);
+        }
+    }
+
+    /// <summary>Records a change of version since the last run (installed by IslandX or by hand). Returns true if there was one.</summary>
+    public bool NoteRunning(string version, DateTimeOffset now)
+    {
+        if (LastRunVersion == version)
+        {
+            return false;
+        }
+        bool changed = LastRunVersion.Length > 0;
+        if (changed)
+        {
+            Add(new UpdateHistoryEntry(now, version, $"Installed (was {LastRunVersion})"));
+        }
+        LastRunVersion = version;
+        return changed;
+    }
+}

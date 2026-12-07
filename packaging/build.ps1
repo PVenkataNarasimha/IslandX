@@ -1,13 +1,20 @@
-# Builds the IslandX installer: artifacts\IslandX-<version>\ (and a .zip of it) with
-#   IslandX-<version>.msix   self-contained app, signed
-#   IslandX.cer              the public certificate it is signed with
+# Builds the IslandX installer and update package: artifacts\IslandX-<version>\ (and a .zip of it) with
+#   IslandX-<version>.msix          self-contained app, signed (also the update package)
+#   IslandX-<version>.msix.sha256   its checksum; the in-app updater refuses a package without one
+#   IslandX.cer                     the public certificate it is signed with
 #   Install.cmd / Uninstall.cmd (+ .ps1)
 # Needs the .NET 10 SDK and the Windows 10/11 SDK (makeappx, signtool).
-# The signing certificate is self-signed ("CN=IslandX"); it is created once in
-# the current user's certificate store and reused. Its private key never leaves
-# that store. A PC must trust IslandX.cer before it installs the package
-# (Install.cmd does that, with an administrator prompt).
-param([string]$Publisher = 'CN=IslandX')
+#
+# Signing: the certificate is self-signed, subject "CN=IslandX" (the package publisher; it must
+# never change, or installed copies can't update). Two ways to give it:
+#   -CertificatePath x.pfx (+ password in the SIGNING_CERT_PASSWORD environment variable): CI.
+#   nothing: the "IslandX release signing" certificate in the current user's store (created once,
+#            exportable so it can be stored as a GitHub Actions secret; see RELEASING.md).
+# A PC must trust IslandX.cer once before it installs the package (Install.cmd does that).
+param(
+    [string]$Publisher = 'CN=IslandX',
+    [string]$CertificatePath = ''
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $dotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet\dotnet.exe'
@@ -56,17 +63,30 @@ $msix = Join-Path $out "$name.msix"
 & $makeappx pack /d $layout /p $msix /o /h SHA256 | Out-Host
 if ($LASTEXITCODE) { throw 'makeappx failed.' }
 
-$cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq $Publisher -and $_.NotAfter -gt (Get-Date).AddDays(30) -and $_.HasPrivateKey } |
-    Sort-Object NotAfter -Descending | Select-Object -First 1
-if (-not $cert) {
-    Write-Host "Creating the signing certificate $Publisher..."
-    $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $Publisher -FriendlyName 'IslandX package signing' `
-        -CertStoreLocation Cert:\CurrentUser\My -KeyUsage DigitalSignature -NotAfter (Get-Date).AddYears(5) `
-        -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+$friendly = 'IslandX release signing'
+if ($CertificatePath) {
+    $password = $env:SIGNING_CERT_PASSWORD
+    if (-not $password) { throw 'Set SIGNING_CERT_PASSWORD for the certificate file.' }
+    $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($CertificatePath, $password)
+    if ($cert.Subject -ne $Publisher) { throw "The certificate's subject is $($cert.Subject), not $Publisher." }
+    & $signtool sign /fd SHA256 /f $CertificatePath /p $password $msix | Out-Host
 }
-& $signtool sign /fd SHA256 /sha1 $cert.Thumbprint /s My $msix | Out-Host
+else {
+    $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object {
+            $_.Subject -eq $Publisher -and $_.FriendlyName -eq $friendly -and $_.NotAfter -gt (Get-Date).AddDays(30) -and $_.HasPrivateKey } |
+        Sort-Object NotAfter -Descending | Select-Object -First 1
+    if (-not $cert) {
+        Write-Host "Creating the signing certificate $Publisher ($friendly)..."
+        $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $Publisher -FriendlyName $friendly `
+            -CertStoreLocation Cert:\CurrentUser\My -KeyUsage DigitalSignature -KeyExportPolicy Exportable -NotAfter (Get-Date).AddYears(10) `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+    }
+    & $signtool sign /fd SHA256 /sha1 $cert.Thumbprint /s My $msix | Out-Host
+}
 if ($LASTEXITCODE) { throw 'signtool failed.' }
-Export-Certificate -Cert $cert -FilePath (Join-Path $out 'IslandX.cer') | Out-Null
+$hash = (Get-FileHash $msix -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$msix.sha256", "$hash  $name.msix`n")
+[IO.File]::WriteAllBytes((Join-Path $out 'IslandX.cer'), $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
 
 foreach ($f in 'Install.ps1', 'Install.cmd', 'Uninstall.ps1', 'Uninstall.cmd', 'README.txt') {
     Copy-Item (Join-Path $PSScriptRoot $f) $out

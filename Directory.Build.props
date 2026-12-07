@@ -5,9 +5,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>0.16.0</Version>
+    <Version>0.16.1</Version>
     <Product>IslandX</Product>
     <Description>IslandX - Dynamic Island for Windows</Description>
     <Copyright>IslandX</Copyright>
+    <!-- Where updates come from (GitHub Releases). The only place the repository is named:
+         the app reads it as assembly metadata, packaging and the release workflow read it here. -->
+    <IslandXGitHubOwner>PVenkataNarasimha</IslandXGitHubOwner>
+    <IslandXGitHubRepo>IslandX</IslandXGitHubRepo>
   </PropertyGroup>
 </Project>

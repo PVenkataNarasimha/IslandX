@@ -5,7 +5,7 @@ namespace IslandX.App.Controls;
 
 /// <summary>
 /// A battery icon: outline, cap, a fill for the level and a bolt while
-/// charging. A port of DrawBatteryIcon in src/island.cpp, scaled to its size.
+/// charging. Ported from the earlier C++ version's DrawBatteryIcon, scaled to its size.
 /// </summary>
 public sealed class BatteryGlyph : FrameworkElement
 {

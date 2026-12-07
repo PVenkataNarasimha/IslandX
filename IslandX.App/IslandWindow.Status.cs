@@ -102,6 +102,20 @@ public partial class IslandWindow
         View.Dashboard.SetBattery(_battery, View.BatteryFill(_battery, LowLevel(_battery)));
     }
 
+    /// <summary>True while the island is open (hover panel or dashboard): not a moment to restart for an update.</summary>
+    public bool IsOpen => _isExpanded;
+
+    /// <summary>A short message on the closed island from outside the island (the updater).</summary>
+    public void ShowNotice(string kind, string title, string value, string glyph) => PushActivity(new IslandActivity
+    {
+        Kind = kind,
+        Priority = 2,
+        Title = title,
+        Value = value,
+        Glyph = glyph,
+        Duration = TimeSpan.FromSeconds(6),
+    });
+
     // Activities: a port of the C++ queue. Hidden islands drop them; an open island keeps them for later.
 
     void PushActivity(IslandActivity activity)

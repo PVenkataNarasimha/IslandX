@@ -264,8 +264,6 @@ public partial class DashboardView
         }
     }
 
-    public TileState TileStateOf(string id) => _tiles.TryGetValue(id, out var t) ? t.State : TileState.Unavailable;
-
     /// <summary>A line under the tiles (a refusal, a missing permission); null hides it.</summary>
     public void SetControlsNote(string? note)
     {

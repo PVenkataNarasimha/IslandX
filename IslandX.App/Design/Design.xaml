@@ -12,7 +12,6 @@
     <SolidColorBrush x:Key="Ix.Base" Color="{StaticResource BaseColor}" />
     <SolidColorBrush x:Key="Ix.Surface" Color="#0FFFFFFF" />
     <SolidColorBrush x:Key="Ix.SurfaceHover" Color="#17FFFFFF" />
-    <SolidColorBrush x:Key="Ix.SurfaceStrong" Color="#1FFFFFFF" />
     <SolidColorBrush x:Key="Ix.Stroke" Color="#14FFFFFF" />
     <SolidColorBrush x:Key="Ix.StrokeStrong" Color="#2EFFFFFF" />
     <SolidColorBrush x:Key="Ix.Text" Color="#FFFFFFFF" />
@@ -81,11 +80,6 @@
         <Setter Property="CornerRadius" Value="{StaticResource Ix.RadiusCard}" />
         <Setter Property="Padding" Value="{StaticResource Ix.CardPadding}" />
         <Setter Property="Margin" Value="0,0,0,12" />
-    </Style>
-    <Style x:Key="Ix.Divider" TargetType="Border">
-        <Setter Property="Height" Value="1" />
-        <Setter Property="Background" Value="{StaticResource Ix.Stroke}" />
-        <Setter Property="Margin" Value="0,10" />
     </Style>
 
     <!-- Buttons: soft filled by default, accent for the main action, quiet for icon-only. -->
