@@ -47,7 +47,7 @@ public partial class IslandView : UserControl
         Pill.Background = background;
         Pill.BorderBrush = Rim(theme);
         Sheen.Background = SheenBrush(theme.GlassSheen);
-        Pill.BorderThickness = new Thickness(theme.BorderThickness);
+        Pill.BorderThickness = new Thickness(theme.BorderWidth());
 
         // Rounding at rest in the closed island (the slices must fit its height); the blur hides the difference when open.
         double rest = Math.Min(theme.CompactCornerRadius, theme.CompactHeight / 2.0);

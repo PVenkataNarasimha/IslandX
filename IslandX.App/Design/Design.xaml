@@ -28,6 +28,8 @@
     <SolidColorBrush x:Key="Ix.AccentSoft" Color="#337C83FF" />
 
     <!-- Shape and spacing -->
+    <!-- Outline width of cards and buttons: 0 (minimal default); 1 when "Outlines" is on (DesignSystem.ApplyOutlines). -->
+    <Thickness x:Key="Ix.Outline">0</Thickness>
     <CornerRadius x:Key="Ix.RadiusCard">14</CornerRadius>
     <CornerRadius x:Key="Ix.RadiusControl">8</CornerRadius>
     <Thickness x:Key="Ix.CardPadding">20,16</Thickness>
@@ -75,7 +77,7 @@
     <Style x:Key="Ix.Card" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource Ix.Surface}" />
         <Setter Property="BorderBrush" Value="{StaticResource Ix.Stroke}" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderThickness" Value="{DynamicResource Ix.Outline}" />
         <Setter Property="CornerRadius" Value="{StaticResource Ix.RadiusCard}" />
         <Setter Property="Padding" Value="{StaticResource Ix.CardPadding}" />
         <Setter Property="Margin" Value="0,0,0,12" />
@@ -91,7 +93,7 @@
         <Setter Property="Background" Value="{StaticResource Ix.SurfaceHover}" />
         <Setter Property="Foreground" Value="{StaticResource Ix.Text}" />
         <Setter Property="BorderBrush" Value="{StaticResource Ix.Stroke}" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderThickness" Value="{DynamicResource Ix.Outline}" />
         <Setter Property="Padding" Value="14,7" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Cursor" Value="Hand" />
@@ -119,6 +121,7 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Ix.Accent}" />
+                            <Setter TargetName="Bg" Property="BorderThickness" Value="1.5" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bg" Property="Opacity" Value="0.4" />

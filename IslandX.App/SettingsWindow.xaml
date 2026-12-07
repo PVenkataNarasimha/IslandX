@@ -160,7 +160,7 @@
         </DockPanel>
 
         <!-- Content: a soft panel, so pages sit on one surface next to the sidebar. -->
-        <Border Grid.Column="1" Margin="0,10,10,10" CornerRadius="16" Background="#08FFFFFF" BorderBrush="{StaticResource Ix.Stroke}" BorderThickness="1">
+        <Border Grid.Column="1" Margin="0,10,10,10" CornerRadius="16" Background="#08FFFFFF" BorderBrush="{StaticResource Ix.Stroke}" BorderThickness="{DynamicResource Ix.Outline}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -169,7 +169,7 @@
 
                 <!-- Live preview: only on the pages that change the island's look. -->
                 <Border x:Name="PreviewArea" Margin="36,24,36,0" CornerRadius="14" Height="220" ClipToBounds="True"
-                        BorderBrush="{StaticResource Ix.Stroke}" BorderThickness="1" AutomationProperties.Name="Live preview">
+                        BorderBrush="{StaticResource Ix.Stroke}" BorderThickness="{DynamicResource Ix.Outline}" AutomationProperties.Name="Live preview">
                     <Border.Background>
                         <!-- A colorful backdrop, so translucent themes, shadows and glows show. -->
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -422,12 +422,18 @@
                             </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Border" Style="{StaticResource CardTitle}" />
-                                    <c:Row Label="Border color">
+                                    <TextBlock Text="Borders and outlines" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Island border" Description="Off by default: the island stands out by its shade and shadow.">
+                                        <CheckBox x:Name="BorderSwitch" Content="Outline the island" IsChecked="{c:Setting Theme.BorderEnabled}" />
+                                    </c:Row>
+                                    <c:Row Label="Border color" IsEnabled="{Binding IsChecked, ElementName=BorderSwitch}">
                                         <c:ColorInput Value="{c:Setting Theme.BorderColor}" />
                                     </c:Row>
-                                    <c:Row Label="Border thickness" Description="0 for no border.">
-                                        <c:SliderInput Minimum="0" Maximum="6" Step="0.5" Unit="px" AutomationProperties.Name="Border thickness" Value="{c:Setting Theme.BorderThickness}" />
+                                    <c:Row Label="Border thickness" IsEnabled="{Binding IsChecked, ElementName=BorderSwitch}">
+                                        <c:SliderInput Minimum="0.5" Maximum="6" Step="0.5" Unit="px" AutomationProperties.Name="Border thickness" Value="{c:Setting Theme.BorderThickness}" />
+                                    </c:Row>
+                                    <c:Row Label="Card outlines" Description="Fine outlines around cards, tiles and buttons here and on the dashboard. Keyboard focus is always outlined.">
+                                        <CheckBox Content="Outline cards and tiles" IsChecked="{c:Setting Outlines}" />
                                     </c:Row>
                                 </StackPanel>
                             </Border>

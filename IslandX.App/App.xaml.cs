@@ -94,9 +94,9 @@ public partial class App : Application
         _themes = new ThemeLibrary(Path.Combine(Folder, "themes"));
         var loaded = _store.Load();
         _settings = loaded.Settings;
-        if (!loaded.FileExists)
+        if (!loaded.FileExists || loaded.Migrated)
         {
-            _store.Save(_settings); // A starting file the user can edit.
+            _store.Save(_settings); // A starting file the user can edit, or the old one brought up to date.
         }
 
         _island = new IslandWindow();

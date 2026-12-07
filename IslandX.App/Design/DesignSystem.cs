@@ -8,6 +8,10 @@ namespace IslandX.App;
 /// <summary>Run-time parts of the design system (Design/Design.xaml): the theme's accent, and the window backdrop.</summary>
 public static class DesignSystem
 {
+    /// <summary>Outlines on cards and buttons, or none (the minimal default). Keyboard focus is always outlined.</summary>
+    public static void ApplyOutlines(ResourceDictionary resources, bool on) =>
+        resources["Ix.Outline"] = new Thickness(on ? 1 : 0);
+
     /// <summary>Sets the accent brushes (switches, primary buttons, selection) from the island theme's accent.</summary>
     public static void ApplyAccent(ResourceDictionary resources, string accentHex)
     {

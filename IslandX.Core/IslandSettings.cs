@@ -37,8 +37,16 @@ public sealed class IslandSettings
     /// <summary>Program file names (e.g. "valorant.exe") that hide the island while they are in front.</summary>
     public List<string> ExcludedApps { get; set; } = [];
 
+    /// <summary>Format of this file. 0 = written before 0.16 (see <see cref="Migrate"/>).</summary>
+    public int SettingsVersion { get; set; }
+
+    public const int CurrentVersion = 2;
+
     // Appearance
     public IslandTheme Theme { get; set; } = ThemePresets.Default();
+
+    /// <summary>Fine outlines on cards, tiles and buttons (Settings and the dashboard). Off: shapes stand apart by shade and spacing.</summary>
+    public bool Outlines { get; set; }
 
     // Interaction
     public ExpandTrigger Trigger { get; set; } = ExpandTrigger.HoverAndClick;
@@ -206,6 +214,31 @@ public sealed class IslandSettings
         AutoHideOpacity = Math.Clamp(AutoHideOpacity, 5, 100);
         ControlShortcutIds = ControlShortcuts.Clean(ControlShortcutIds);
         return this;
+    }
+
+    /// <summary>
+    /// Brings settings written by an older version up to date, once. 0.16: borders and outlines
+    /// off (the new minimal default; the color and thickness are kept, so turning the border
+    /// back on restores the old look), and the old default shortcut set replaced by the new one.
+    /// Returns true when something changed.
+    /// </summary>
+    public bool Migrate()
+    {
+        if (SettingsVersion >= CurrentVersion)
+        {
+            return false;
+        }
+        if (SettingsVersion < 2)
+        {
+            (Theme ??= ThemePresets.Default()).BorderEnabled = false;
+            Outlines = false;
+            if (ControlShortcutIds is { } ids && ids.SequenceEqual(ControlShortcuts.OldDefault))
+            {
+                ControlShortcutIds = [.. ControlShortcuts.Default];
+            }
+        }
+        SettingsVersion = CurrentVersion;
+        return true;
     }
 
     /// <summary>"Valorant" or " C:\Games\valorant.EXE " both become "valorant.exe".</summary>

@@ -58,6 +58,7 @@ public partial class IslandWindow
     {
         var prev = _battery;
         _battery = PowerStatus.Read();
+        RefreshBatteryTile();
         var b = _battery;
         int level = LowLevel(b);
         if (_s.BatteryActivities && b.HasBattery)

@@ -167,6 +167,22 @@ public partial class DashboardView : UserControl
         action();
     };
 
+    IslandTheme? _lastTheme;
+    bool _outlines;
+
+    /// <summary>Fine outlines around tiles (setting "Outlines"); off by default.</summary>
+    public void SetOutlines(bool on)
+    {
+        if (_outlines != on)
+        {
+            _outlines = on;
+            if (_lastTheme is { } t)
+            {
+                ApplyTheme(t);
+            }
+        }
+    }
+
     public void ApplyTheme(IslandTheme t)
     {
         Color text = IslandView.ParseColor(t.TextColor);
@@ -180,7 +196,10 @@ public partial class DashboardView : UserControl
         // Glass cards: a little lighter at the top, with a fine rim that catches the light.
         Resources["TileBrush"] = t.GlassSheen == 0 ? Tint(text, 0.075)
             : Frozen(new LinearGradientBrush(Alpha(text, 0.075 + t.GlassSheen * 0.0005), Alpha(text, 0.06), 90));
-        Resources["TileStrokeBrush"] = t.GlassSheen == 0 ? Brushes.Transparent
+        _lastTheme = t;
+        // Outlines are off by default (minimal look): tiles stand apart by shade alone.
+        Resources["TileStrokeBrush"] = !_outlines ? Brushes.Transparent
+            : t.GlassSheen == 0 ? Tint(text, 0.08)
             : Frozen(new LinearGradientBrush(Alpha(text, 0.05 + t.GlassSheen * 0.0012), Alpha(text, 0.02), 90));
         Resources["TileHoverBrush"] = Tint(text, 0.11);
         Resources["HoverBrush"] = _hover;

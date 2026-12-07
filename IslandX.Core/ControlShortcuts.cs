@@ -20,7 +20,7 @@ public static class ControlShortcuts
         new("sound", "Sound devices", "", "ms-settings:sound"),
         new("power", "Power mode", "", "ms-settings:powersleep"),
         new("batterysaver", "Battery saver", "", "ms-settings:batterysaver"),
-        new("dnd", "Do not disturb", "", "ms-settings:notifications"),
+        new("dnd", "Windows Do not disturb", "", "ms-settings:notifications"),
         new("snip", "Screen snip", "", "ms-screenclip:"),
         new("startup", "Startup apps", "", "ms-settings:startupapps"),
         new("settings", "Settings", "", "ms-settings:"),
@@ -29,6 +29,10 @@ public static class ControlShortcuts
     ];
 
     public static readonly IReadOnlyList<string> Default =
+        ["airplane", "nightlight", "dnd", "vpn", "hotspot", "snip", "taskmgr", "settings"];
+
+    /// <summary>The default before 0.16 (Sound, Power and Battery saver are tiles or sliders now).</summary>
+    public static readonly IReadOnlyList<string> OldDefault =
         ["airplane", "nightlight", "vpn", "hotspot", "sound", "power", "batterysaver", "snip", "taskmgr", "settings"];
 
     public static ControlShortcut? Find(string id) => All.FirstOrDefault(s => s.Id == id);

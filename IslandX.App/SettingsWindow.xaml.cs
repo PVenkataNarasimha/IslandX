@@ -198,6 +198,7 @@ public partial class SettingsWindow : Window
     void UpdatePreview(IslandSettings settings)
     {
         DesignSystem.ApplyAccent(Resources, settings.Theme.AccentColor);
+        DesignSystem.ApplyOutlines(Resources, settings.Outlines);
         if (PageOverview.IsVisible)
         {
             RenderOverviewModules();

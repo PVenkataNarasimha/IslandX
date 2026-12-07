@@ -147,6 +147,7 @@ public partial class IslandWindow : Window
     public void Apply(IslandSettings settings)
     {
         _s = settings;
+        View.Dashboard.SetOutlines(settings.Outlines);
         View.ApplyTheme(settings.Theme);
         _hoverTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, settings.HoverDelayMs));
         _collapseTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, settings.CollapseDelayMs));

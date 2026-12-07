@@ -39,7 +39,14 @@ public sealed class IslandTheme
     public string SecondaryTextColor { get; set; } = "#A6FFFFFF";
     public string AccentColor { get; set; } = "#FF7C83FF";
     public string BorderColor { get; set; } = "#16FFFFFF";
+
+    /// <summary>Off by default since 0.16 (minimal look): no outline around the island. <see cref="BorderThickness"/> applies only when on.</summary>
+    public bool BorderEnabled { get; set; }
+
     public double BorderThickness { get; set; } = 1;
+
+    /// <summary>The outline actually drawn: 0 while the border is off.</summary>
+    public double BorderWidth() => BorderEnabled ? BorderThickness : 0;
 
     // Effects
     public bool ShadowEnabled { get; set; } = true;
@@ -89,6 +96,10 @@ public sealed class IslandTheme
         AccentColor = Values.Valid(AccentColor, d.AccentColor);
         BorderColor = Values.Valid(BorderColor, d.BorderColor);
         BorderThickness = Values.Finite(BorderThickness, d.BorderThickness, 0, 6);
+        if (BorderEnabled && BorderThickness <= 0)
+        {
+            BorderThickness = 1; // Turned on with no width: show the default outline.
+        }
 
         ShadowOpacity = Math.Clamp(ShadowOpacity, 0, 100);
         ShadowBlur = Math.Clamp(ShadowBlur, 0, 40);

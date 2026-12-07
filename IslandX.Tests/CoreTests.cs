@@ -751,3 +751,72 @@ public class CalendarGridTests
         Assert.Equal(now, next.Value.At); // Already inside the lead time: at once.
     }
 }
+
+public class MigrationTests
+{
+    static string TempFile() => Path.Combine(Path.GetTempPath(), $"islandx-test-{Guid.NewGuid():N}.json");
+
+    [Fact]
+    public void NewSettings_AreBorderFree()
+    {
+        var s = new IslandSettings().Normalize();
+        Assert.False(s.Theme.BorderEnabled);
+        Assert.Equal(0, s.Theme.BorderWidth());
+        Assert.False(s.Outlines);
+        Assert.All(ThemePresets.All(), t => Assert.Equal(0, t.BorderWidth()));
+    }
+
+    [Fact]
+    public void OldFile_IsMigratedOnce_KeepsColorsAndBacksUp()
+    {
+        string path = TempFile();
+        // Written by 0.15: no SettingsVersion, a 2 px border, the old default shortcuts.
+        File.WriteAllText(path, """
+            { "Theme": { "Name": "Custom", "BorderColor": "#40FF0000", "BorderThickness": 2, "BackgroundOpacity": 72 },
+              "ControlShortcutIds": ["airplane","nightlight","vpn","hotspot","sound","power","batterysaver","snip","taskmgr","settings"] }
+            """);
+        try
+        {
+            var loaded = new SettingsStore(path).Load();
+            Assert.True(loaded.Migrated);
+            var s = loaded.Settings;
+            Assert.Equal(IslandSettings.CurrentVersion, s.SettingsVersion);
+            Assert.False(s.Theme.BorderEnabled);
+            Assert.Equal(0, s.Theme.BorderWidth());
+            Assert.Equal("#40FF0000", s.Theme.BorderColor); // Kept for when the border is turned back on.
+            Assert.Equal(2, s.Theme.BorderThickness);
+            Assert.Equal(72, s.Theme.BackgroundOpacity);
+            Assert.Equal(ControlShortcuts.Default, s.ControlShortcutIds);
+            Assert.True(File.Exists(Path.ChangeExtension(path, ".v0.bak.json")));
+
+            new SettingsStore(path).Save(s);
+            var again = new SettingsStore(path).Load();
+            Assert.False(again.Migrated);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(Path.ChangeExtension(path, ".v0.bak.json"));
+        }
+    }
+
+    [Fact]
+    public void Migration_KeepsCustomShortcuts_AndLaterChoices()
+    {
+        var s = new IslandSettings { ControlShortcutIds = ["vpn", "snip"] };
+        Assert.True(s.Migrate());
+        Assert.Equal(["vpn", "snip"], s.ControlShortcutIds);
+        s.Theme.BorderEnabled = true;
+        s.Outlines = true;
+        Assert.False(s.Migrate()); // Already current: the user's choice stays.
+        Assert.True(s.Theme.BorderEnabled);
+        Assert.True(s.Outlines);
+    }
+
+    [Fact]
+    public void EnabledBorder_WithNoWidth_GetsOne()
+    {
+        var t = new IslandTheme { BorderEnabled = true, BorderThickness = 0 }.Normalize();
+        Assert.Equal(1, t.BorderWidth());
+    }
+}

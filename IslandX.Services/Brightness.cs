@@ -52,15 +52,26 @@ public sealed class BrightnessDisplay : IDisposable
 /// </summary>
 public static class Brightness
 {
-    public static List<BrightnessDisplay> Find()
+    public static List<BrightnessDisplay> Find() => FindAll().Adjustable;
+
+    /// <summary>Adjustable displays, and the names of connected displays whose brightness apps can't change.</summary>
+    public static (List<BrightnessDisplay> Adjustable, List<string> Fixed) FindAll()
     {
         var list = new List<BrightnessDisplay>();
+        var unsupported = new List<string>();
         FindBuiltIn(list);
+        bool builtIn = list.Count > 0;
         foreach (var monitor in DisplayMonitors.Enumerate())
         {
+            int before = list.Count;
             FindDdc(monitor, list);
+            // The built-in panel never answers DDC/CI: it is the WMI entry above.
+            if (list.Count == before && !(builtIn && monitor.Name == "Built-in display"))
+            {
+                unsupported.Add(monitor.Name);
+            }
         }
-        return list;
+        return (list, unsupported);
     }
 
     static void FindBuiltIn(List<BrightnessDisplay> list)

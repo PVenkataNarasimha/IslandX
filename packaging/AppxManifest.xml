@@ -40,5 +40,9 @@
     <rescap:Capability Name="runFullTrust" />
     <rescap:Capability Name="unvirtualizedResources" />
     <DeviceCapability Name="radios" />
+    <!-- Wi-Fi network list, connect and disconnect (Windows.Devices.WiFi). -->
+    <DeviceCapability Name="wiFiControl" />
+    <!-- Windows 11 24H2+ only gives Wi-Fi scan results to apps with location access. IslandX never reads a location. -->
+    <DeviceCapability Name="location" />
   </Capabilities>
 </Package>
