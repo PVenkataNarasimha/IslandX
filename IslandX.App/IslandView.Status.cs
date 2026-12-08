@@ -21,10 +21,13 @@ public partial class IslandView
     bool _focusShown, _focusBreak;
 
     /// <summary>The focus countdown in the closed island ("18:38"), or null to hide it.</summary>
-    public void SetCompactFocus(string? time, bool onBreak)
+    public void SetCompactFocus(string? time, bool onBreak, bool running = true)
     {
         bool show = time is not null;
         CompactFocusTime.Text = time ?? "";
+        FocusPauseButton.Content = running ? "" : "";
+        FocusPauseButton.Foreground = _text;
+        System.Windows.Automation.AutomationProperties.SetName(FocusPauseButton, running ? "Pause timer" : "Resume timer");
         if (show != _focusShown || onBreak != _focusBreak)
         {
             (_focusShown, _focusBreak) = (show, onBreak);
@@ -50,7 +53,7 @@ public partial class IslandView
         _idleWeather = weatherTemp is not null;
         IdleWeatherGlyph.Text = weatherGlyph ?? "";
         IdleWeatherTemp.Text = weatherTemp ?? "";
-        RenderCompactExtras();
+        RenderBattery(); // Corners: the battery sits where the weather would; ends with RenderCompactExtras.
     }
 
     /// <summary>Shows the unread-notification dot (hidden while music art or the timer takes the left side).</summary>
@@ -65,7 +68,7 @@ public partial class IslandView
         // The idle clock: only when no music or timer has the pill. The battery status takes the weather's place on the right;
         // the unread dot pushes the date right.
         CompactClock.Visibility = _idleClock && !_compactMusicOn && !_focusShown ? Visibility.Visible : Visibility.Collapsed;
-        IdleWeather.Visibility = _idleWeather && CompactBattery.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+        IdleWeather.Visibility = _idleWeather && CompactBattery.Visibility != Visibility.Visible && !IdleBatteryShown ? Visibility.Visible : Visibility.Collapsed;
         IdleDate.Margin = new Thickness(_unread && !_focusShown ? 12 : 0, 0, 0, 0);
         // Beside nothing: on the left. With music: a badge on the art's top-right corner. The timer hides it.
         CompactUnread.Visibility = _unread && !_focusShown ? Visibility.Visible : Visibility.Collapsed;
@@ -279,7 +282,8 @@ public partial class IslandView
 
         // The closed island shows only what needs attention: charging, or low.
         Brush? status = !b.HasBattery ? null : b.Charging ? Green : _lowLevel > 0 ? Red : null;
-        bool show = status is not null && _batteryCompact != BatteryCompactStyle.Off && !_musicPage && !_focusShown
+        RenderIdleBattery();
+        bool show = status is not null && _batteryCompact != BatteryCompactStyle.Off && !_musicPage && !_focusShown && !IdleBatteryShown
                     && (_batteryCompact == BatteryCompactStyle.Dot || b.Percent >= 0);
         CompactBattery.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show)
@@ -309,6 +313,7 @@ public partial class IslandView
         ActivityGlyph.Foreground = ToneBrush(activity.Tone);
         ActivityGlyph.Visibility = glyph ? Visibility.Visible : Visibility.Collapsed;
         ActivityBattery.Visibility = glyph ? Visibility.Collapsed : Visibility.Visible;
+        SetActivityExtras(activity);
         _charge = -1;
         SetActivityCharge(1);
     }

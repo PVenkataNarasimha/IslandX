@@ -16,7 +16,7 @@ namespace IslandX.App;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    static readonly string[] PageNames = ["PageOverview", "PageGeneral", "PageAppearance", "PageIsland", "PageControlCenter", "PageMusic", "PageNotifications", "PageSystem", "PageBattery", "PageClipboard", "PageProductivity", "PageDisplays", "PageStartup", "PageUpdates", "PageDiagnostics", "PageAbout"];
+    static readonly string[] PageNames = ["PageOverview", "PageGeneral", "PageAppearance", "PageIsland", "PageLive", "PageControlCenter", "PageMusic", "PageNotifications", "PageSystem", "PageBattery", "PageClipboard", "PageProductivity", "PageDisplays", "PageStartup", "PageUpdates", "PageDiagnostics", "PageAbout"];
 
     // Pages that change how the island looks show the live preview above them.
     static readonly HashSet<string> PreviewPages = ["PageIsland", "PageAppearance"];
@@ -48,6 +48,8 @@ public partial class SettingsWindow : Window
         InitDiagnostics(island);
         InitOverview();
         InitUpdates(updates);
+        InitSearch();
+        BarAccentButton.Click += (_, _) => _vm.Edit(s => s.MusicBarColor = "");
         RenderShortcutList();
         Nav.SelectionChanged += (_, _) => ShowPage();
         ShowPage();
@@ -72,6 +74,15 @@ public partial class SettingsWindow : Window
             }
         };
         ClearClipboardButton.Click += (_, _) => island.ClearClipboardHistory();
+        FlashMessageButton.Click += (_, _) =>
+        {
+            // The text box may still hold an edit that hasn't reached the settings.
+            MessageTextBox.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+            if (!island.FlashMessage())
+            {
+                MessageTextBox.Focus();
+            }
+        };
         DeleteNotesButton.Click += (_, _) =>
         {
             if (Confirm("Delete all your notes? This can't be undone."))
@@ -206,10 +217,19 @@ public partial class SettingsWindow : Window
         {
             RenderOverviewModules();
         }
+        PreviewCompact.SetShape(settings.Shape, settings.IdleLayout);
+        PreviewExpanded.SetShape(settings.Shape, settings.IdleLayout);
         PreviewCompact.ApplyTheme(settings.Theme);
         var now = DateTime.Now;
         PreviewCompact.SetCompactClock(settings.IdleStyle == IdleStyle.Clock ? Clock.Time(now, settings.ClockFormat, System.Globalization.CultureInfo.CurrentCulture) : null, now, null, null);
-        PreviewCompact.ShowAtRest(expanded: false);
+        if (settings.Shape == IslandShape.Line)
+        {
+            PreviewCompact.SetFrame(IslandView.MusicCompactWidth(settings.Theme), IslandView.LineHeight, settings.Theme.CompactCornerRadius, 0);
+        }
+        else
+        {
+            PreviewCompact.ShowAtRest(expanded: false);
+        }
         PreviewExpanded.ApplyTheme(settings.Theme);
         PreviewExpanded.ShowAtRest(expanded: true);
     }

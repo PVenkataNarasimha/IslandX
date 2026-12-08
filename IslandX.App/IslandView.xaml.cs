@@ -79,6 +79,7 @@ public partial class IslandView : UserControl
         ApplyStatusTheme(theme);
         Dashboard.ApplyTheme(theme);
         DashboardMusic = _dashboardMusic; // Re-center the player for the new sizes.
+        SetShape(_shape, _idleLayout); // Border sides and ear colour follow the theme.
     }
 
     /// <summary>The border, brighter along the top edge when the theme has a glass sheen.</summary>
@@ -124,7 +125,7 @@ public partial class IslandView : UserControl
         ArtSmall.Width = ArtSmall.Height = art;
         double inset = (t.CompactHeight - art) / 2 + 2;
         CompactMusic.Margin = new Thickness(inset, 0, inset + 2, 0);
-        CompactFocus.Margin = new Thickness(t.CompactHeight / 2.0, 0, t.CompactHeight / 2.0, 0);
+        CompactFocus.Margin = new Thickness(t.CompactHeight / 2.0, 0, Math.Max(4, (t.CompactHeight - 24) / 2.0), 0);
         CompactClock.Margin = new Thickness(t.CompactHeight / 2.0 - 2, 0, t.CompactHeight / 2.0 - 2, 0);
         CompactUnread.Fill = Brush(t.AccentColor);
         RenderCompactExtras();
@@ -157,10 +158,7 @@ public partial class IslandView : UserControl
         TrackFill.Background = text;
         Track.Background = Brush(WithOpacity(ParseColor(t.TextColor), 0.22));
         _artPlaceholder = Brush(WithOpacity(ParseColor(t.TextColor), 0.14));
-        foreach (Border bar in BarsSmall.Children.Cast<Border>().Concat(BarsLarge.Children.Cast<Border>()))
-        {
-            bar.Background = accent;
-        }
+        ApplyBarColor();
         SetArt(_art);
     }
 
@@ -182,7 +180,17 @@ public partial class IslandView : UserControl
             return;
         }
         TitleText.Text = music.Title.Length > 0 ? music.Title : "Unknown title";
-        CompactTitle.Text = TitleText.Text;
+        // "Slow Monsoon · Ira Vale": the artist dimmer, after the title.
+        CompactTitle.Inlines.Clear();
+        CompactTitle.Inlines.Add(new System.Windows.Documents.Run(TitleText.Text));
+        if (music.Artist.Length > 0)
+        {
+            CompactTitle.Inlines.Add(new System.Windows.Documents.Run(" · " + music.Artist)
+            {
+                Foreground = Brush(_theme.SecondaryTextColor),
+                FontWeight = FontWeights.Normal,
+            });
+        }
         ArtistText.Text = string.Join(" · ", new[] { music.Artist, music.AppName }.Where(x => x.Length > 0));
         if (!ReferenceEquals(art, _art))
         {
@@ -297,7 +305,7 @@ public partial class IslandView : UserControl
         double w = Math.Max(1, width), h = Math.Max(1, height);
         Pill.Width = w;
         Pill.Height = h;
-        Pill.CornerRadius = new CornerRadius(Math.Clamp(radius, 0, Math.Min(w, h) / 2));
+        ShapeFrame(w, h, radius);
         _shadow?.Fit(w, h);
         _glow?.Fit(w, h);
         double f = Math.Clamp(openness, 0, 1);
@@ -310,7 +318,11 @@ public partial class IslandView : UserControl
         Dashboard.IsHitTestVisible = d > 0.9;
         Dashboard.Visibility = d > 0.002 ? Visibility.Visible : Visibility.Collapsed;
         double a = Math.Clamp(activity, 0, 1);
-        CompactMusic.Opacity = CompactBattery.Opacity = CompactFocus.Opacity = CompactUnread.Opacity = CompactClock.Opacity = (1 - f) * (1 - f) * (1 - a) * (1 - a);
+        // Line at rest is a bare bar: its content fades in as it grows (music, timer).
+        double rest = BareAtRest(h) ? 0 : 1;
+        MinimalArrow.Opacity = _minimal && BareAtRest(h) ? 0.8 * (1 - f) * (1 - a) : 0;
+        EdgeFrame(w, h);
+        CompactMusic.Opacity = CompactBattery.Opacity = CompactFocus.Opacity = CompactUnread.Opacity = CompactClock.Opacity = (1 - f) * (1 - f) * (1 - a) * (1 - a) * rest;
         ActivityContent.Opacity = a * a * (1 - f);
         SetActivityCharge(charge);
         double scale = 1 - zoom * (1 - f);

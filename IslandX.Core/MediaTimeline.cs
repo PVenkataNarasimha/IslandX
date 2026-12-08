@@ -56,6 +56,34 @@ public static class MediaApps
         ["SpotifyAB.SpotifyMusic"] = "Spotify",
     };
 
+    static readonly string[] Browsers = ["msedge", "chrome", "brave", "opera", "firefox", "vivaldi", "arc", "browser", "thebrowsercompany.arc"];
+
+    /// <summary>
+    /// True for a web browser's media session. Firefox reports a hex hash of its folder, so an
+    /// all-hex id counts as a browser too.
+    /// </summary>
+    public static bool IsBrowser(string? appId)
+    {
+        string id = (appId ?? "").Trim();
+        int bang = id.IndexOf('!');
+        if (bang >= 0)
+        {
+            id = id[..bang];
+        }
+        if (id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            id = id[..^4];
+        }
+        id = Path.GetFileName(id);
+        if (id.Length >= 8 && id.All(Uri.IsHexDigit))
+        {
+            return true;
+        }
+        return Browsers.Any(b => id.Equals(b, StringComparison.OrdinalIgnoreCase)
+                                 || id.StartsWith(b + "_", StringComparison.OrdinalIgnoreCase)
+                                 || id.StartsWith("Microsoft.MicrosoftEdge", StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>
     /// A readable name from a media session's app id, for when Windows can't
     /// name the app: "Spotify.exe" -> "Spotify", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify" -> "Spotify".

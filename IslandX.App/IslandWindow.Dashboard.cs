@@ -59,6 +59,7 @@ public partial class IslandWindow
         _notes = Load<NotesFile>(NotesPath)?.Normalize() ?? new NotesFile();
         _screen = Load<ScreenTimeDay>(ScreenTimePath) is { } day && day.Date == DateOnly.FromDateTime(DateTime.Now) ? day : new ScreenTimeDay();
         _screen.Apps ??= [];
+        LoadWeek();
 
         _dashTimer.Tick += (_, _) =>
         {
@@ -101,19 +102,8 @@ public partial class IslandWindow
         };
         d.MediaPlayPause += () => _ = _media.TogglePlayPauseAsync();
 
-        d.FocusPlayPause += () =>
-        {
-            var now = DateTimeOffset.Now;
-            if (_focus.IsRunning)
-            {
-                _focus.Pause(now);
-            }
-            else
-            {
-                _focus.Start(now);
-            }
-            ArmFocus();
-        };
+        d.FocusPlayPause += ToggleFocus;
+        View.FocusPauseButton.Click += (_, _) => ToggleFocus(); // The pause button on the closed island.
         d.FocusReset += () =>
         {
             _focus.SetMode(_focus.Mode, FocusLength(_focus.Mode));
@@ -187,6 +177,12 @@ public partial class IslandWindow
             d.SetNotes(SortedNotes(), null, DateTimeOffset.Now);
             ScheduleNotesSave();
         };
+        d.NotePinToggled += note =>
+        {
+            note.Pinned = !note.Pinned;
+            d.SetNotes(SortedNotes(), note, DateTimeOffset.Now);
+            ScheduleNotesSave();
+        };
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
     }
@@ -194,18 +190,21 @@ public partial class IslandWindow
     /// <summary>Called from Apply: settings that affect the modules.</summary>
     void ApplyDashboard()
     {
+        _focus.Rounds = _s.FocusRounds;
+        _focus.AutoStartNext = _s.FocusAutoStart;
         if (!_focus.HasStarted)
         {
             _focus.SetMode(_focus.Mode, FocusLength(_focus.Mode)); // New lengths apply to the next run.
         }
+        ApplyHome();
         UpdateClipboardListener();
         if (!_s.DashboardEnabled && _dashboard)
         {
             SetDashboard(false);
         }
-        if (_s.WeatherCity != _weatherCity)
+        if (_s.WeatherCity != _weatherCity || (_weather is { } w && w.Fahrenheit != WeatherForecast.UseFahrenheit(_s.TemperatureUnit, System.Globalization.RegionInfo.CurrentRegion.IsMetric)))
         {
-            _weather = null; // Another city: don't show the old one's weather.
+            _weather = null; // Another city or unit: don't show the old weather.
             _weatherError = null;
         }
         if (_dashboard)
@@ -238,6 +237,7 @@ public partial class IslandWindow
         {
             _dashTimer.Stop();
             View.DashboardMusic = false;
+            View.Dashboard.EndEditing();
             if (_notesSaveTimer.IsEnabled)
             {
                 SaveNotes();
@@ -261,7 +261,9 @@ public partial class IslandWindow
         d.SetBattery(_battery, View.BatteryFill(_battery, LowLevel(_battery)));
         FlushScreenTime();
         d.SetScreenTime(_screen, DateTime.Now, _s.ScreenTimeEnabled, AppIcon);
+        d.SetScreenWeek(_week.Last7(DateOnly.FromDateTime(DateTime.Now)), DateOnly.FromDateTime(DateTime.Now), _s.ScreenTimeLimitMinutes);
         d.SetWeather(_s.WeatherEnabled, _weather, _weatherError, now);
+        d.SetWeatherPage(_weather, _weatherError, _s.WeatherCity, _s.TemperatureUnit);
         RefreshCalendar(now);
         RefreshDashboardMusic();
         d.SetFocus(_focus, now);
@@ -300,10 +302,24 @@ public partial class IslandWindow
     /// <summary>A running or paused focus timer shows on the closed island, unless music is playing.</summary>
     bool FocusShown => _s.FocusOnIsland && _focus.HasStarted && !(MusicShown && _music!.IsPlaying);
 
+    void ToggleFocus()
+    {
+        var now = DateTimeOffset.Now;
+        if (_focus.IsRunning)
+        {
+            _focus.Pause(now);
+        }
+        else
+        {
+            _focus.Start(now);
+        }
+        ArmFocus();
+    }
+
     void UpdateCompactFocus()
     {
         bool shown = FocusShown;
-        View.SetCompactFocus(shown ? FocusTimer.Format(_focus.Shown(DateTimeOffset.Now)) : null, _focus.OnBreak);
+        View.SetCompactFocus(shown ? FocusTimer.Format(_focus.Shown(DateTimeOffset.Now)) : null, _focus.OnBreak, _focus.IsRunning);
         if (shown && _focus.IsRunning && IsVisible && !_isExpanded)
         {
             _focusTickTimer.Start(); // Only while the countdown is on screen.
@@ -376,6 +392,7 @@ public partial class IslandWindow
             _screen.Add(app.Key, app.Name, app.Path, _screenSince, now);
             _screenSince = now;
         }
+        TrackWeek(save: false);
         if (now - _screenSaved > TimeSpan.FromMinutes(1))
         {
             SaveScreenTime(); // At most once a minute.
@@ -388,6 +405,7 @@ public partial class IslandWindow
         if (_screen.Apps.Count > 0 || File.Exists(ScreenTimePath))
         {
             Save(ScreenTimePath, _screen);
+            TrackWeek(save: true);
         }
     }
 
@@ -395,6 +413,7 @@ public partial class IslandWindow
     public void ClearScreenTime()
     {
         _screen = new ScreenTimeDay { Date = DateOnly.FromDateTime(DateTime.Now) };
+        ClearWeek();
         _screenSince = DateTime.Now;
         SaveScreenTime();
         RefreshDashboard();
@@ -411,6 +430,10 @@ public partial class IslandWindow
             if (locked)
             {
                 SaveScreenTime();
+            }
+            else
+            {
+                ShowGreeting();
             }
         }
     });
@@ -482,20 +505,25 @@ public partial class IslandWindow
         {
             return; // Called again from OnSourceInitialized.
         }
-        if (_s.ClipboardHistoryEnabled && !_clipListening)
+        bool listen = _s.ClipboardHistoryEnabled || _s.CopiedActivity;
+        if (listen && !_clipListening)
         {
             _clipListening = ClipboardWatcher.Start(_hwnd);
         }
-        else if (!_s.ClipboardHistoryEnabled && _clipListening)
+        else if (!listen && _clipListening)
         {
             ClipboardWatcher.Stop(_hwnd);
             _clipListening = false;
-            _clips.Clear(); // Turning it off forgets everything.
+        }
+        if (!_s.ClipboardHistoryEnabled)
+        {
+            _clips.Clear(); // Turning history off forgets everything.
         }
     }
 
     void OnClipboardChanged()
     {
+        ShowCopied();
         if (_s.ClipboardHistoryEnabled && _clips.Add(ClipboardWatcher.ReadText(_hwnd), DateTimeOffset.Now) && _dashboard)
         {
             View.Dashboard.SetClipboard(_clips.Items, true, DateTimeOffset.Now);
@@ -511,7 +539,7 @@ public partial class IslandWindow
 
     // Notes (notes.json on this PC)
 
-    List<Note> SortedNotes() => _notes.Notes.OrderByDescending(n => n.Updated).ToList();
+    List<Note> SortedNotes() => _notes.Notes.OrderByDescending(n => n.Pinned).ThenByDescending(n => n.Updated).ToList();
 
     void ScheduleNotesSave()
     {
@@ -557,7 +585,7 @@ public partial class IslandWindow
         try
         {
             _weatherService ??= new WeatherService();
-            _weather = await _weatherService.GetAsync(city);
+            _weather = await _weatherService.GetAsync(city, _s.TemperatureUnit);
             _weatherCity = city;
             _weatherError = null;
         }

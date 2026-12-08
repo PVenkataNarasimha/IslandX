@@ -82,7 +82,7 @@ public partial class IslandWindow
 
     void OnMediaChanged()
     {
-        if (_media.Current is { } m)
+        if (_media.Current is { } m && (_s.MusicFromBrowsers || !m.FromBrowser))
         {
             _musicGoneTimer.Stop();
             ShowMusic(m);

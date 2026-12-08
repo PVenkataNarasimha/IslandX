@@ -10,7 +10,7 @@ using IslandX.Services;
 namespace IslandX.App;
 
 /// <summary>Dashboard pages, in dock order.</summary>
-public enum DashPage { Home, Music, Focus, ScreenTime, Clipboard, Notes, System, Controls, Calendar, Notifications }
+public enum DashPage { Home, Music, Focus, ScreenTime, Clipboard, Notes, System, Controls, Calendar, Notifications, Message, Weather, Units }
 
 /// <summary>
 /// The dashboard a click on the island opens. It only draws and reports
@@ -32,6 +32,9 @@ public partial class DashboardView : UserControl
         (DashPage.Clipboard, "", "Clipboard"),
         (DashPage.Notes, "", "Notes"),
         (DashPage.System, "", "System"),
+        (DashPage.Weather, "", "Weather"),
+        (DashPage.Units, "", "Units"),
+        (DashPage.Message, "", "Message"),
     ];
 
     readonly Dictionary<DashPage, Button> _dock = [];
@@ -64,7 +67,13 @@ public partial class DashboardView : UserControl
         foreach (var (page, glyph, name) in DockItems)
         {
             var b = DockButton(glyph, name);
-            b.Click += (_, _) => ShowPage(page);
+            b.Click += (_, _) =>
+            {
+                if (!DockEditClick(page))
+                {
+                    ShowPage(page);
+                }
+            };
             _dock[page] = b;
             DockBar.Children.Add(b);
         }
@@ -140,7 +149,7 @@ public partial class DashboardView : UserControl
             };
             _sysRingTexts[i].SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             var label = new TextBlock { Text = names[i], Style = (Style)Resources["Small"], HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0) };
-            var ring = new Grid { Width = 72, Height = 72 };
+            var ring = new Grid { Width = 64, Height = 64 };
             ring.Children.Add(_sysRings[i]);
             ring.Children.Add(_sysRingTexts[i]);
             var cell = new StackPanel();
@@ -151,6 +160,10 @@ public partial class DashboardView : UserControl
         InitControls();
         InitCalendar();
         InitNotifications();
+        InitHome();
+        InitTimers();
+        InitNoteTools();
+        InitPages();
         ShowPage(DashPage.Home);
     }
 
@@ -246,6 +259,10 @@ public partial class DashboardView : UserControl
         ControlsPage.Visibility = Vis(page == DashPage.Controls);
         CalendarPage.Visibility = Vis(page == DashPage.Calendar);
         NotificationsPage.Visibility = Vis(page == DashPage.Notifications);
+        MessagePage.Visibility = Vis(page == DashPage.Message);
+        WeatherPage.Visibility = Vis(page == DashPage.Weather);
+        UnitsPage.Visibility = Vis(page == DashPage.Units);
+        HeaderSubtitle(page);
         PageTitle.Text = DockItems.First(d => d.Page == page).Name;
         foreach (var (p, b) in _dock)
         {
@@ -262,7 +279,7 @@ public partial class DashboardView : UserControl
 
     public void SetControlsAvailable(bool on)
     {
-        _dock[DashPage.Controls].Visibility = Vis(on);
+        SetDockAvailable(DashPage.Controls, on);
         if (!on && Page == DashPage.Controls)
         {
             ShowPage(DashPage.Home);
@@ -272,7 +289,7 @@ public partial class DashboardView : UserControl
     public void SetMusicAvailable(bool on)
     {
         _musicAvailable = on;
-        _dock[DashPage.Music].Visibility = Vis(on);
+        SetDockAvailable(DashPage.Music, on);
         if (!on && Page == DashPage.Music)
         {
             ShowPage(DashPage.Home);
@@ -281,7 +298,12 @@ public partial class DashboardView : UserControl
 
     // Header
 
-    public void SetDate(DateTime now) => DateText.Text = now.ToString("dddd, d MMMM", System.Globalization.CultureInfo.CurrentCulture);
+    public void SetDate(DateTime now)
+    {
+        _today = now.ToString("dddd, d MMMM", System.Globalization.CultureInfo.CurrentCulture);
+        HeaderSubtitle(Page);
+        SetClockTile(now);
+    }
 
     public void SetBattery(BatteryState b, Brush fill)
     {
@@ -299,7 +321,7 @@ public partial class DashboardView : UserControl
     {
         double total = day.Date == DateOnly.FromDateTime(now) ? day.TotalSeconds : 0;
         string totalText = enabled || total > 0 ? ScreenTimeDay.Format(total) : "Off";
-        ScreenTotal.Text = ScreenPageTotal.Text = totalText;
+        ScreenTotal.Text = ScreenPageTotal.Text = _todayTotal = totalText;
         var top = total > 0 ? day.Top(5).ToList() : [];
         if (top.Count > 0)
         {
@@ -386,6 +408,7 @@ public partial class DashboardView : UserControl
         SysMemText.Text = s.MemoryTotalGb > 0 ? $"Memory {s.MemoryUsedGb:0.0} / {s.MemoryTotalGb:0.0} GB" : "";
         SysDownText.Text = $"↓ {SystemStats.FormatRate(s.DownBytesPerSecond)}";
         SysUpText.Text = $"↑ {SystemStats.FormatRate(s.UpBytesPerSecond)}";
+        AddSpark(s);
     }
 
     // Weather, or what's playing
@@ -393,6 +416,7 @@ public partial class DashboardView : UserControl
     public void SetWeather(bool enabled, WeatherNow? w, string? error, DateTimeOffset now)
     {
         WeatherContent.Visibility = Vis(enabled);
+        SetDockAvailable(DashPage.Weather, enabled);
         NowPlayingContent.Visibility = Vis(!enabled);
         AutomationProperties.SetName(ThirdTile, enabled ? "Weather" : "Now playing");
         if (!enabled)
@@ -428,6 +452,7 @@ public partial class DashboardView : UserControl
         NowPlayButton.IsEnabled = m?.CanPlayPause ?? false;
         NowPlayButton.Content = m?.IsPlaying == true ? "" : "";
         NowArt.Background = art is null ? _hover : Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill });
+        SetMusicTile(m, art);
     }
 
     // Focus
@@ -450,6 +475,7 @@ public partial class DashboardView : UserControl
         FocusPageStatus.Text = f.Mode == FocusMode.Pomodoro ? $"{(f.OnBreak ? "Break" : "Focus")} · {status}" : status;
         FocusPlayButton.Content = FocusPagePlay.Content = f.IsRunning ? "" : "";
         FocusSkipButton.Visibility = Vis(f.Mode == FocusMode.Pomodoro);
+        SetFocusExtras(f, _timerMinutes);
         foreach (Button b in FocusModes.Children)
         {
             bool active = (string)b.Tag == f.Mode.ToString();
@@ -578,6 +604,7 @@ public partial class DashboardView : UserControl
             _loadingNote = false;
         }
         NoteEditor.IsEnabled = NoteDeleteButton.IsEnabled = editing is not null;
+        UpdateNoteFooter();
         if (focusEditor && editing is not null)
         {
             NoteEditor.Focus();

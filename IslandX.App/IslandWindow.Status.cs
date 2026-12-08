@@ -125,15 +125,25 @@ public partial class IslandWindow
             return;
         }
         bool wasShowing = ShowingActivity;
+        string? kind = _activities.Current?.Kind;
         if (_activities.Push(activity, Environment.TickCount64, _isExpanded))
         {
-            StartActivity(crossFade: wasShowing);
+            // The same kind updates in place (volume key held down): no fade between them.
+            StartActivity(crossFade: wasShowing && kind != activity.Kind, sameKind: wasShowing && kind == activity.Kind);
         }
     }
 
-    void StartActivity(bool crossFade)
+    void StartActivity(bool crossFade, bool sameKind = false)
     {
         var a = _activities.Current!;
+        if (sameKind && a.Kind == "volume")
+        {
+            View.SetActivity(a); // Just the new level; keep the island as it is.
+            _activityTimer.Stop();
+            _activityTimer.Interval = a.Duration;
+            _activityTimer.Start();
+            return;
+        }
         View.SetActivity(a);
         _activityTimer.Stop();
         _activityTimer.Interval = a.Duration;
@@ -152,6 +162,7 @@ public partial class IslandWindow
             _act.Value = Math.Min(_act.Value, 0.35); // Fade the new text in over the old.
             _act.Velocity = 0;
         }
+        View.FlashEdge();
         UpdateTargets();
         ResetIdle(); // An activity brings a faded island back.
         Animate();
@@ -172,7 +183,9 @@ public partial class IslandWindow
         }
         else
         {
+            View.StopCenterAnimation(); // Nothing keeps animating once the message has gone.
             UpdateTargets();
+            ResetIdle(); // Hidden presence: gone again.
             Animate();
         }
     }
@@ -181,6 +194,7 @@ public partial class IslandWindow
     void PauseActivity()
     {
         _activityTimer.Stop();
+        View.StopCenterAnimation();
         _activities.Pause(Environment.TickCount64);
     }
 

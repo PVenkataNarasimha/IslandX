@@ -942,3 +942,323 @@ public class UpdateTests
         Assert.Equal(UpdateChannel.Stable, s.UpdateChannel);
     }
 }
+
+public class LiveActivityTests
+{
+    [Theory]
+    [InlineData(7, "", "Good morning!")]
+    [InlineData(7, "Alex", "Good morning, Alex!")]
+    [InlineData(14, " Sam ", "Good afternoon, Sam!")]
+    [InlineData(19, "Ira", "Good evening, Ira!")]
+    [InlineData(23, "", "Good night!")]
+    [InlineData(2, "", "Good night!")]
+    public void Greeting_FollowsTheHour(int hour, string name, string expected) =>
+        Assert.Equal(expected, IslandText.Greeting(hour, name));
+
+    [Fact]
+    public void OneLine_TrimsCutsAndDropsControlCharacters()
+    {
+        Assert.Equal("Back in 10", IslandText.OneLine("  Back\n in 10\t ", 60).Replace("  ", " "));
+        Assert.Equal(60, IslandText.OneLine(new string('x', 200), 60).Length);
+        Assert.Equal("", IslandText.OneLine(null, 60));
+    }
+
+    [Theory]
+    [InlineData("#7FE0C8")]
+    [InlineData("#FF8800")]
+    [InlineData("#FF7FE0C8")]
+    public void PartnerColor_IsAnotherValidColour(string hex)
+    {
+        string p = IslandText.PartnerColor(hex);
+        Assert.True(Values.IsValid(p));
+        Assert.Equal(7, p.Length);
+        Assert.NotEqual(hex[^6..], p[1..]);
+    }
+
+    [Fact]
+    public void PartnerColor_OfGreyOrJunk_IsSafe()
+    {
+        Assert.True(Values.IsValid(IslandText.PartnerColor("#808080")));
+        Assert.Equal("#FFFFFF", IslandText.PartnerColor("teal"));
+    }
+
+    [Fact]
+    public void Normalize_CleansMessageAndShape()
+    {
+        var s = new IslandSettings
+        {
+            MessageText = "hi\r\n" + new string('a', 100),
+            MessageColor = "nope",
+            MessageSeconds = 999,
+            Shape = (IslandShape)42,
+            IdleLayout = (IdleLayout)9,
+            GreetingName = new string('n', 80),
+        }.Normalize();
+        Assert.Equal(IslandText.MessageMaxLength, s.MessageText.Length);
+        Assert.DoesNotContain('\n', s.MessageText);
+        Assert.Equal(new IslandSettings().MessageColor, s.MessageColor);
+        Assert.Equal(30, s.MessageSeconds);
+        Assert.Equal(IslandShape.Notch, s.Shape);
+        Assert.Equal(IdleLayout.Corners, s.IdleLayout);
+        Assert.Equal(IslandText.NameMaxLength, s.GreetingName.Length);
+    }
+
+    [Fact]
+    public void Migration_To3_TurnsOnTheNotchOnce()
+    {
+        var s = new IslandSettings { SettingsVersion = 2, Shape = IslandShape.Island, IdleLayout = IdleLayout.Center };
+        Assert.True(s.Migrate());
+        Assert.Equal(IslandShape.Notch, s.Shape);
+        Assert.Equal(IdleLayout.Corners, s.IdleLayout);
+        s.Shape = IslandShape.Island;
+        Assert.False(s.Migrate()); // The user's later choice stays.
+        Assert.Equal(IslandShape.Island, s.Shape);
+    }
+
+    [Fact]
+    public void Defaults_CopiedIsOptIn_VolumeAndGreetingOn()
+    {
+        var s = new IslandSettings();
+        Assert.False(s.CopiedActivity);
+        Assert.True(s.VolumeActivity);
+        Assert.True(s.GreetingEnabled);
+        Assert.Equal("", s.GreetingName);
+    }
+
+    [Fact]
+    public void Queue_DismissOnOpen_IsDroppedWhenTheIslandOpens()
+    {
+        var q = new ActivityQueue();
+        q.Push(new IslandActivity { Kind = "power", Priority = 2 }, 0, false);
+        q.Push(new IslandActivity { Kind = "volume", Priority = 1, DismissOnOpen = true }, 0, false); // Waits behind power.
+        q.Pause(10);
+        Assert.Null(q.Current);
+        Assert.Equal("power", q.Next(20)?.Kind); // Power resumes after closing...
+        Assert.Null(q.Next(30)); // ...and the volume level is gone.
+
+        q.Push(new IslandActivity { Kind = "message", DismissOnOpen = true }, 40, false);
+        q.Pause(50);
+        Assert.Null(q.Next(60));
+    }
+}
+
+public class PhaseBTests
+{
+    [Theory]
+    [InlineData("chrome.exe", true)]
+    [InlineData("msedge", true)]
+    [InlineData("Brave.exe", true)]
+    [InlineData("308046B0AF4A39CB", true)] // Firefox
+    [InlineData("Spotify.exe", false)]
+    [InlineData("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", false)]
+    [InlineData("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", false)]
+    [InlineData("", false)]
+    public void IsBrowser_KnowsBrowsers(string id, bool browser) => Assert.Equal(browser, MediaApps.IsBrowser(id));
+
+    [Fact]
+    public void Normalize_EdgeLightAndPresence()
+    {
+        var s = new IslandSettings
+        {
+            EdgeLightColor = "x",
+            EdgeLightIntensity = 0,
+            EdgeLightStyle = (EdgeLightStyle)7,
+            Presence = (IslandPresence)7,
+            MusicBarColor = "red",
+        }.Normalize();
+        Assert.Equal("#FFFFFF", s.EdgeLightColor);
+        Assert.Equal(10, s.EdgeLightIntensity);
+        Assert.Equal(EdgeLightStyle.TwinComets, s.EdgeLightStyle);
+        Assert.Equal(IslandPresence.Normal, s.Presence);
+        Assert.Equal("", s.MusicBarColor);
+        Assert.False(new IslandSettings().EdgeLight); // Off until chosen.
+        Assert.Equal(EdgeLightWhen.OnEvents, new IslandSettings().EdgeLightWhen);
+    }
+}
+
+public class HomeTests
+{
+    [Fact]
+    public void Clean_DropsUnknownAndDuplicates_KeepsSixAndNull()
+    {
+        Assert.Null(HomeWidgets.Clean(null));
+        Assert.Equal(["notes", "clock"], HomeWidgets.Clean(["notes", "bogus", "notes", "clock"]));
+        Assert.Equal(HomeWidgets.Slots, HomeWidgets.Clean(HomeWidgets.All.Select(w => w.Id))!.Count);
+        Assert.All(HomeWidgets.Default, id => Assert.NotNull(HomeWidgets.Find(id)));
+    }
+
+    [Fact]
+    public void Available_SkipsWidgetsOnHome_AndSearches()
+    {
+        var onHome = new[] { "notes", "clock" };
+        Assert.DoesNotContain(HomeWidgets.Available(onHome, null), w => w.Id is "notes" or "clock");
+        Assert.Equal(["water"], HomeWidgets.Available(onHome, "glass").Select(w => w.Id));
+        Assert.Empty(HomeWidgets.Available(onHome, "zzz"));
+    }
+
+    [Fact]
+    public void Water_StartsAtZeroEachDay_AndStaysInRange()
+    {
+        var w = new WaterDay();
+        var d1 = new DateOnly(2026, 12, 8);
+        w.Add(d1);
+        w.Add(d1);
+        Assert.Equal(2, w.Today(d1));
+        Assert.Equal(0, w.Today(d1.AddDays(1)));
+        w.Add(d1.AddDays(1), -1);
+        Assert.Equal(0, w.Today(d1.AddDays(1)));
+    }
+
+    [Fact]
+    public void Normalize_CleansHomeAndWater()
+    {
+        var s = new IslandSettings { HomeWidgetIds = ["x", "notes"], DockHidden = ["Music", "Music", ""], WaterGoal = 0 }.Normalize();
+        Assert.Equal(["notes"], s.HomeWidgetIds);
+        Assert.Equal(["Music"], s.DockHidden);
+        Assert.Equal(1, s.WaterGoal);
+    }
+}
+
+public class PhaseETests
+{
+    [Fact]
+    public void Pomodoro_CountsRounds_AndWrapsAfterTheSet()
+    {
+        var f = new FocusTimer { Rounds = 2 };
+        f.SetMode(FocusMode.Pomodoro, TimeSpan.FromMinutes(25));
+        var now = DateTimeOffset.Now;
+        Assert.Equal(1, f.Round);
+        f.Finish(now, TimeSpan.FromMinutes(25), TimeSpan.FromMinutes(5)); // To the break.
+        Assert.Equal(1, f.Round);
+        f.Finish(now, TimeSpan.FromMinutes(25), TimeSpan.FromMinutes(5)); // Focus 2.
+        Assert.Equal(2, f.Round);
+        f.Finish(now, TimeSpan.FromMinutes(25), TimeSpan.FromMinutes(5));
+        f.Finish(now, TimeSpan.FromMinutes(25), TimeSpan.FromMinutes(5)); // New set.
+        Assert.Equal(1, f.Round);
+    }
+
+    [Fact]
+    public void Pomodoro_WaitsWhenAutoStartIsOff()
+    {
+        var f = new FocusTimer { AutoStartNext = false };
+        f.SetMode(FocusMode.Pomodoro, TimeSpan.FromMinutes(25));
+        f.Finish(DateTimeOffset.Now, TimeSpan.FromMinutes(25), TimeSpan.FromMinutes(5));
+        Assert.True(f.OnBreak);
+        Assert.False(f.IsRunning);
+    }
+
+    [Fact]
+    public void AddTime_ExtendsCountdownsOnly()
+    {
+        var f = new FocusTimer();
+        f.SetMode(FocusMode.Timer, TimeSpan.FromMinutes(10));
+        f.AddTime(TimeSpan.FromMinutes(5));
+        Assert.Equal(TimeSpan.FromMinutes(15), f.Length);
+        f.SetMode(FocusMode.Stopwatch, TimeSpan.FromMinutes(10));
+        f.AddTime(TimeSpan.FromMinutes(5));
+        Assert.Equal(TimeSpan.FromMinutes(10), f.Length);
+    }
+
+    [Fact]
+    public void Week_KeepsSevenDays_OldestFirst()
+    {
+        var w = new ScreenTimeWeek();
+        var today = new DateOnly(2026, 12, 8);
+        w.Record(today.AddDays(-9), 100);
+        w.Record(today.AddDays(-1), 60);
+        w.Record(today, 30);
+        var days = w.Last7(today);
+        Assert.Equal(7, days.Length);
+        Assert.Equal([0, 0, 0, 0, 0, 60, 30], days);
+        Assert.DoesNotContain(today.AddDays(-9), w.Days.Keys);
+    }
+
+    [Fact]
+    public void Limit_AlertsOnceADay()
+    {
+        var today = new DateOnly(2026, 12, 8);
+        Assert.False(ScreenTimeLimit.ShouldAlert(0, 99999, today, null));
+        Assert.False(ScreenTimeLimit.ShouldAlert(60, 3599, today, null));
+        Assert.True(ScreenTimeLimit.ShouldAlert(60, 3600, today, null));
+        Assert.False(ScreenTimeLimit.ShouldAlert(60, 3600, today, today));
+        Assert.True(ScreenTimeLimit.ShouldAlert(60, 3600, today, today.AddDays(-1)));
+    }
+}
+
+public class NoteFormatTests
+{
+    [Fact]
+    public void LinePrefix_AddsReplacesAndRemoves()
+    {
+        var e = NoteFormat.ToggleLinePrefix("one\ntwo", 0, 7, "[ ] ");
+        Assert.Equal("[ ] one\n[ ] two", e.Text);
+        e = NoteFormat.ToggleLinePrefix(e.Text, 0, e.Text.Length, "[ ] ");
+        Assert.Equal("one\ntwo", e.Text);
+        Assert.Equal("a\n# b", NoteFormat.ToggleLinePrefix("a\n• b", 3, 0, "# ").Text);
+    }
+
+    [Fact]
+    public void Wrap_WrapsUnwrapsAndInsertsPair()
+    {
+        var e = NoteFormat.Wrap("say hi now", 4, 2, "**");
+        Assert.Equal("say **hi** now", e.Text);
+        Assert.Equal((6, 2), (e.Start, e.Length));
+        Assert.Equal("say hi now", NoteFormat.Wrap(e.Text, e.Start, e.Length, "**").Text);
+        e = NoteFormat.Wrap("ab", 1, 0, "_");
+        Assert.Equal(("a__b", 2), (e.Text, e.Start));
+    }
+
+    [Fact]
+    public void Words_And_Summary_IgnoreMarks()
+    {
+        Assert.Equal(3, NoteFormat.Words("# Plan\n• buy **milk**"));
+        Assert.Equal("Plan", NoteSummary.Of("## Plan\n[ ] a").Title);
+        Assert.Equal(0, NoteFormat.Words("  "));
+    }
+}
+
+public class PhaseFTests
+{
+    static Unit U(string cat, string sym) => Units.Category(cat)!.Units.First(u => u.Symbol == sym);
+
+    [Fact]
+    public void Units_ConvertExactly()
+    {
+        Assert.Equal(1.609344, Units.Convert(1, U("Length", "mi"), U("Length", "km"), "Length"), 9);
+        Assert.Equal(212, Units.Convert(100, U("Temperature", "°C"), U("Temperature", "°F"), "Temperature"), 9);
+        Assert.Equal(0, Units.Convert(-273.15, U("Temperature", "°C"), U("Temperature", "K"), "Temperature"), 9);
+        Assert.Equal(1024, Units.Convert(1, U("Data", "MiB"), U("Data", "KiB"), "Data"), 9);
+        Assert.Equal(100, Units.Convert(27.7777777778, U("Speed", "m/s"), U("Speed", "km/h"), "Speed"), 6);
+    }
+
+    [Fact]
+    public void Units_FormatIsShort()
+    {
+        Assert.Equal(1.60934.ToString(System.Globalization.CultureInfo.CurrentCulture), Units.Format(1.609344));
+        Assert.Equal("212", Units.Format(212.0000000001));
+        Assert.Equal("–", Units.Format(double.NaN));
+    }
+
+    [Fact]
+    public void Weather_ParsesForecast()
+    {
+        const string json = """
+        {"current":{"time":"2026-12-08T10:00","temperature_2m":21.4,"weather_code":2,"is_day":1,"relative_humidity_2m":64,"wind_speed_10m":12.5},
+         "hourly":{"time":["2026-12-08T09:00","2026-12-08T10:00","2026-12-08T11:00"],"temperature_2m":[20,21,23],"weather_code":[1,2,3]},
+         "daily":{"time":["2026-12-08","2026-12-09"],"weather_code":[2,61],"temperature_2m_max":[25,22],"temperature_2m_min":[15,14],
+                  "sunrise":["2026-12-08T06:40"],"sunset":["2026-12-08T17:50"],"uv_index_max":[6.2]}}
+        """;
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var w = WeatherForecast.Parse(doc.RootElement, false, "Town", DateTimeOffset.Now);
+        Assert.Equal(21.4, w.Temperature);
+        var d = w.Details!;
+        Assert.Equal(64, d.Humidity);
+        Assert.Equal("km/h", d.WindUnit);
+        Assert.Equal(2, d.Hours.Count); // From the current hour on.
+        Assert.Equal(2, d.Days.Count);
+        Assert.Equal(new DateTime(2026, 12, 8, 17, 50, 0), d.Sunset);
+        Assert.Equal("High", WeatherForecast.UvBand(d.UvMax));
+        Assert.True(WeatherForecast.UseFahrenheit(TemperatureUnit.Auto, regionIsMetric: false));
+        Assert.False(WeatherForecast.UseFahrenheit(TemperatureUnit.Celsius, regionIsMetric: false));
+    }
+}

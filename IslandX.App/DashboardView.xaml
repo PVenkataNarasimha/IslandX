@@ -7,6 +7,7 @@
     <!-- Brushes (TextBrush, SecondaryBrush, TileBrush, HoverBrush, BackBrush) are set from the theme in code. -->
     <UserControl.Resources>
         <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
         <!-- Slim scroll bar for every list on the dashboard: a rounded thumb, no arrows or track. -->
         <Style x:Key="SlimThumb" TargetType="Thumb">
@@ -246,6 +247,9 @@
                                VerticalAlignment="Center" Margin="0,0,6,0" />
                     <c:BatteryGlyph x:Name="HeaderBatteryGlyph" Width="22" Height="11" VerticalAlignment="Center" />
                 </StackPanel>
+                <Button x:Name="EditButton" Style="{StaticResource IconButton}" Content="&#xE70F;" AutomationProperties.Name="Edit Home" ToolTip="Edit Home and the dock" />
+                <Button x:Name="AddWidgetButton" Style="{StaticResource PillButton}" Content="+ Add widget" Margin="2,0,4,0" Visibility="Collapsed" />
+                <Button x:Name="DoneButton" Style="{StaticResource PillButton}" Content="Done" Margin="2,0,4,0" Visibility="Collapsed" />
                 <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Content="&#xE713;" AutomationProperties.Name="Settings" />
                 <Button x:Name="CloseButton" Style="{StaticResource IconButton}" Content="&#xE711;" AutomationProperties.Name="Close" />
             </StackPanel>
@@ -419,25 +423,170 @@
                         </StackPanel>
                     </DockPanel>
                 </Button>
+
+                <!-- Clock -->
+                <Button x:Name="ClockTile" Style="{StaticResource Tile}" AutomationProperties.Name="Clock" Visibility="Collapsed">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource LabelIcon}" Text="&#xE823;" />
+                            <TextBlock Style="{StaticResource Label}" Text="CLOCK" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="ClockTileTime" Style="{StaticResource Big}" FontSize="28" />
+                            <TextBlock x:Name="ClockTileDate" Style="{StaticResource Small}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+
+                <!-- Now playing -->
+                <Button x:Name="MusicTile" Style="{StaticResource Tile}" AutomationProperties.Name="Now playing" Visibility="Collapsed">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource LabelIcon}" Text="&#xE8D6;" />
+                            <TextBlock Style="{StaticResource Label}" Text="NOW PLAYING" />
+                        </StackPanel>
+                        <Grid DockPanel.Dock="Bottom">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="MusicTilePrev" Style="{StaticResource IconButton}" Width="26" Height="26" FontSize="11" Content="&#xE892;" AutomationProperties.Name="Previous" />
+                                <Button x:Name="MusicTilePlay" Style="{StaticResource IconButton}" Width="26" Height="26" FontSize="12" Content="&#xE768;" AutomationProperties.Name="Play or pause" />
+                                <Button x:Name="MusicTileNext" Style="{StaticResource IconButton}" Width="26" Height="26" FontSize="11" Content="&#xE893;" AutomationProperties.Name="Next" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="MusicTileArt" Width="38" Height="38" CornerRadius="8" Background="{DynamicResource HoverBrush}" />
+                            <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="MusicTileTitle" Style="{StaticResource Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="MusicTileArtist" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                    </DockPanel>
+                </Button>
+
+                <!-- Water -->
+                <Button x:Name="WaterTile" Style="{StaticResource Tile}" AutomationProperties.Name="Water" Visibility="Collapsed">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource LabelIcon}" Text="&#xEB42;" />
+                            <TextBlock Style="{StaticResource Label}" Text="WATER" />
+                        </StackPanel>
+                        <Grid VerticalAlignment="Center">
+                            <StackPanel>
+                                <TextBlock x:Name="WaterTileCount" Style="{StaticResource Big}" FontSize="28" />
+                                <TextBlock Style="{StaticResource Small}" Text="Glasses today" />
+                            </StackPanel>
+                            <Button x:Name="WaterAddButton" Style="{StaticResource PillButton}" Content="+1" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                    AutomationProperties.Name="Add a glass" />
+                        </Grid>
+                    </DockPanel>
+                </Button>
+
+                <!-- Message -->
+                <Button x:Name="MessageTile" Style="{StaticResource Tile}" AutomationProperties.Name="Message" Visibility="Collapsed">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource LabelIcon}" Text="&#xE8BD;" />
+                            <TextBlock Style="{StaticResource Label}" Text="MESSAGE" />
+                        </StackPanel>
+                        <Button x:Name="MessageTileFlash" DockPanel.Dock="Bottom" Style="{StaticResource PillButton}" Content="Flash" HorizontalAlignment="Left"
+                                AutomationProperties.Name="Flash the message" />
+                        <TextBlock x:Name="MessageTileText" Style="{StaticResource Body}" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="40"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Button>
+
+                <!-- Edit mode: a remove badge on each widget and a + in each empty slot (built in code). -->
+                <Grid x:Name="HomeEditLayer" Grid.RowSpan="2" Grid.ColumnSpan="3" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition />
+                        <RowDefinition />
+                    </Grid.RowDefinitions>
+                </Grid>
+
+                <!-- Add widget: search, then pick one. -->
+                <Border x:Name="AddWidgetPanel" Grid.RowSpan="2" Grid.ColumnSpan="3" Style="{StaticResource Panel}" Margin="4" Visibility="Collapsed"
+                        Background="{DynamicResource BackBrush}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top">
+                            <Button x:Name="AddWidgetClose" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" AutomationProperties.Name="Close" />
+                            <TextBlock Text="Add widget" Style="{StaticResource Body}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Grid DockPanel.Dock="Top" Margin="0,8,0,8">
+                            <TextBox x:Name="AddWidgetSearch" Padding="8,5" Background="{DynamicResource HoverBrush}"
+                                     Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}" BorderThickness="0"
+                                     AutomationProperties.Name="Search widgets" />
+                            <TextBlock Text="Search widgets" Style="{StaticResource Small}" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       Visibility="{Binding Text.IsEmpty, ElementName=AddWidgetSearch, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <WrapPanel x:Name="AddWidgetList" />
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <!-- "Removed Water · Undo" for a few seconds after a removal. -->
+                <Border x:Name="UndoBar" Grid.Row="1" Grid.ColumnSpan="3" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,6"
+                        CornerRadius="14" Padding="14,6" Background="{DynamicResource BackBrush}" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="UndoText" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                        <Button x:Name="UndoButton" Style="{StaticResource PillButton}" Content="Undo" Margin="10,0,0,0" />
+                    </StackPanel>
+                </Border>
             </Grid>
 
-            <!-- Focus page -->
-            <Border x:Name="FocusPage" Style="{StaticResource Panel}" Visibility="Collapsed">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <StackPanel x:Name="FocusModes" Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button Style="{StaticResource PillButton}" Content="Pomodoro" Tag="Pomodoro" />
-                        <Button Style="{StaticResource PillButton}" Content="Timer" Tag="Timer" />
-                        <Button Style="{StaticResource PillButton}" Content="Stopwatch" Tag="Stopwatch" />
+            <!-- Focus page: Pomodoro, timer or stopwatch, with water on the side. -->
+            <Grid x:Name="FocusPage" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="150" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Panel}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <StackPanel x:Name="FocusModes" Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Button Style="{StaticResource PillButton}" Content="Pomodoro" Tag="Pomodoro" />
+                            <Button Style="{StaticResource PillButton}" Content="Timer" Tag="Timer" />
+                            <Button Style="{StaticResource PillButton}" Content="Stopwatch" Tag="Stopwatch" />
+                        </StackPanel>
+                        <TextBlock x:Name="FocusBigTime" Style="{StaticResource Big}" FontSize="44" HorizontalAlignment="Center" Margin="0,2,0,-4" />
+                        <TextBlock x:Name="FocusPageStatus" Style="{StaticResource Small}" HorizontalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+                            <Button x:Name="FocusResetButton" Style="{StaticResource IconButton}" Width="34" Height="34" Content="&#xE72C;" AutomationProperties.Name="Reset" />
+                            <Button x:Name="FocusPagePlay" Style="{StaticResource FilledButton}" Margin="12,0" Content="&#xE768;" AutomationProperties.Name="Start or pause" />
+                            <Button x:Name="FocusSkipButton" Style="{StaticResource IconButton}" Width="34" Height="34" Content="&#xE893;" AutomationProperties.Name="Skip to the next phase" />
+                        </StackPanel>
+                        <!-- More time for a countdown, and quick lengths for the timer. -->
+                        <StackPanel x:Name="FocusExtras" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                            <Button x:Name="FocusPlus1" Style="{StaticResource PillButton}" Content="+1 min" Margin="0,0,4,0" />
+                            <Button x:Name="FocusPlus5" Style="{StaticResource PillButton}" Content="+5 min" Margin="0,0,10,0" />
+                            <StackPanel x:Name="FocusPresets" Orientation="Horizontal" />
+                        </StackPanel>
                     </StackPanel>
-                    <TextBlock x:Name="FocusBigTime" Style="{StaticResource Big}" FontSize="48" HorizontalAlignment="Center" Margin="0,4,0,-4" />
-                    <TextBlock x:Name="FocusPageStatus" Style="{StaticResource Small}" HorizontalAlignment="Center" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
-                        <Button x:Name="FocusResetButton" Style="{StaticResource IconButton}" Width="34" Height="34" Content="&#xE72C;" AutomationProperties.Name="Reset" />
-                        <Button x:Name="FocusPagePlay" Style="{StaticResource FilledButton}" Margin="12,0" Content="&#xE768;" AutomationProperties.Name="Start or pause" />
-                        <Button x:Name="FocusSkipButton" Style="{StaticResource IconButton}" Width="34" Height="34" Content="&#xE893;" AutomationProperties.Name="Skip to the next phase" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Panel}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource LabelIcon}" Text="&#xEB42;" />
+                            <TextBlock Style="{StaticResource Label}" Text="WATER" />
+                        </StackPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Button x:Name="WaterMinus" Style="{StaticResource IconButton}" Width="30" Height="30" Content="&#xE738;" AutomationProperties.Name="Remove a glass" />
+                            <Button x:Name="WaterPlus" Style="{StaticResource FilledButton}" Width="34" Height="34" Margin="8,0,0,0" Content="&#xE710;" AutomationProperties.Name="Add a glass" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock x:Name="WaterPageCount" Style="{StaticResource Big}" FontSize="30" HorizontalAlignment="Center" />
+                            <WrapPanel x:Name="WaterGlasses" HorizontalAlignment="Center" MaxWidth="120" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </Grid>
 
             <!-- Screen time page -->
             <Grid x:Name="ScreenPage" Visibility="Collapsed">
@@ -447,10 +596,19 @@
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource Panel}">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Text="TODAY" />
+                        <DockPanel DockPanel.Dock="Top">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button x:Name="ScreenTodayButton" Style="{StaticResource PillButton}" Content="Today" Margin="0,0,4,0" />
+                                <Button x:Name="ScreenWeekButton" Style="{StaticResource PillButton}" Content="Week" />
+                            </StackPanel>
+                            <TextBlock x:Name="ScreenPageLabel" Style="{StaticResource Label}" Text="TODAY" VerticalAlignment="Center" />
+                        </DockPanel>
                         <TextBlock x:Name="ScreenPageTotal" DockPanel.Dock="Top" Style="{StaticResource Big}" FontSize="30" />
-                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Small}" Text="Midnight → now, per hour" Margin="0,4,0,0" />
-                        <StackPanel x:Name="ScreenHourBars" Orientation="Horizontal" VerticalAlignment="Bottom" Height="70" />
+                        <TextBlock x:Name="ScreenPageFoot" DockPanel.Dock="Bottom" Style="{StaticResource Small}" Text="Midnight → now, per hour" Margin="0,4,0,0" />
+                        <Grid>
+                            <StackPanel x:Name="ScreenHourBars" Orientation="Horizontal" VerticalAlignment="Bottom" Height="70" />
+                            <UniformGrid x:Name="ScreenDayBars" Rows="1" VerticalAlignment="Bottom" Height="84" Visibility="Collapsed" />
+                        </Grid>
                     </DockPanel>
                 </Border>
                 <Border Grid.Column="1" Style="{StaticResource Panel}">
@@ -553,11 +711,18 @@
                 </Border>
                 <Border Grid.Column="1" Style="{StaticResource Panel}" Padding="10,8">
                     <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button x:Name="NotePinButton" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="12" Content="&#xE718;" AutomationProperties.Name="Pin note" ToolTip="Pin to the top" />
+                                <Button x:Name="NoteCopyButton" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="12" Content="&#xE8C8;" AutomationProperties.Name="Copy note" ToolTip="Copy" />
+                            </StackPanel>
+                            <StackPanel x:Name="NoteTools" Orientation="Horizontal" />
+                        </DockPanel>
                         <DockPanel DockPanel.Dock="Bottom">
                             <Button x:Name="NoteDeleteButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="24" Height="24"
                                     Content="&#xE74D;" AutomationProperties.Name="Delete note" />
                             <TextBlock x:Name="NoteHint" Style="{StaticResource Small}" VerticalAlignment="Center"
-                                       Text="Start a line with [ ] for a checklist item, [x] when done." />
+                                       Text="" />
                         </DockPanel>
                         <TextBox x:Name="NoteEditor" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" BorderThickness="0"
                                  Background="Transparent" Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}"
@@ -650,7 +815,114 @@
                         <TextBlock x:Name="SysDownText" Style="{StaticResource Small}" HorizontalAlignment="Center" />
                         <TextBlock x:Name="SysUpText" Style="{StaticResource Small}" HorizontalAlignment="Center" />
                     </UniformGrid>
+                    <Grid DockPanel.Dock="Bottom" Height="34" Margin="0,6,0,0">
+                        <Canvas x:Name="SysSpark" ClipToBounds="True" />
+                        <TextBlock x:Name="SysSparkLabel" Style="{StaticResource Small}" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                    </Grid>
                     <UniformGrid x:Name="SysRings" Columns="4" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <!-- Weather page: now, the next hours, five days. -->
+            <Grid x:Name="WeatherPage" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="190" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Panel}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom">
+                            <Grid>
+                                <TextBox x:Name="WeatherCityBox" Padding="7,4,60,4" Background="{DynamicResource HoverBrush}" BorderThickness="0" FontSize="12"
+                                         Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}" AutomationProperties.Name="City" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,3,0">
+                                    <Button x:Name="WeatherC" Style="{StaticResource IconButton}" Width="24" Height="22" FontFamily="Segoe UI" FontSize="11" Content="°C" />
+                                    <Button x:Name="WeatherF" Style="{StaticResource IconButton}" Width="24" Height="22" FontFamily="Segoe UI" FontSize="11" Content="°F" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <Grid>
+                                <TextBlock x:Name="WeatherPageTemp" Style="{StaticResource Big}" FontSize="40" />
+                                <TextBlock x:Name="WeatherPageGlyph" FontFamily="{StaticResource Icons}" FontSize="30" Foreground="{DynamicResource TextBrush}"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBlock x:Name="WeatherPageDesc" Style="{StaticResource Body}" />
+                            <TextBlock x:Name="WeatherPageRange" Style="{StaticResource Small}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Panel}">
+                    <DockPanel>
+                        <UniformGrid x:Name="WeatherFacts" DockPanel.Dock="Bottom" Rows="1" Margin="0,6,0,0" />
+                        <UniformGrid x:Name="WeatherDays" DockPanel.Dock="Bottom" Rows="1" Margin="0,6,0,0" />
+                        <Canvas x:Name="WeatherCurve" ClipToBounds="False" />
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- Units page: offline conversion. -->
+            <Border x:Name="UnitsPage" Style="{StaticResource Panel}" Visibility="Collapsed">
+                <DockPanel>
+                    <WrapPanel x:Name="UnitCategories" DockPanel.Dock="Top" Margin="0,0,0,10" />
+                    <Grid VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBox x:Name="UnitInput" Text="1" FontSize="26" Padding="8,4" Background="{DynamicResource HoverBrush}" BorderThickness="0"
+                                     Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}" AutomationProperties.Name="Value" />
+                            <TextBlock x:Name="UnitInputName" Style="{StaticResource Small}" Margin="0,2,0,0" />
+                            <WrapPanel x:Name="UnitFrom" Margin="0,6,0,0" />
+                        </StackPanel>
+                        <Button x:Name="UnitSwap" Grid.Column="1" Style="{StaticResource IconButton}" Margin="10,0" VerticalAlignment="Top" Content="&#xE8AB;"
+                                AutomationProperties.Name="Swap units" />
+                        <StackPanel Grid.Column="2">
+                            <TextBlock x:Name="UnitOutput" Style="{StaticResource Big}" FontSize="26" Padding="0,4" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="UnitOutputName" Style="{StaticResource Small}" />
+                            <WrapPanel x:Name="UnitTo" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- Message page: your line on the island. -->
+            <Border x:Name="MessagePage" Style="{StaticResource Panel}" Visibility="Collapsed">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top">
+                        <TextBox x:Name="MessageInput" MaxLength="60" Padding="10,7,120,7" Background="{DynamicResource HoverBrush}" FontSize="14"
+                                 Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}" BorderThickness="0"
+                                 AutomationProperties.Name="Your message" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,4,0">
+                            <TextBlock x:Name="MessageCount" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Button x:Name="MessageFlashButton" Style="{StaticResource PillButton}" Content="Flash" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="MessagePreview" DockPanel.Dock="Top" HorizontalAlignment="Center" FontSize="15" FontWeight="SemiBold" Margin="0,6,0,4" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="ANIMATION" Margin="0,0,0,6" />
+                            <WrapPanel x:Name="MessageAnimations" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="10,0">
+                            <TextBlock Style="{StaticResource Label}" Text="COLOUR" Margin="0,0,0,6" />
+                            <WrapPanel x:Name="MessageColors" />
+                            <TextBlock Style="{StaticResource Label}" Text="FINISH" Margin="0,8,0,6" />
+                            <WrapPanel x:Name="MessageFinishes" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource Label}" Text="DURATION" Margin="0,0,0,6" />
+                            <WrapPanel x:Name="MessageDurations" />
+                            <CheckBox x:Name="MessageUntil" Content="Until taken" Margin="0,8,0,0" Foreground="{DynamicResource TextBrush}" />
+                        </StackPanel>
+                    </Grid>
                 </DockPanel>
             </Border>
         </Grid>

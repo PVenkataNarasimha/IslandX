@@ -66,6 +66,27 @@ public static class ClipboardWatcher
         }
     }
 
+    /// <summary>
+    /// What was copied, by format only: "Files", "Image" or "Text" (text is not read here).
+    /// Null when nothing usable or a private copy (password managers).
+    /// </summary>
+    public static string? Kind()
+    {
+        if (IsClipboardFormatAvailable(Exclude) || IsClipboardFormatAvailable(ViewerIgnore))
+        {
+            return null;
+        }
+        if (IsClipboardFormatAvailable(15)) // CF_HDROP
+        {
+            return "Files";
+        }
+        if (IsClipboardFormatAvailable(8) || IsClipboardFormatAvailable(17) || IsClipboardFormatAvailable(2)) // DIB, DIBV5, BITMAP
+        {
+            return "Image";
+        }
+        return IsClipboardFormatAvailable(CF_UNICODETEXT) ? "Text" : null;
+    }
+
     static int? ReadDword(uint format)
     {
         IntPtr data = GetClipboardData(format);

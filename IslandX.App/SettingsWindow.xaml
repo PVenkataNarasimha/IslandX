@@ -89,6 +89,14 @@
                     <TextBlock x:Name="SidebarVersion" FontSize="11" Foreground="{StaticResource Ix.TextTertiary}" />
                 </StackPanel>
             </StackPanel>
+            <!-- Search every page's words (Ctrl+K): non-matching pages leave the list. -->
+            <Grid DockPanel.Dock="Top" Margin="4,0,4,10">
+                <TextBox x:Name="SearchBox" Padding="28,6,8,6" AutomationProperties.Name="Search settings" />
+                <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" IsHitTestVisible="False"
+                           Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Ix.TextTertiary}" />
+                <TextBlock x:Name="SearchHint" Text="Search            Ctrl K" IsHitTestVisible="False" Margin="30,0,0,0" FontSize="12"
+                           VerticalAlignment="Center" Foreground="{StaticResource Ix.TextTertiary}" />
+            </Grid>
             <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource Ix.NavItem}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Settings pages">
                 <ListBoxItem Style="{StaticResource Ix.NavHeader}" Content="MAIN" />
@@ -103,6 +111,9 @@
                 </ListBoxItem>
                 <ListBoxItem Tag="PageIsland">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7C4;" /><TextBlock Text="Dynamic Island" /></StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="PageLive">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE945;" /><TextBlock Text="Live Activities" /></StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="PageControlCenter">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9E9;" /><TextBlock Text="Control Center" /></StackPanel>
@@ -261,7 +272,79 @@
                         <!-- Dynamic Island -->
                         <StackPanel x:Name="PageIsland" Style="{StaticResource Page}">
                             <TextBlock Text="Dynamic Island" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="How the island opens, what a click does, and how it rests." />
+                            <TextBlock Style="{StaticResource Subtitle}" Text="How the island looks and opens, what a click does, and what may pop up on it." />
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Style" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Shape" Description="Notch grows out of the top edge with curved shoulders. Island floats just below it. Line is a slim bar until something happens.">
+                                        <ComboBox ItemsSource="{Binding Shapes}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{c:Setting Shape}" AutomationProperties.Name="Shape" />
+                                    </c:Row>
+                                    <c:Row Label="Resting layout" Description="Corners keeps the middle clear: time on the left, battery on the right.">
+                                        <ComboBox ItemsSource="{Binding IdleLayouts}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{c:Setting IdleLayout}" AutomationProperties.Name="Resting layout" />
+                                    </c:Row>
+                                    <c:Row Label="At rest" Description="Minimal shows only a small arrow; Hidden shows nothing until something happens (open it from the tray or with your shortcut).">
+                                        <ComboBox ItemsSource="{Binding Presences}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{c:Setting Presence}" AutomationProperties.Name="At rest" />
+                                    </c:Row>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Edge light" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Edge light" Description="A light that runs along the island's outline.">
+                                        <CheckBox Content="Turn on the edge light" IsChecked="{c:Setting EdgeLight}" />
+                                    </c:Row>
+                                    <c:Row Label="Style">
+                                        <ComboBox ItemsSource="{Binding EdgeStyles}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{c:Setting EdgeLightStyle}" AutomationProperties.Name="Edge light style" />
+                                    </c:Row>
+                                    <c:Row Label="Colour">
+                                        <c:ColorInput Value="{c:Setting EdgeLightColor}" />
+                                    </c:Row>
+                                    <c:Row Label="Intensity">
+                                        <c:SliderInput Minimum="10" Maximum="100" Unit="%" AutomationProperties.Name="Edge light intensity" Value="{c:Setting EdgeLightIntensity}" />
+                                    </c:Row>
+                                    <c:Row Label="Speed">
+                                        <ComboBox ItemsSource="{Binding EdgeSpeeds}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{c:Setting EdgeLightSpeed}" AutomationProperties.Name="Edge light speed" />
+                                    </c:Row>
+                                    <c:Row Label="When" Description="On events plays the light for a few seconds when something happens or you hover, then fades. Always keeps it running: the island is then redrawn about 30 times a second.">
+                                        <ComboBox ItemsSource="{Binding EdgeWhens}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{c:Setting EdgeLightWhen}" AutomationProperties.Name="When the edge light runs" />
+                                    </c:Row>
+                                    <TextBlock Style="{StaticResource Note}" Text="Under reduced motion the light only runs when set to Always." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Your message" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Message" Description="A line of your own, up to 60 characters. Flash shows it on the island.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBox x:Name="MessageTextBox" Text="{c:Setting MessageText}" MinWidth="220" MaxLength="60" AutomationProperties.Name="Message" />
+                                            <Button x:Name="FlashMessageButton" Content="Flash" Style="{StaticResource Ix.AccentButton}" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                    </c:Row>
+                                    <c:Row Label="Colour">
+                                        <c:ColorInput Value="{c:Setting MessageColor}" />
+                                    </c:Row>
+                                    <c:Row Label="Finish">
+                                        <ComboBox ItemsSource="{Binding MessageFinishes}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{c:Setting MessageFinish}" AutomationProperties.Name="Finish" />
+                                    </c:Row>
+                                    <c:Row Label="Animation" Description="Under reduced motion it simply fades in.">
+                                        <ComboBox ItemsSource="{Binding MessageAnimations}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{c:Setting MessageAnimation}" AutomationProperties.Name="Animation" />
+                                    </c:Row>
+                                    <c:Row Label="Duration">
+                                        <c:SliderInput Minimum="2" Maximum="30" Unit="s" AutomationProperties.Name="Message duration" Value="{c:Setting MessageSeconds}" />
+                                    </c:Row>
+                                    <c:Row Label="Until taken" Description="Keep it on the island until you hover or click it.">
+                                        <CheckBox Content="Repeat until I take it" IsChecked="{c:Setting MessageUntilTaken}" />
+                                    </c:Row>
+                                </StackPanel>
+                            </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Opening" Style="{StaticResource CardTitle}" />
@@ -306,6 +389,66 @@
                                     </c:Row>
                                     <c:Row Label="Faded opacity" Description="Hovering brings it back at once.">
                                         <c:SliderInput Minimum="5" Maximum="100" Unit="%" AutomationProperties.Name="Faded opacity" Value="{c:Setting AutoHideOpacity}" />
+                                    </c:Row>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Live Activities: which events may expand the island. -->
+                        <StackPanel x:Name="PageLive" Style="{StaticResource Page}">
+                            <TextBlock Text="Live Activities" Style="{StaticResource PageTitle}" />
+                            <TextBlock Style="{StaticResource Subtitle}" Text="Which events may widen or open the island." />
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Music" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Now playing" Description="Music from your player, with art and level bars.">
+                                        <CheckBox Content="Show what's playing" IsChecked="{c:Setting MusicEnabled}" />
+                                    </c:Row>
+                                    <c:Row Label="Browser media" Description="Includes videos and ads that your browser reports to Windows.">
+                                        <CheckBox Content="Show browser media on the island" IsChecked="{c:Setting MusicFromBrowsers}" />
+                                    </c:Row>
+                                    <c:Row Label="New track" Description="Open the island for a moment when a song starts.">
+                                        <CheckBox Content="Peek on a new track" IsChecked="{c:Setting MusicShowOnTrackChange}" />
+                                    </c:Row>
+                                    <c:Row Label="Music colour" Description="The level bars' colour.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <c:ColorInput Value="{c:Setting MusicBarColor}" />
+                                            <Button x:Name="BarAccentButton" Content="Use the accent" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                    </c:Row>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="System" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Charging" Description="Plugging in or out, and low battery.">
+                                        <CheckBox Content="Show battery events" IsChecked="{c:Setting BatteryActivities}" />
+                                    </c:Row>
+                                    <c:Row Label="Volume" Description="A level bar when you press the volume keys or change the volume anywhere.">
+                                        <CheckBox Content="Show the volume level" IsChecked="{c:Setting VolumeActivity}" />
+                                    </c:Row>
+                                    <c:Row Label="Copied" Description="A small tick so you know a copy worked. IslandX only checks what kind it was (text, image, files); nothing is read or kept.">
+                                        <CheckBox Content="Show &quot;Copied&quot;" IsChecked="{c:Setting CopiedActivity}" />
+                                    </c:Row>
+                                    <c:Row Label="Notifications" Description="Other apps' notifications (installed version only). More on the Notifications page.">
+                                        <CheckBox Content="Show notifications" IsChecked="{c:Setting NotificationsEnabled}" />
+                                    </c:Row>
+                                    <c:Row Label="Calendar" Description="A reminder before each timed event.">
+                                        <CheckBox Content="Show reminders" IsChecked="{c:Setting CalendarReminders}" />
+                                    </c:Row>
+                                    <c:Row Label="Timer" Description="A running timer counts down on the closed island, with a pause button.">
+                                        <CheckBox Content="Show the timer" IsChecked="{c:Setting FocusOnIsland}" />
+                                    </c:Row>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Greeting" Style="{StaticResource CardTitle}" />
+                                    <c:Row Label="Greeting" Description="When IslandX starts and when you unlock the PC.">
+                                        <CheckBox Content="Say good morning" IsChecked="{c:Setting GreetingEnabled}" />
+                                    </c:Row>
+                                    <c:Row Label="Your name" Description="Optional. Stays on this PC.">
+                                        <TextBox Text="{c:Setting GreetingName}" MinWidth="220" MaxLength="30" AutomationProperties.Name="Your name" />
                                     </c:Row>
                                 </StackPanel>
                             </Border>
@@ -712,6 +855,15 @@
                                     <c:Row Label="Timer">
                                         <c:SliderInput Minimum="1" Maximum="600" Unit="min" AutomationProperties.Name="Timer length" Value="{c:Setting TimerMinutes}" />
                                     </c:Row>
+                                    <c:Row Label="Rounds" Description="Focus rounds in a Pomodoro set (Focus 1 of 4).">
+                                        <c:SliderInput Minimum="1" Maximum="12" AutomationProperties.Name="Rounds" Value="{c:Setting FocusRounds}" />
+                                    </c:Row>
+                                    <c:Row Label="Next phase">
+                                        <CheckBox Content="Start the break or next round by itself" IsChecked="{c:Setting FocusAutoStart}" />
+                                    </c:Row>
+                                    <c:Row Label="Water goal" Description="Glasses a day, for the Water widget and the Focus page.">
+                                        <c:SliderInput Minimum="1" Maximum="30" AutomationProperties.Name="Water goal" Value="{c:Setting WaterGoal}" />
+                                    </c:Row>
                                     <TextBlock Style="{StaticResource Note}"
                                                Text="When a timer ends, the island shows it and Windows plays its notification sound. New lengths apply the next time the timer starts." />
                                 </StackPanel>
@@ -755,11 +907,14 @@
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Screen time" Style="{StaticResource CardTitle}" />
-                                    <c:Row Label="Screen time" Description="Today only (screentime.json). Time while the PC is locked or asleep isn't counted.">
+                                    <c:Row Label="Screen time" Description="Today by app (screentime.json) and daily totals for the last 7 days (screentime-week.json). Time while the PC is locked or asleep isn't counted.">
                                         <CheckBox Content="Count how long each app is in front" IsChecked="{c:Setting ScreenTimeEnabled}" />
                                     </c:Row>
+                                    <c:Row Label="Daily limit" Description="0 = none. Past it, the island says so once a day.">
+                                        <c:SliderInput Minimum="0" Maximum="720" Unit="min" AutomationProperties.Name="Daily limit" Value="{c:Setting ScreenTimeLimitMinutes}" />
+                                    </c:Row>
                                     <c:Row Label="Today's data">
-                                        <Button x:Name="ClearScreenTimeButton" Content="Delete today's screen time" HorizontalAlignment="Left" />
+                                        <Button x:Name="ClearScreenTimeButton" Content="Delete screen time" HorizontalAlignment="Left" />
                                     </c:Row>
                                     <TextBlock Style="{StaticResource Note}"
                                                Text="Microsoft Store apps can show as Application Frame Host: Windows runs their windows inside that host. Time while the PC is unlocked but unused still counts toward the app in front." />
@@ -782,8 +937,12 @@
                                     <c:Row Label="City">
                                         <TextBox Text="{c:Setting WeatherCity}" MinWidth="220" AutomationProperties.Name="City" />
                                     </c:Row>
+                                    <c:Row Label="Units">
+                                        <ComboBox ItemsSource="{Binding TemperatureUnits}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{c:Setting TemperatureUnit}" AutomationProperties.Name="Temperature units" />
+                                    </c:Row>
                                     <TextBlock Style="{StaticResource Note}"
-                                               Text="The only feature that uses the internet. The city name is sent to Open-Meteo (open-meteo.com: free, no account) to find the place and its current weather, at most every 30 minutes and only when you open the dashboard. Nothing else is sent. Units follow your Windows region (°C or °F)." />
+                                               Text="The only feature that uses the internet. The city name is sent to Open-Meteo (open-meteo.com: free, no account) to find the place and its weather and forecast, at most every 30 minutes and only when you open the dashboard. Nothing else is sent." />
                                 </StackPanel>
                             </Border>
                         </StackPanel>

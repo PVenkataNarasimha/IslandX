@@ -63,6 +63,34 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         new(MotionPreference.Off, "Off: no animation"),
     ];
 
+    public IReadOnlyList<Option> Shapes { get; } =
+    [
+        new(IslandShape.Notch, "Notch: grows out of the top edge"),
+        new(IslandShape.Island, "Island: a pill floating below the edge"),
+        new(IslandShape.Line, "Line: a slim bar along the top"),
+    ];
+
+    public IReadOnlyList<Option> IdleLayouts { get; } =
+    [
+        new(IdleLayout.Corners, "Corners: time left, battery right"),
+        new(IdleLayout.Center, "Center: date, time and weather"),
+    ];
+
+    public IReadOnlyList<Option> MessageFinishes { get; } =
+    [
+        new(MessageFinish.Gradient, "Gradient: your colour into a partner hue"),
+        new(MessageFinish.Solid, "Solid: just your colour"),
+    ];
+
+    public IReadOnlyList<Option> MessageAnimations { get; } =
+    [
+        new(MessageAnimation.Slide, "Slide in"),
+        new(MessageAnimation.Fade, "Fade in"),
+        new(MessageAnimation.TypeOn, "Type on, letter by letter"),
+        new(MessageAnimation.Scroll, "Scroll across"),
+        new(MessageAnimation.Pulse, "Pulse"),
+    ];
+
     public IReadOnlyList<Option> IdleStyles { get; } =
     [
         new(IdleStyle.Clock, "Clock: the time in the pill"),
@@ -160,6 +188,48 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Settings.ControlShortcutIds = ControlShortcuts.Clean(ids);
         Publish();
     }
+
+    /// <summary>For buttons that set a value directly (e.g. "Use the accent colour").</summary>
+    public void Edit(Action<IslandSettings> edit)
+    {
+        edit(Settings);
+        RefreshAll();
+        Publish();
+    }
+
+    public IReadOnlyList<Option> TemperatureUnits { get; } =
+    [
+        new(TemperatureUnit.Auto, "Automatic (your Windows region)"),
+        new(TemperatureUnit.Celsius, "Celsius (°C)"),
+        new(TemperatureUnit.Fahrenheit, "Fahrenheit (°F)"),
+    ];
+
+    public IReadOnlyList<Option> Presences { get; } =
+    [
+        new(IslandPresence.Normal, "Normal: the island as chosen above"),
+        new(IslandPresence.Minimal, "Minimal: a small arrow, hover to peek"),
+        new(IslandPresence.Hidden, "Hidden: nothing on screen (tray or shortcut)"),
+    ];
+
+    public IReadOnlyList<Option> EdgeStyles { get; } =
+    [
+        new(EdgeLightStyle.TwinComets, "Twin comets: two lights meet at the bottom"),
+        new(EdgeLightStyle.Comet, "Comet: one light travels the outline"),
+        new(EdgeLightStyle.Breathe, "Breathe: the outline glows softly"),
+    ];
+
+    public IReadOnlyList<Option> EdgeSpeeds { get; } =
+    [
+        new(EdgeLightSpeed.Slow, "Slow"),
+        new(EdgeLightSpeed.Normal, "Normal"),
+        new(EdgeLightSpeed.Fast, "Fast"),
+    ];
+
+    public IReadOnlyList<Option> EdgeWhens { get; } =
+    [
+        new(EdgeLightWhen.OnEvents, "On events and hover, then it fades"),
+        new(EdgeLightWhen.Always, "Always (uses some CPU)"),
+    ];
 
     public void SetAnimationSpeed(double speed)
     {

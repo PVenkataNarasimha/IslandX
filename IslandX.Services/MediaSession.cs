@@ -16,7 +16,8 @@ public sealed record MediaInfo(
     bool CanPrevious,
     bool CanNext,
     bool CanPlayPause,
-    bool CanSeek);
+    bool CanSeek,
+    bool FromBrowser = false);
 
 /// <summary>
 /// Follows Windows' current media session (the one in the volume / quick
@@ -34,6 +35,7 @@ public sealed class MediaSession : IDisposable
     GlobalSystemMediaTransportControlsSessionManager? _manager;
     GlobalSystemMediaTransportControlsSession? _session;
     string _title = "", _artist = "", _appName = "";
+    bool _fromBrowser;
     byte[]? _art;
     int _version;
     bool _disposed;
@@ -146,6 +148,7 @@ public sealed class MediaSession : IDisposable
             s.PlaybackInfoChanged += OnPlaybackChanged;
             s.TimelinePropertiesChanged += OnTimelineChanged;
             _appName = AppName(s);
+            _fromBrowser = MediaApps.IsBrowser(s.SourceAppUserModelId);
         }
         _ = RefreshPropertiesAsync();
     }
@@ -225,7 +228,7 @@ public sealed class MediaSession : IDisposable
                 var timeline = new MediaTimeline(t.Position - t.StartTime, t.EndTime - t.StartTime, t.LastUpdatedTime, playing, playback.PlaybackRate ?? 1);
                 info = new MediaInfo(_title, _artist, _appName, _art, playing, timeline,
                     c.IsPreviousEnabled, c.IsNextEnabled, c.IsPlayPauseToggleEnabled || c.IsPlayEnabled || c.IsPauseEnabled,
-                    c.IsPlaybackPositionEnabled && timeline.HasDuration);
+                    c.IsPlaybackPositionEnabled && timeline.HasDuration, _fromBrowser);
             }
             catch (Exception)
             {

@@ -65,6 +65,9 @@
     <Grid x:Name="GlowHost">
         <Canvas x:Name="GlowCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" Width="0" Height="0" IsHitTestVisible="False" />
         <Canvas x:Name="ShadowCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" Width="0" Height="0" IsHitTestVisible="False" />
+        <!-- Notch and Line shapes: curved shoulders where the island meets the top edge of the screen. -->
+        <Path x:Name="EarLeft" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
+        <Path x:Name="EarRight" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
         <Border x:Name="Pill" x:FieldModifier="public" ClipToBounds="True">
             <Grid>
                 <!-- Glass: a soft light across the top, following the pill's rounding (theme GlassSheen). -->
@@ -85,10 +88,14 @@
                 </Grid>
 
                 <!-- Compact focus countdown while a timer runs and no music shows: icon left, time right. -->
-                <Grid x:Name="CompactFocus" Visibility="Collapsed" IsHitTestVisible="False">
-                    <TextBlock x:Name="CompactFocusGlyph" FontFamily="{StaticResource Icons}" Text="&#xE916;"
-                               HorizontalAlignment="Left" VerticalAlignment="Center" />
-                    <TextBlock x:Name="CompactFocusTime" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <!-- Only the pause button takes clicks; the rest of the pill still opens the island. -->
+                <Grid x:Name="CompactFocus" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock x:Name="CompactFocusGlyph" FontFamily="{StaticResource Icons}" Text="&#xE916;" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock x:Name="CompactFocusTime" VerticalAlignment="Center" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                    </StackPanel>
+                    <Button x:Name="FocusPauseButton" x:FieldModifier="public" Style="{StaticResource MediaButton}" HorizontalAlignment="Right"
+                            Width="24" Height="24" Margin="0" FontSize="10" Content="&#xE769;" AutomationProperties.Name="Pause timer" />
                 </Grid>
 
                 <!-- Compact battery status (charging or low): a dot or the percentage, on the right. -->
@@ -101,7 +108,12 @@
                 <!-- Idle: date, a large time and the weather, when nothing else is shown in the closed island. -->
                 <Grid x:Name="CompactClock" Visibility="Collapsed" IsHitTestVisible="False">
                     <TextBlock x:Name="IdleDate" HorizontalAlignment="Left" VerticalAlignment="Center" FontWeight="Bold" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <!-- Corners layout: battery level on the right (the weather when there is no battery). -->
+                    <StackPanel x:Name="IdleBattery" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+                        <TextBlock x:Name="IdleBatteryText" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0" Typography.NumeralAlignment="Tabular" />
+                        <c:BatteryGlyph x:Name="IdleBatteryGlyph" Width="19" Height="9.5" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel x:Name="IdleTimePanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock x:Name="IdleTime" FontWeight="Bold" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" />
                         <TextBlock x:Name="IdleSuffix" FontWeight="SemiBold" Opacity="0.6" VerticalAlignment="Bottom" Margin="3,0,0,2" />
                     </StackPanel>
@@ -125,7 +137,21 @@
                     <TextBlock x:Name="ActivityGlyph" FontFamily="{StaticResource Icons}" FontSize="15" VerticalAlignment="Center" Visibility="Collapsed" />
                     <TextBlock x:Name="ActivityTitle" Grid.Column="1" Margin="10,0" FontWeight="SemiBold"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="ActivityValue" Grid.Column="2" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ActivityValue" Grid.Column="2" FontWeight="SemiBold" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <!-- A level (volume): a thin track between the title and the value. -->
+                    <Border x:Name="ActivityTrack" Grid.Column="1" Width="110" Height="4" CornerRadius="2" HorizontalAlignment="Right"
+                            VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed">
+                        <Border x:Name="ActivityFill" CornerRadius="2" HorizontalAlignment="Left" />
+                    </Border>
+                    <!-- Centered: your message, or the greeting with the IslandX mark. Clipped so Scroll and Slide stay inside. -->
+                    <Grid x:Name="ActivityCenterHost" Grid.ColumnSpan="3" ClipToBounds="True" Visibility="Collapsed">
+                        <StackPanel x:Name="ActivityCenter" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border x:Name="ActivityMark" Width="20" Height="20" CornerRadius="6" Margin="0,0,9,0" VerticalAlignment="Center">
+                                <Border x:Name="ActivityMarkPill" Width="11" Height="4.5" CornerRadius="2.25" />
+                            </Border>
+                            <TextBlock x:Name="ActivityCenterText" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
                 </Grid>
 
                 <!-- Expanded content keeps its final size while the pill grows,
@@ -227,6 +253,18 @@
                     <!-- One dot per page; click one or scroll over the island to switch. -->
                     <StackPanel x:Name="PageDots" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,2,0,0" />
                 </Grid>
+
+                <!-- Minimal presence: a small arrow in the tiny tab at rest. -->
+                <TextBlock x:Name="MinimalArrow" FontFamily="{StaticResource Icons}" Text="&#xE70D;" FontSize="9"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False" />
+
+                <!-- Edge light: lights that run along the outline (dash patterns animated at 30 fps, only while running). -->
+                <Canvas x:Name="EdgeCanvas" IsHitTestVisible="False" Visibility="Collapsed" Panel.ZIndex="10">
+                    <Path x:Name="EdgeGlowA" StrokeDashCap="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path x:Name="EdgeGlowB" StrokeDashCap="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path x:Name="EdgeLineA" StrokeDashCap="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path x:Name="EdgeLineB" StrokeDashCap="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                </Canvas>
 
                 <!-- The dashboard a click opens; on top, so its transparent areas show the player below on its Music page. -->
                 <local:DashboardView x:Name="Dashboard" x:FieldModifier="public" HorizontalAlignment="Left" VerticalAlignment="Top"

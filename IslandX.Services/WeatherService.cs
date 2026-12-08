@@ -16,7 +16,7 @@ public sealed class WeatherService : IDisposable
     string? _city;
     (double Lat, double Lon, string Place)? _location;
 
-    public async Task<WeatherNow> GetAsync(string city, CancellationToken cancel = default)
+    public async Task<WeatherNow> GetAsync(string city, TemperatureUnit unit = TemperatureUnit.Auto, CancellationToken cancel = default)
     {
         if (_city != city || _location is null)
         {
@@ -24,18 +24,11 @@ public sealed class WeatherService : IDisposable
             _city = city;
         }
         var (lat, lon, place) = _location.Value;
-        bool fahrenheit = !RegionInfo.CurrentRegion.IsMetric;
+        bool fahrenheit = WeatherForecast.UseFahrenheit(unit, RegionInfo.CurrentRegion.IsMetric);
         string url = string.Create(CultureInfo.InvariantCulture,
-            $"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code,is_day{(fahrenheit ? "&temperature_unit=fahrenheit" : "")}");
+            $"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}{WeatherForecast.Query(fahrenheit)}");
         using var doc = JsonDocument.Parse(await _http.GetStringAsync(url, cancel));
-        var current = doc.RootElement.GetProperty("current");
-        return new WeatherNow(
-            current.GetProperty("temperature_2m").GetDouble(),
-            fahrenheit,
-            current.GetProperty("weather_code").GetInt32(),
-            current.GetProperty("is_day").GetInt32() == 1,
-            place,
-            DateTimeOffset.Now);
+        return WeatherForecast.Parse(doc.RootElement, fahrenheit, place, DateTimeOffset.Now);
     }
 
     async Task<(double, double, string)> FindAsync(string city, CancellationToken cancel)

@@ -148,12 +148,16 @@ public partial class IslandWindow : Window
     {
         _s = settings;
         View.Dashboard.SetOutlines(settings.Outlines);
+        View.SetShape(settings.Shape, settings.IdleLayout);
+        View.SetMinimal(settings.Presence == IslandPresence.Minimal);
         View.ApplyTheme(settings.Theme);
+        View.SetMusicBarColor(settings.MusicBarColor);
         _hoverTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, settings.HoverDelayMs));
         _collapseTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, settings.CollapseDelayMs));
         _idleTimer.Interval = TimeSpan.FromSeconds(settings.AutoHideDelaySeconds);
 
         TuneSprings();
+        View.SetReducedMotion(ReducedMotion || settings.Motion == MotionPreference.Off);
         UpdateTargets();
         _presence.Target = 1;
         SnapToTargets();
@@ -173,6 +177,7 @@ public partial class IslandWindow : Window
         RefreshBattery();
         RefreshStats();
         ApplyDashboard();
+        ApplyLive();
         ApplyNotifications();
         ApplyCalendar();
         ApplyControls();
@@ -226,6 +231,7 @@ public partial class IslandWindow : Window
             Collapse(restoreFocus: false);
             _idleTimer.Stop();
             ClearActivities(); // A hidden island drops its messages.
+            View.StopEdge();
             UpdateTargets();
             _presence.Target = 1;
             SnapToTargets();
@@ -240,6 +246,7 @@ public partial class IslandWindow : Window
     void OnHoverEnter()
     {
         _hover = true;
+        View.FlashEdge();
         _collapseTimer.Stop();
         ResetIdle();
         if (!_isExpanded && _s.Trigger != ExpandTrigger.Click)
@@ -369,14 +376,26 @@ public partial class IslandWindow : Window
     void ResetIdle()
     {
         _idleTimer.Stop();
-        if (_presence.Target != 1)
+        double rest = RestingPresence;
+        if (_presence.Target != rest)
         {
-            AnimatePresence(1);
+            AnimatePresence(rest);
         }
-        if (_s.AutoHide && IsVisible && !_isExpanded && !_hover)
+        if (_s.AutoHide && rest == 1 && IsVisible && !_isExpanded && !_hover)
         {
             _idleTimer.Start();
         }
+        ApplyEdge();
+    }
+
+    /// <summary>Hidden presence: invisible (and click-through) at rest; activities and the open island still show.</summary>
+    double RestingPresence => _s.Presence == IslandPresence.Hidden && !_isExpanded && !ShowingActivity ? 0 : 1;
+
+    /// <summary>The edge light runs only while the island can be seen.</summary>
+    void ApplyEdge()
+    {
+        bool on = _s.EdgeLight && IsVisible && RestingPresence > 0;
+        View.SetEdgeLight(on, _s.EdgeLightStyle, _s.EdgeLightColor, _s.EdgeLightIntensity, _s.EdgeLightSpeed, _s.EdgeLightWhen == EdgeLightWhen.Always);
     }
 
     void AnimatePresence(double target)
@@ -624,9 +643,17 @@ public partial class IslandWindow : Window
             : MusicShown || FocusShown || _s.IdleStyle == IdleStyle.Clock ? IslandView.MusicCompactWidth(t)
             : t.CompactWidth;
         double compactH = activity ? IslandView.ActivityHeight(t) : t.CompactHeight;
+        if (_s.Shape == IslandShape.Line && !activity && !MusicShown && !FocusShown)
+        {
+            compactH = IslandView.LineHeight; // A slim bar; hover or click still opens it.
+        }
         _h.Target = dash ? DashboardView.DashHeight : _isExpanded ? t.ExpandedHeight : compactH;
         // The view caps the radius at half the height, so 100 means "fully round".
         _r.Target = dash ? Math.Min(t.ExpandedCornerRadius, 30) : _isExpanded ? t.ExpandedCornerRadius : Math.Min(t.CompactCornerRadius, compactH / 2.0);
+        if (_s.Presence == IslandPresence.Minimal && !_isExpanded && !activity)
+        {
+            (_w.Target, _h.Target, _r.Target) = (48, 12, 6); // A small tab with an arrow: hover to peek.
+        }
         _fade.Target = _isExpanded ? 1 : 0;
         _act.Target = activity ? 1 : 0;
         _dash.Target = dash ? 1 : 0;
@@ -709,7 +736,7 @@ public partial class IslandWindow : Window
     {
         DateTime now = DateTime.Now;
         View.UpdateClock(now, _s.ClockFormat);
-        bool idleClock = _s.IdleStyle == IdleStyle.Clock;
+        bool idleClock = _s.IdleStyle == IdleStyle.Clock && _s.Shape != IslandShape.Line;
         // Weather only if fetched within 2 hours (it is read when the dashboard opens; no extra requests).
         var w = _s.WeatherEnabled && _weather is { } fresh && DateTimeOffset.Now - fresh.Updated < TimeSpan.FromHours(2) ? fresh : null;
         View.SetCompactClock(idleClock ? Clock.Time(now, _s.ClockFormat, System.Globalization.CultureInfo.CurrentCulture) : null, now,
@@ -755,7 +782,11 @@ public partial class IslandWindow : Window
         {
             var t = _s.Theme;
             var (offsetX, offsetY) = _dragOffset ?? (_s.OffsetX, _s.OffsetY);
-            double marginDip = t.EffectMargin();
+            if (_s.Shape != IslandShape.Island)
+            {
+                offsetY = 0; // Notch and Line grow out of the top edge.
+            }
+            double marginDip = t.EffectMargin(); // At least 24: room for the shoulders too.
             DisplayMonitor mon = DisplayMonitors.Resolve(_s.Monitor, _activeWindow);
             _monitor = mon;
             // One size for every state: resizing (and so moving) the window mid-animation
@@ -812,6 +843,7 @@ public partial class IslandWindow : Window
         StopDashboard();
         StopControls();
         StopNotifications();
+        StopLive();
         StopAnimation();
         foreach (var timer in new[] { _hoverTimer, _collapseTimer, _clockTimer, _idleTimer, _fullscreenRecheck, _fullscreenPoll, _layoutTimer })
         {

@@ -40,7 +40,7 @@ public sealed class IslandSettings
     /// <summary>Format of this file. 0 = written before 0.16 (see <see cref="Migrate"/>).</summary>
     public int SettingsVersion { get; set; }
 
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     // Appearance
     public IslandTheme Theme { get; set; } = ThemePresets.Default();
@@ -131,6 +131,9 @@ public sealed class IslandSettings
     public bool WeatherEnabled { get; set; }
     public string WeatherCity { get; set; } = "";
 
+    /// <summary>Weather in Celsius or Fahrenheit (Auto follows the Windows region).</summary>
+    public TemperatureUnit TemperatureUnit { get; set; }
+
     /// <summary>The open island's clock: as Windows shows it, or always 12- or 24-hour.</summary>
     public ClockFormat ClockFormat { get; set; } = ClockFormat.Windows;
 
@@ -142,6 +145,15 @@ public sealed class IslandSettings
 
     /// <summary>Shortcut buttons on the Controls page, in order (ids from ControlShortcuts).</summary>
     public List<string>? ControlShortcutIds { get; set; }
+
+    /// <summary>The dashboard Home widgets, in order (ids from HomeWidgets; null = the default set).</summary>
+    public List<string>? HomeWidgetIds { get; set; }
+
+    /// <summary>Dashboard pages the user took off the dock (DashPage names).</summary>
+    public List<string> DockHidden { get; set; } = [];
+
+    /// <summary>Glasses of water a day (the Water widget and the Timers page).</summary>
+    public int WaterGoal { get; set; } = 8;
 
     /// <summary>Opt-in, installed version only: other apps' notifications appear on the island (never stored).</summary>
     public bool NotificationsEnabled { get; set; }
@@ -176,9 +188,68 @@ public sealed class IslandSettings
     public int BreakMinutes { get; set; } = 5;
     public int TimerMinutes { get; set; } = 10;
 
+    /// <summary>Pomodoro focus rounds in a set ("Focus 1 of 4").</summary>
+    public int FocusRounds { get; set; } = 4;
+
+    /// <summary>Pomodoro: the next phase starts by itself.</summary>
+    public bool FocusAutoStart { get; set; } = true;
+
+    /// <summary>Daily screen-time limit in minutes (0 = none); past it the island says so once a day.</summary>
+    public int ScreenTimeLimitMinutes { get; set; }
+
     // Auto-hide: fade the compact island when it hasn't been used for a while.
     /// <summary>The closed island when nothing plays or happens.</summary>
     public IdleStyle IdleStyle { get; set; } = IdleStyle.Clock;
+
+    /// <summary>Time and battery in the corners (the middle stays clear) or the date, time and weather spread out.</summary>
+    public IdleLayout IdleLayout { get; set; } = IdleLayout.Corners;
+
+    // Shape and live activities
+    /// <summary>Notch (out of the top edge), Island (floating pill) or Line (slim bar).</summary>
+    public IslandShape Shape { get; set; } = IslandShape.Notch;
+
+    /// <summary>A level bar on the island when the volume changes (keyboard keys, the taskbar, any app).</summary>
+    public bool VolumeActivity { get; set; } = true;
+
+    /// <summary>Opt-in: a small "Copied" tick when something is copied. Only the kind (text, image, files) is read.</summary>
+    public bool CopiedActivity { get; set; }
+
+    /// <summary>"Good morning, Alex!" when IslandX starts and when the PC is unlocked.</summary>
+    public bool GreetingEnabled { get; set; } = true;
+
+    /// <summary>The name in the greeting; empty = "Good morning!". Stays on this PC.</summary>
+    public string GreetingName { get; set; } = "";
+
+    // Your message (shown with Flash, from Settings or the tray)
+    public string MessageText { get; set; } = "";
+    public string MessageColor { get; set; } = "#7FE0C8";
+    public MessageFinish MessageFinish { get; set; } = MessageFinish.Gradient;
+    public MessageAnimation MessageAnimation { get; set; } = MessageAnimation.Slide;
+
+    /// <summary>3 or 5 seconds (any value 2-30 from the file).</summary>
+    public int MessageSeconds { get; set; } = 5;
+
+    /// <summary>The message stays until the island is hovered or clicked.</summary>
+    public bool MessageUntilTaken { get; set; }
+
+    // Edge light: a light that runs along the island's outline
+    public bool EdgeLight { get; set; }
+    public EdgeLightStyle EdgeLightStyle { get; set; } = EdgeLightStyle.TwinComets;
+    public string EdgeLightColor { get; set; } = "#FFFFFF";
+
+    /// <summary>10-100 %.</summary>
+    public int EdgeLightIntensity { get; set; } = 100;
+    public EdgeLightSpeed EdgeLightSpeed { get; set; } = EdgeLightSpeed.Normal;
+    public EdgeLightWhen EdgeLightWhen { get; set; } = EdgeLightWhen.OnEvents;
+
+    /// <summary>Normal, a small arrow (Minimal) or nothing (Hidden) while nothing happens.</summary>
+    public IslandPresence Presence { get; set; } = IslandPresence.Normal;
+
+    /// <summary>Show media that browsers report (videos and ads too), not only music players.</summary>
+    public bool MusicFromBrowsers { get; set; } = true;
+
+    /// <summary>The music level bars' colour; "" = the theme's accent.</summary>
+    public string MusicBarColor { get; set; } = "";
 
     public bool AutoHide { get; set; }
     public int AutoHideDelaySeconds { get; set; } = 5;
@@ -196,6 +267,7 @@ public sealed class IslandSettings
         if (!Enum.IsDefined(Anchor)) Anchor = d.Anchor;
         if (!Enum.IsDefined(Trigger)) Trigger = d.Trigger;
         if (!Enum.IsDefined(Motion)) Motion = d.Motion;
+        if (!Enum.IsDefined(TemperatureUnit)) TemperatureUnit = d.TemperatureUnit;
         if (!Enum.IsDefined(BatteryCompact)) BatteryCompact = d.BatteryCompact;
         if (!Enum.IsDefined(ClockFormat)) ClockFormat = d.ClockFormat;
         if (!Enum.IsDefined(UpdateChannel)) UpdateChannel = d.UpdateChannel;
@@ -206,6 +278,8 @@ public sealed class IslandSettings
         FocusMinutes = Math.Clamp(FocusMinutes, 1, 180);
         BreakMinutes = Math.Clamp(BreakMinutes, 1, 60);
         TimerMinutes = Math.Clamp(TimerMinutes, 1, 600);
+        FocusRounds = Math.Clamp(FocusRounds, 1, 12);
+        ScreenTimeLimitMinutes = Math.Clamp(ScreenTimeLimitMinutes, 0, 24 * 60);
         OffsetX = Math.Clamp(OffsetX, -4000, 4000);
         OffsetY = Math.Clamp(OffsetY, 0, 400);
         if (string.IsNullOrWhiteSpace(Monitor)) Monitor = PrimaryMonitor;
@@ -226,6 +300,25 @@ public sealed class IslandSettings
         AutoHideDelaySeconds = Math.Clamp(AutoHideDelaySeconds, 1, 600);
         AutoHideOpacity = Math.Clamp(AutoHideOpacity, 5, 100);
         ControlShortcutIds = ControlShortcuts.Clean(ControlShortcutIds);
+        HomeWidgetIds = HomeWidgets.Clean(HomeWidgetIds);
+        DockHidden = (DockHidden ?? []).Where(p => p is { Length: > 0 and <= 40 }).Distinct().Take(30).ToList();
+        WaterGoal = Math.Clamp(WaterGoal, 1, 30);
+        if (!Enum.IsDefined(Shape)) Shape = d.Shape;
+        if (!Enum.IsDefined(IdleLayout)) IdleLayout = d.IdleLayout;
+        if (!Enum.IsDefined(IdleStyle)) IdleStyle = d.IdleStyle;
+        if (!Enum.IsDefined(MessageFinish)) MessageFinish = d.MessageFinish;
+        if (!Enum.IsDefined(MessageAnimation)) MessageAnimation = d.MessageAnimation;
+        MessageText = IslandText.OneLine(MessageText, IslandText.MessageMaxLength);
+        GreetingName = IslandText.OneLine(GreetingName, IslandText.NameMaxLength);
+        MessageColor = Values.Valid(MessageColor, d.MessageColor);
+        MessageSeconds = Math.Clamp(MessageSeconds, 2, 30);
+        if (!Enum.IsDefined(EdgeLightStyle)) EdgeLightStyle = d.EdgeLightStyle;
+        if (!Enum.IsDefined(EdgeLightSpeed)) EdgeLightSpeed = d.EdgeLightSpeed;
+        if (!Enum.IsDefined(EdgeLightWhen)) EdgeLightWhen = d.EdgeLightWhen;
+        if (!Enum.IsDefined(Presence)) Presence = d.Presence;
+        EdgeLightColor = Values.Valid(EdgeLightColor, d.EdgeLightColor);
+        EdgeLightIntensity = Math.Clamp(EdgeLightIntensity, 10, 100);
+        MusicBarColor = string.IsNullOrEmpty(MusicBarColor) ? "" : Values.Valid(MusicBarColor, "");
         return this;
     }
 
@@ -249,6 +342,12 @@ public sealed class IslandSettings
             {
                 ControlShortcutIds = [.. ControlShortcuts.Default];
             }
+        }
+        if (SettingsVersion < 3)
+        {
+            // 0.17: the notch look, with time and battery in the corners.
+            Shape = IslandShape.Notch;
+            IdleLayout = IdleLayout.Corners;
         }
         SettingsVersion = CurrentVersion;
         return true;

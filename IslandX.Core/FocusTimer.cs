@@ -20,6 +20,15 @@ public sealed class FocusTimer
     /// <summary>Length of the current countdown (unused by the stopwatch).</summary>
     public TimeSpan Length { get; private set; } = TimeSpan.FromMinutes(25);
 
+    /// <summary>Pomodoro only: which focus round this is, 1 to <see cref="Rounds"/>.</summary>
+    public int Round { get; private set; } = 1;
+
+    /// <summary>Pomodoro rounds in a set ("Focus 1 of 4").</summary>
+    public int Rounds { get; set; } = 4;
+
+    /// <summary>Pomodoro: start the next phase by itself when one ends (otherwise it waits, ready).</summary>
+    public bool AutoStartNext { get; set; } = true;
+
     public bool IsRunning => _startedAt is not null;
 
     /// <summary>Started at least once since the last reset.</summary>
@@ -50,6 +59,7 @@ public sealed class FocusTimer
     {
         Mode = mode;
         OnBreak = false;
+        Round = 1;
         Length = length > TimeSpan.Zero ? length : TimeSpan.FromMinutes(1);
         Reset();
     }
@@ -76,14 +86,30 @@ public sealed class FocusTimer
     {
         if (Mode == FocusMode.Pomodoro)
         {
+            if (OnBreak)
+            {
+                Round = Round >= Math.Max(1, Rounds) ? 1 : Round + 1; // After the last break a new set starts.
+            }
             OnBreak = !OnBreak;
             Length = OnBreak ? pause : focus;
             Reset();
-            Start(now);
+            if (AutoStartNext)
+            {
+                Start(now);
+            }
         }
         else
         {
             Reset();
+        }
+    }
+
+    /// <summary>A countdown gets more time (+1 min, +5 min); the stopwatch is unchanged.</summary>
+    public void AddTime(TimeSpan extra)
+    {
+        if (Mode != FocusMode.Stopwatch && extra > TimeSpan.Zero)
+        {
+            Length = TimeSpan.FromMinutes(Math.Min((Length + extra).TotalMinutes, 24 * 60));
         }
     }
 

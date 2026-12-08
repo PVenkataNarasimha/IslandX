@@ -31,6 +31,24 @@ public sealed record IslandActivity
     /// <summary>An icon (Segoe Fluent Icons character) instead of the battery.</summary>
     public string Glyph { get; init; } = "";
     public TimeSpan Duration { get; init; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>A level bar between the title and the value (volume), 0..1; below 0 = no bar.</summary>
+    public double Level { get; init; } = -1;
+
+    /// <summary>Only the title, centered, no icon (your message, the greeting with its mark).</summary>
+    public bool Centered { get; init; }
+
+    /// <summary>Colours for a centered title (#RRGGBB): one = solid, two = a gradient. Empty = the theme's text colour.</summary>
+    public IReadOnlyList<string> TitleColors { get; init; } = [];
+
+    /// <summary>How a centered title enters.</summary>
+    public MessageAnimation Animation { get; init; } = MessageAnimation.Fade;
+
+    /// <summary>Opening the island takes it away instead of pausing it for later.</summary>
+    public bool DismissOnOpen { get; init; }
+
+    /// <summary>The app's own mark before the title (the greeting).</summary>
+    public bool Mark { get; init; }
 }
 
 /// <summary>
@@ -109,9 +127,13 @@ public sealed class ActivityQueue
     {
         if (Current is not null)
         {
-            _waiting.Insert(0, (Current with { ChargingEffect = false }, now));
+            if (!Current.DismissOnOpen)
+            {
+                _waiting.Insert(0, (Current with { ChargingEffect = false }, now));
+            }
             Current = null;
         }
+        _waiting.RemoveAll(w => w.Activity.DismissOnOpen);
     }
 
     public void Clear()

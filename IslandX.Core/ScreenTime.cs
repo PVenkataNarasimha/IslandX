@@ -79,3 +79,35 @@ public sealed class ScreenTimeDay
         return t.TotalHours >= 1 ? $"{(int)t.TotalHours}h {t.Minutes}m" : $"{t.Minutes}m";
     }
 }
+
+/// <summary>Daily totals for the last week (screentime-week.json), kept on this PC only.</summary>
+public sealed class ScreenTimeWeek
+{
+    public Dictionary<DateOnly, double> Days { get; set; } = [];
+
+    /// <summary>Records a day's total and forgets days older than a week before <paramref name="day"/>.</summary>
+    public void Record(DateOnly day, double seconds)
+    {
+        Days ??= [];
+        if (day != default)
+        {
+            Days[day] = Math.Max(0, seconds);
+        }
+        foreach (var old in Days.Keys.Where(d => d <= day.AddDays(-7)).ToList())
+        {
+            Days.Remove(old);
+        }
+    }
+
+    /// <summary>Seven totals, oldest first, ending with <paramref name="today"/>; days without data are 0.</summary>
+    public double[] Last7(DateOnly today) =>
+        [.. Enumerable.Range(0, 7).Select(i => Days is not null && Days.TryGetValue(today.AddDays(i - 6), out double s) ? s : 0)];
+}
+
+/// <summary>When to tell the user that today's screen time passed their limit.</summary>
+public static class ScreenTimeLimit
+{
+    /// <summary>True once a day: a limit is set, today passed it, and today wasn't announced yet.</summary>
+    public static bool ShouldAlert(int limitMinutes, double todaySeconds, DateOnly today, DateOnly? alerted) =>
+        limitMinutes > 0 && todaySeconds >= limitMinutes * 60.0 && alerted != today;
+}
