@@ -5,7 +5,7 @@ using IslandX.Core;
 
 namespace IslandX.App;
 
-/// <summary>Settings > Quick actions: which Windows shortcuts the Controls page shows, and their order.</summary>
+/// <summary>Settings > Features > Controls shortcuts: which Windows shortcuts the Controls page shows, and their order.</summary>
 public partial class SettingsWindow
 {
     void RenderShortcutList()

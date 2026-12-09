@@ -17,14 +17,18 @@ public sealed class NotificationHistory
     /// <summary>Received since the history was last looked at.</summary>
     public int Unread { get; private set; }
 
-    public void Add(NotificationRecord n)
+    /// <summary>
+    /// Keeps a notification. <paramref name="unread"/> false: it was shown on the island already
+    /// (the banner was seen), so it doesn't leave the unread dot behind.
+    /// </summary>
+    public void Add(NotificationRecord n, bool unread = true)
     {
         _items.Insert(0, n);
         if (_items.Count > Max)
         {
             _items.RemoveAt(_items.Count - 1);
         }
-        Unread = Math.Min(Unread + 1, _items.Count);
+        Unread = Math.Min(Unread + (unread ? 1 : 0), _items.Count);
     }
 
     public void MarkRead() => Unread = 0;

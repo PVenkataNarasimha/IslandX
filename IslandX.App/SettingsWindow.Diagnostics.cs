@@ -132,7 +132,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "startup", Name = "Start with Windows", Glyph = "", Page = "PageStartup",
+            Id = "startup", Name = "Start with Windows", Glyph = "", Page = "PageGeneral",
             Api = AppPackage.IsPackaged ? "Package startup task (Windows.ApplicationModel.StartupTask)" : "Per-user Run key (HKCU)",
             Status = () => _vm.StartWithWindows
                 ? new(DiagState.NotTested, "Registered. Whether it starts after a restart hasn't been checked.")
@@ -140,7 +140,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "notifications", Name = "Notifications", Glyph = "", Page = "PageNotifications",
+            Id = "notifications", Name = "Notifications", Glyph = "", Page = "PageFeatures",
             Api = "UserNotificationListener (needs the installed version and your permission)",
             Status = () =>
                 !_vm.Settings.NotificationsEnabled ? new(DiagState.Off, "Turned off.")
@@ -152,7 +152,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "focus", Name = "Windows Focus", Glyph = "", Page = "PageNotifications",
+            Id = "focus", Name = "Windows Focus", Glyph = "", Page = "PageFeatures",
             Api = "FocusSessionManager (read only: starting Focus is limited to apps Microsoft approves)",
             Status = () =>
                 !_vm.Settings.NotificationsEnabled ? new(DiagState.Off, "Used only with notifications, which are off.")
@@ -161,7 +161,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "calendar", Name = "Calendar", Glyph = "", Page = "PageProductivity",
+            Id = "calendar", Name = "Calendar", Glyph = "", Page = "PageFeatures",
             Api = "AppointmentStore (needs the installed version and your permission)",
             Status = () =>
                 !AppPackage.IsPackaged ? new(DiagState.Unavailable, "Needs the installed version of IslandX.")
@@ -179,7 +179,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "calendar-reminder", Name = "Calendar reminders", Glyph = "", Page = "PageProductivity",
+            Id = "calendar-reminder", Name = "Calendar reminders", Glyph = "", Page = "PageFeatures",
             Api = "AppointmentStore, read every 15 minutes; one timer for the next reminder",
             Status = () =>
                 !AppPackage.IsPackaged ? new(DiagState.Unavailable, "Needs the installed version of IslandX.")
@@ -188,7 +188,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "media", Name = "Media sessions", Glyph = "", Page = "PageMusic",
+            Id = "media", Name = "Media sessions", Glyph = "", Page = "PageFeatures",
             Api = "GlobalSystemMediaTransportControlsSessionManager",
             Status = () =>
                 !island.MediaConnected ? new(DiagState.Error, "Windows' media sessions didn't answer.")
@@ -202,7 +202,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "clipboard", Name = "Clipboard history", Glyph = "", Page = "PageClipboard",
+            Id = "clipboard", Name = "Clipboard history", Glyph = "", Page = "PageFeatures",
             Api = "AddClipboardFormatListener",
             Status = () =>
                 !_vm.Settings.ClipboardHistoryEnabled ? new(DiagState.Off, "Turned off.")
@@ -211,7 +211,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "system", Name = "System monitor", Glyph = "", Page = "PageSystem",
+            Id = "system", Name = "System monitor", Glyph = "", Page = "PageFeatures",
             Api = "GetSystemTimes, GlobalMemoryStatusEx, performance counters (PDH)",
             Status = () => new(DiagState.NotTested, "Not measured yet."),
             Test = () => Task.Run(() =>
@@ -226,7 +226,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "brightness", Name = "Brightness", Glyph = "", Page = "PageControlCenter",
+            Id = "brightness", Name = "Brightness", Glyph = "", Page = "PageFeatures",
             Api = "WMI WmiMonitorBrightness (built-in screen), DDC/CI (external monitors)",
             Status = () => new(DiagState.NotTested, "Displays not checked yet."),
             Test = () => Task.Run(() =>
@@ -253,7 +253,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "volume", Name = "Volume", Glyph = "", Page = "PageControlCenter",
+            Id = "volume", Name = "Volume", Glyph = "", Page = "PageFeatures",
             Api = "Core Audio IAudioEndpointVolume",
             Status = () => new(DiagState.NotTested, "Not checked yet."),
             Test = () => Task.Run(() =>
@@ -266,7 +266,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "radios", Name = "Wi-Fi and Bluetooth", Glyph = "", Page = "PageControlCenter",
+            Id = "radios", Name = "Wi-Fi and Bluetooth", Glyph = "", Page = "PageFeatures",
             Api = "Windows.Devices.Radios",
             Status = () => new(DiagState.NotTested, "Not checked yet."),
             Test = async () =>
@@ -282,7 +282,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "weather", Name = "Weather", Glyph = "", Page = "PageProductivity",
+            Id = "weather", Name = "Weather", Glyph = "", Page = "PageFeatures",
             Api = "Open-Meteo (internet, only when turned on)",
             Status = () =>
                 !_vm.Settings.WeatherEnabled ? new(DiagState.Off, "Turned off.")
@@ -308,7 +308,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "displays", Name = "Displays", Glyph = "", Page = "PageDisplays",
+            Id = "displays", Name = "Displays", Glyph = "", Page = "PageGeneral",
             Api = "EnumDisplayMonitors, display configuration",
             Status = () =>
             {
@@ -318,7 +318,7 @@ public partial class SettingsWindow
         },
         new()
         {
-            Id = "battery", Name = "Battery", Glyph = "", Page = "PageBattery",
+            Id = "battery", Name = "Battery", Glyph = "", Page = "PageFeatures",
             Api = "GetSystemPowerStatus, power notifications",
             Status = () =>
             {

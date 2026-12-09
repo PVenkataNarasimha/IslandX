@@ -27,8 +27,13 @@ public partial class DashboardView
         {
             if (e.Key == System.Windows.Input.Key.Enter)
             {
+                // A city typed here turns the weather on (it showed "Loading…" for ever while off).
                 string city = WeatherCityBox.Text.Trim();
-                WeatherEdit?.Invoke(s => s.WeatherCity = city);
+                WeatherEdit?.Invoke(s =>
+                {
+                    s.WeatherCity = city;
+                    s.WeatherEnabled = city.Length > 0;
+                });
             }
         };
         WeatherC.Click += (_, _) => WeatherEdit?.Invoke(s => s.TemperatureUnit = TemperatureUnit.Celsius);
@@ -56,13 +61,18 @@ public partial class DashboardView
         {
             WeatherPageTemp.Text = "–";
             WeatherPageGlyph.Text = "";
-            WeatherPageDesc.Text = error ?? "Loading…";
-            WeatherPageRange.Text = "Type a city, then Enter";
+            WeatherPageDesc.Text = city.Length == 0 ? "Weather is off" : error ?? "Loading…";
+            WeatherPageRange.Text = city.Length == 0 ? "City below, then Enter" : "Type a city, then Enter";
             WeatherDays.Children.Clear();
             WeatherFacts.Children.Clear();
             WeatherCurve.Children.Clear();
+            WeatherEmpty.Content = city.Length == 0
+                ? EmptyState("\uE753", "Weather is off", "Type your city in the box on the left and press Enter. Only the city name is sent, to Open-Meteo.")
+                : EmptyState("\uE753", error is null ? "Getting the weather…" : "No weather right now", error ?? "This takes a moment the first time.");
+            WeatherEmpty.Visibility = Visibility.Visible;
             return;
         }
+        WeatherEmpty.Visibility = Visibility.Collapsed;
         WeatherPageTemp.Text = $"{Math.Round(w.Temperature)}°";
         WeatherPageGlyph.Text = WeatherIcon(w);
         WeatherPageDesc.Text = $"{w.Description} · {w.Place}";
@@ -233,15 +243,33 @@ public partial class DashboardView
     {
         SysSpark.Children.Clear();
         double w = SysSpark.ActualWidth, h = SysSpark.ActualHeight;
-        SysSparkLabel.Text = _spark.Count > 1 ? "CPU ━  Memory ┅  (last few minutes)" : "History appears while this page is open";
-        if (_spark.Count < 2 || w < 10)
+        SysSparkLabel.Text = _spark.Count > 1 ? "CPU ━   Memory ┅   last 2 minutes" : "History appears while this page is open";
+        if (w < 10 || h < 10)
+        {
+            return;
+        }
+        // Quiet guides at 50 % and 100 %.
+        foreach (double y in new[] { 1.0, h / 2 })
+        {
+            SysSpark.Children.Add(new Line { X1 = 0, X2 = w, Y1 = y, Y2 = y, Stroke = _track, StrokeThickness = 1, StrokeDashArray = [1, 3] });
+        }
+        if (_spark.Count < 2)
         {
             return;
         }
         var samples = _spark.ToArray();
         PointCollection Line(Func<(double Cpu, double Ram), double> pick) =>
-            [.. samples.Select((x, i) => new Point(w - (samples.Length - 1 - i) * (w / 59.0), h - 1 - Math.Clamp(pick(x), 0, 100) / 100 * (h - 12)))];
+            [.. samples.Select((x, i) => new Point(w - (samples.Length - 1 - i) * (w / 59.0), h - 1 - Math.Clamp(pick(x), 0, 100) / 100 * (h - 4)))];
+        var cpu = Line(x => x.Cpu);
+        var accent = (Resources["AccentBrush"] as SolidColorBrush)?.Color ?? Colors.White;
+        // The CPU area, filled with the accent fading down.
+        var area = new PointCollection(cpu) { new Point(cpu[^1].X, h), new Point(cpu[0].X, h) };
+        SysSpark.Children.Add(new Polygon
+        {
+            Points = area,
+            Fill = new LinearGradientBrush(Color.FromArgb(0x55, accent.R, accent.G, accent.B), Color.FromArgb(0, accent.R, accent.G, accent.B), 90),
+        });
         SysSpark.Children.Add(new Polyline { Points = Line(x => x.Ram), Stroke = _secondary, StrokeThickness = 1.2, StrokeDashArray = [2, 2] });
-        SysSpark.Children.Add(new Polyline { Points = Line(x => x.Cpu), Stroke = _text, StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round });
+        SysSpark.Children.Add(new Polyline { Points = cpu, Stroke = new SolidColorBrush(accent), StrokeThickness = 1.8, StrokeLineJoin = PenLineJoin.Round });
     }
 }

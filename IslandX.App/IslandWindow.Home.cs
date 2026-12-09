@@ -21,7 +21,6 @@ public partial class IslandWindow
             _homeWired = true;
             _water = LoadWater();
             d.HomeWidgetsChanged += ids => SettingsEdit?.Invoke(s => s.HomeWidgetIds = ids);
-            d.DockHiddenChanged += pages => SettingsEdit?.Invoke(s => s.DockHidden = pages);
             d.MessageEdit += edit => SettingsEdit?.Invoke(edit);
             d.WeatherEdit += edit => SettingsEdit?.Invoke(edit);
             d.MessageFlash += () =>
@@ -48,8 +47,9 @@ public partial class IslandWindow
             };
             d.MediaPrevious += () => _ = _media.PreviousAsync();
             d.MediaNext += () => _ = _media.NextAsync();
+            d.MediaSeek += f => _ = _media.SeekAsync(f);
         }
-        d.SetHomeLayout(_s.HomeWidgetIds, _s.DockHidden);
+        d.SetHomeLayout(_s.HomeWidgetIds);
         d.SetMessage(_s);
         d.SetTimerMinutes(_s.TimerMinutes);
         d.SetWater(_water.Today(DateOnly.FromDateTime(DateTime.Now)), _s.WaterGoal);

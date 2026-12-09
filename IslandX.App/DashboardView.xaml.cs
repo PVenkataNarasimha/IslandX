@@ -9,7 +9,7 @@ using IslandX.Services;
 
 namespace IslandX.App;
 
-/// <summary>Dashboard pages, in dock order.</summary>
+/// <summary>Dashboard pages, each with an icon in the dock.</summary>
 public enum DashPage { Home, Music, Focus, ScreenTime, Clipboard, Notes, System, Controls, Calendar, Notifications, Message, Weather, Units }
 
 /// <summary>
@@ -18,16 +18,17 @@ public enum DashPage { Home, Music, Focus, ScreenTime, Clipboard, Notes, System,
 /// </summary>
 public partial class DashboardView : UserControl
 {
-    public const double DashWidth = 600, DashHeight = 318;
+    public const double DashWidth = 720, DashHeight = 456, DashRadius = 36;
 
+    /// <summary>The dock: every page as an icon (its name is the tooltip), always in the same places.</summary>
     static readonly (DashPage Page, string Glyph, string Name)[] DockItems =
     [
         (DashPage.Home, "", "Home"),
         (DashPage.Music, "", "Music"),
         (DashPage.Controls, "", "Controls"),
         (DashPage.Calendar, "", "Calendar"),
-        (DashPage.Notifications, "", "Notifications"),
-        (DashPage.Focus,"", "Focus"),
+        (DashPage.Notifications, "", "Alerts"),
+        (DashPage.Focus, "", "Focus"),
         (DashPage.ScreenTime, "", "Screen time"),
         (DashPage.Clipboard, "", "Clipboard"),
         (DashPage.Notes, "", "Notes"),
@@ -37,9 +38,17 @@ public partial class DashboardView : UserControl
         (DashPage.Message, "", "Message"),
     ];
 
+    /// <summary>The dock's last button: Windows Settings (a laptop), not IslandX's (the gear in the header).</summary>
+    const string WindowsSettingsGlyph = "\uE7F8";
+
+    Button? _windowsSettings;
+
+    static string Title(DashPage page) => DockItems.First(d => d.Page == page).Name;
+
     readonly Dictionary<DashPage, Button> _dock = [];
     readonly Ring[] _sysRings = new Ring[4];
     readonly TextBlock[] _sysRingTexts = new TextBlock[4];
+    readonly TextBlock[] _sysDetails = new TextBlock[4];
     Brush _text = Brushes.White, _secondary = Brushes.Gray, _hover = Brushes.DimGray, _track = Brushes.DimGray, _back = Brushes.Black;
     bool _musicAvailable, _loadingNote;
     Note? _editing;
@@ -67,20 +76,14 @@ public partial class DashboardView : UserControl
         foreach (var (page, glyph, name) in DockItems)
         {
             var b = DockButton(glyph, name);
-            b.Click += (_, _) =>
-            {
-                if (!DockEditClick(page))
-                {
-                    ShowPage(page);
-                }
-            };
+            b.Click += (_, _) => ShowPage(page);
             _dock[page] = b;
             DockBar.Children.Add(b);
         }
-        DockBar.Children.Add(new Border { Width = 1, Height = 18, Margin = new Thickness(5, 0, 5, 0), Background = _hover, Tag = "sep" });
-        var settings = DockButton("", "Settings");
-        settings.Click += (_, _) => SettingsRequested?.Invoke();
-        DockBar.Children.Add(settings);
+        _windowsSettings = DockButton(WindowsSettingsGlyph, "Windows Settings");
+        _windowsSettings.Click += (_, _) => SettingsLinkClicked?.Invoke("ms-settings:");
+        DockBar.Children.Add(_windowsSettings);
+        InitMusicPage();
 
         ScreenTile.Click += (_, _) => ShowPage(DashPage.ScreenTime);
         SystemTile.Click += (_, _) => ShowPage(DashPage.System);
@@ -136,26 +139,22 @@ public partial class DashboardView : UserControl
         {
             ScreenHourBars.Children.Add(new Border { Style = (Style)Resources["Bar"], Width = 6, Margin = new Thickness(0, 0, 2.2, 0), Height = 2 });
         }
-        string[] names = ["CPU", "RAM", "GPU", "DISK"];
+        // A stat card each: name, the number large, one line of detail, and a small ring.
+        string[] names = ["CPU", "MEMORY", "GPU", "DISK"];
         for (int i = 0; i < 4; i++)
         {
-            _sysRings[i] = new Ring { Thickness = 5 };
-            _sysRingTexts[i] = new TextBlock
-            {
-                FontSize = 14,
-                FontWeight = FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            _sysRingTexts[i].SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            var label = new TextBlock { Text = names[i], Style = (Style)Resources["Small"], HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0) };
-            var ring = new Grid { Width = 64, Height = 64 };
-            ring.Children.Add(_sysRings[i]);
-            ring.Children.Add(_sysRingTexts[i]);
-            var cell = new StackPanel();
-            cell.Children.Add(ring);
-            cell.Children.Add(label);
-            SysRings.Children.Add(cell);
+            _sysRings[i] = new Ring { Thickness = 4, Width = 34, Height = 34, VerticalAlignment = VerticalAlignment.Top };
+            DockPanel.SetDock(_sysRings[i], Dock.Right);
+            _sysRingTexts[i] = new TextBlock { Style = (Style)Resources["Big"], FontSize = 26, Margin = new Thickness(0, 6, 0, 0) };
+            _sysDetails[i] = new TextBlock { Style = (Style)Resources["Small"], TextTrimming = TextTrimming.CharacterEllipsis };
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock { Text = names[i], Style = (Style)Resources["Label"] });
+            text.Children.Add(_sysRingTexts[i]);
+            text.Children.Add(_sysDetails[i]);
+            var card = new DockPanel();
+            card.Children.Add(_sysRings[i]);
+            card.Children.Add(text);
+            SysRings.Children.Add(new Border { Style = (Style)Resources["Panel"], Child = card });
         }
         InitControls();
         InitCalendar();
@@ -169,9 +168,22 @@ public partial class DashboardView : UserControl
 
     Button DockButton(string glyph, string name)
     {
-        var b = new Button { Content = glyph, Style = (Style)Resources["IconButton"], Width = 34, Height = 34, FontSize = 15, Margin = new Thickness(1, 0, 1, 0), ToolTip = name };
+        var icon = new TextBlock { Text = glyph, FontFamily = (FontFamily)Resources["Icons"], FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center };
+        var b = new Button { Content = icon, Style = (Style)Resources["DockTab"], ToolTip = name };
         AutomationProperties.SetName(b, name);
         return b;
+    }
+
+    /// <summary>What an empty page shows: an icon in a soft circle, a title and one line of help.</summary>
+    FrameworkElement EmptyState(string glyph, string title, string hint)
+    {
+        var circle = new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(26), Background = _hover, HorizontalAlignment = HorizontalAlignment.Center };
+        circle.Child = new TextBlock { Text = glyph, FontFamily = (FontFamily)Resources["Icons"], FontSize = 20, Foreground = _text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var panel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 340 };
+        panel.Children.Add(circle);
+        panel.Children.Add(new TextBlock { Text = title, Style = (Style)Resources["Body"], FontWeight = FontWeights.SemiBold, FontSize = 15, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 4) });
+        panel.Children.Add(new TextBlock { Text = hint, Style = (Style)Resources["Small"], TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
+        return panel;
     }
 
     static void Inner(Button button, Action action) => button.Click += (_, e) =>
@@ -218,11 +230,9 @@ public partial class DashboardView : UserControl
         Resources["HoverBrush"] = _hover;
         Resources["BackBrush"] = _back;
         _accent = Frozen(new SolidColorBrush(IslandView.ParseColor(t.AccentColor) with { A = 255 }));
+        Resources["AccentBrush"] = _accent;
+        Resources["AccentSoftBrush"] = Tint(IslandView.ParseColor(t.AccentColor) with { A = 255 }, 0.2);
         FontFamily = new FontFamily($"{t.FontFamily}, Segoe UI");
-        foreach (var child in DockBar.Children.OfType<Border>())
-        {
-            child.Background = _hover;
-        }
         foreach (Border bar in ScreenBars.Children.Cast<Border>().Concat(ScreenHourBars.Children.Cast<Border>()))
         {
             bar.Background = _track;
@@ -244,10 +254,6 @@ public partial class DashboardView : UserControl
 
     public void ShowPage(DashPage page)
     {
-        if (page == DashPage.Music && !_musicAvailable)
-        {
-            page = DashPage.Home;
-        }
         bool changed = page != Page;
         Page = page;
         HomePage.Visibility = Vis(page == DashPage.Home);
@@ -262,12 +268,18 @@ public partial class DashboardView : UserControl
         MessagePage.Visibility = Vis(page == DashPage.Message);
         WeatherPage.Visibility = Vis(page == DashPage.Weather);
         UnitsPage.Visibility = Vis(page == DashPage.Units);
+        MusicPage.Visibility = Vis(page == DashPage.Music);
         HeaderSubtitle(page);
-        PageTitle.Text = DockItems.First(d => d.Page == page).Name;
+        PageTitle.Text = Title(page);
         foreach (var (p, b) in _dock)
         {
-            b.Background = p == page ? _hover : Brushes.Transparent;
-            b.Foreground = p == page ? _text : _secondary;
+            bool current = p == page;
+            b.Background = current ? _text : Brushes.Transparent;
+            b.Foreground = current ? _back : _secondary;
+        }
+        if (_windowsSettings is not null)
+        {
+            _windowsSettings.Foreground = _secondary; // Never "current": it opens another app.
         }
         if (changed)
         {
@@ -289,10 +301,11 @@ public partial class DashboardView : UserControl
     public void SetMusicAvailable(bool on)
     {
         _musicAvailable = on;
-        SetDockAvailable(DashPage.Music, on);
-        if (!on && Page == DashPage.Music)
+        MusicPagePlayer.Visibility = Vis(on);
+        MusicPageEmpty.Visibility = Vis(!on);
+        if (Page == DashPage.Music)
         {
-            ShowPage(DashPage.Home);
+            HeaderSubtitle(Page);
         }
     }
 
@@ -310,7 +323,11 @@ public partial class DashboardView : UserControl
         HeaderBattery.Visibility = Vis(b.HasBattery);
         if (b.HasBattery)
         {
-            HeaderBatteryText.Text = b.Percent >= 0 ? $"{b.Percent}%" : "";
+            // "95% · Charging" on a soft pill tinted like the battery (green while charging).
+            string percent = b.Percent >= 0 ? $"{b.Percent}%" : "";
+            HeaderBatteryText.Text = b.Charging ? (percent.Length > 0 ? $"{percent} · Charging" : "Charging") : percent;
+            HeaderBatteryText.Foreground = b.Charging || b.AcOnline ? fill : _text;
+            HeaderBattery.Background = (b.Charging || b.AcOnline) && fill is SolidColorBrush tint ? Tint(tint.Color, 0.16) : _hover;
             HeaderBatteryGlyph.Set(b.Percent >= 0 ? b.Percent / 100.0 : 1, b.Charging, fill, _track, _text, _back);
         }
     }
@@ -343,7 +360,7 @@ public partial class DashboardView : UserControl
         }
         for (int i = 0; i < 24; i++)
         {
-            Bar((Border)ScreenHourBars.Children[i], hours[i], 70, i == now.Hour);
+            Bar((Border)ScreenHourBars.Children[i], hours[i], 150, i == now.Hour);
         }
 
         ScreenAppList.Children.Clear();
@@ -376,7 +393,7 @@ public partial class DashboardView : UserControl
             {
                 Style = (Style)Resources["Small"],
                 TextWrapping = TextWrapping.Wrap,
-                Text = enabled ? "Apps you use today appear here. Counted on this PC only." : "Screen time is off (Settings > Productivity).",
+                Text = enabled ? "Apps you use today appear here. Counted on this PC only." : "Screen time is off (Settings > Features).",
             });
         }
     }
@@ -405,7 +422,10 @@ public partial class DashboardView : UserControl
             _sysRings[i].Set((all[i] ?? 0) / 100, _text, _track);
             _sysRingTexts[i].Text = SystemStats.FormatPercent(all[i]);
         }
-        SysMemText.Text = s.MemoryTotalGb > 0 ? $"Memory {s.MemoryUsedGb:0.0} / {s.MemoryTotalGb:0.0} GB" : "";
+        _sysDetails[0].Text = Environment.ProcessorCount + " threads";
+        _sysDetails[1].Text = s.MemoryTotalGb > 0 ? $"{s.MemoryUsedGb:0.0} of {s.MemoryTotalGb:0.0} GB" : "In use";
+        _sysDetails[2].Text = s.Gpu is null ? "Not available" : "Graphics load";
+        _sysDetails[3].Text = "Active time";
         SysDownText.Text = $"↓ {SystemStats.FormatRate(s.DownBytesPerSecond)}";
         SysUpText.Text = $"↑ {SystemStats.FormatRate(s.UpBytesPerSecond)}";
         AddSpark(s);
@@ -416,7 +436,6 @@ public partial class DashboardView : UserControl
     public void SetWeather(bool enabled, WeatherNow? w, string? error, DateTimeOffset now)
     {
         WeatherContent.Visibility = Vis(enabled);
-        SetDockAvailable(DashPage.Weather, enabled);
         NowPlayingContent.Visibility = Vis(!enabled);
         AutomationProperties.SetName(ThirdTile, enabled ? "Weather" : "Now playing");
         if (!enabled)
@@ -453,6 +472,7 @@ public partial class DashboardView : UserControl
         NowPlayButton.Content = m?.IsPlaying == true ? "" : "";
         NowArt.Background = art is null ? _hover : Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill });
         SetMusicTile(m, art);
+        SetMusicPage(m, art);
     }
 
     // Focus
@@ -511,7 +531,9 @@ public partial class DashboardView : UserControl
             }
             if (items.Count == 0)
             {
-                ClipPageList.Children.Add(new TextBlock { Style = (Style)Resources["Small"], Text = "Nothing copied yet." });
+                var empty = EmptyState("\uE77F", "Nothing copied yet", "Copy some text in any app and it shows up here. Click it later to copy it again.");
+                empty.Margin = new Thickness(0, 70, 0, 0);
+                ClipPageList.Children.Add(empty);
             }
         }
     }
@@ -617,5 +639,6 @@ public partial class DashboardView : UserControl
         age.TotalMinutes < 1 ? "just now"
         : age.TotalHours < 1 ? $"{(int)age.TotalMinutes} min ago"
         : age.TotalDays < 1 ? $"{(int)age.TotalHours} h ago"
+        : age.TotalDays < 2 ? "yesterday"
         : $"{(int)age.TotalDays} days ago";
 }

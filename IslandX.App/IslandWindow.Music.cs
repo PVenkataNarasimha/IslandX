@@ -203,7 +203,7 @@ public partial class IslandWindow
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = 144; // 48 DIPs at up to 300 % scale; keeps memory small.
+            image.DecodePixelWidth = 360; // The dashboard shows it at 230 DIPs; still small in memory.
             image.StreamSource = new MemoryStream(bytes);
             image.EndInit();
             image.Freeze();

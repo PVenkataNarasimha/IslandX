@@ -69,7 +69,12 @@ public partial class IslandView
         // the unread dot pushes the date right.
         CompactClock.Visibility = _idleClock && !_compactMusicOn && !_focusShown ? Visibility.Visible : Visibility.Collapsed;
         IdleWeather.Visibility = _idleWeather && CompactBattery.Visibility != Visibility.Visible && !IdleBatteryShown ? Visibility.Visible : Visibility.Collapsed;
-        IdleDate.Margin = new Thickness(_unread && !_focusShown ? 12 : 0, 0, 0, 0);
+        // Corners puts the time on the left, where the dot sits: the time steps right instead of the date,
+        // so the dot never lands on the digits.
+        double dotRoom = _unread && !_focusShown ? 12 : 0;
+        bool corners = _idleLayout == IdleLayout.Corners;
+        IdleDate.Margin = new Thickness(corners ? 0 : dotRoom, 0, 0, 0);
+        IdleTimePanel.Margin = new Thickness(corners ? dotRoom : 0, 0, 0, 0);
         // Beside nothing: on the left. With music: a badge on the art's top-right corner. The timer hides it.
         CompactUnread.Visibility = _unread && !_focusShown ? Visibility.Visible : Visibility.Collapsed;
         double h = _theme.CompactHeight;

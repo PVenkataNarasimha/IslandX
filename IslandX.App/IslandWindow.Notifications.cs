@@ -89,9 +89,12 @@ public partial class IslandWindow
         {
             return;
         }
+        // Quiet; or full screen, presentation or locked, when Windows holds its own banners back too.
+        bool banner = !NotificationsQuietNow && NotificationWatcher.WindowsAcceptsNotifications();
         if (_s.NotificationHistory)
         {
-            _history.Add(new NotificationRecord(n.App, n.Title, n.Body, DateTimeOffset.Now, n.Icon));
+            // Only a notification that couldn't pop up leaves the unread dot: one shown on the island was seen.
+            _history.Add(new NotificationRecord(n.App, n.Title, n.Body, DateTimeOffset.Now, n.Icon), unread: !banner);
             if (_dashboard && View.Dashboard.Page == DashPage.Notifications)
             {
                 _history.MarkRead(); // Seen as it arrives.
@@ -99,9 +102,9 @@ public partial class IslandWindow
             RefreshNotificationsPage();
             UpdateUnreadDot();
         }
-        if (NotificationsQuietNow || !NotificationWatcher.WindowsAcceptsNotifications())
+        if (!banner)
         {
-            return; // Quiet; or full screen, presentation or locked, when Windows holds its own banners back too.
+            return;
         }
         string text = n.Body.Length > 0 ? $"{n.Title}: {n.Body}" : n.Title;
         PushActivity(new IslandActivity

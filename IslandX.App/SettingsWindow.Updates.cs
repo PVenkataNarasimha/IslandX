@@ -5,7 +5,7 @@ using IslandX.Core;
 
 namespace IslandX.App;
 
-/// <summary>The Updates page, and the update line on the Overview page.</summary>
+/// <summary>The Updates page, and the update note under the version in the sidebar.</summary>
 public partial class SettingsWindow
 {
     UpdateController? _updates;
@@ -34,10 +34,7 @@ public partial class SettingsWindow
         {
             RenderUpdates();
         }
-        if (PageOverview.IsVisible)
-        {
-            RenderOverviewUpdate();
-        }
+        RenderSidebarUpdate();
     }
 
     void RenderUpdates()
@@ -106,24 +103,21 @@ public partial class SettingsWindow
         }
     }
 
-    void RenderOverviewUpdate()
+    /// <summary>"Version 0.17.1 · update ready" under the name, so a waiting update is seen from any page.</summary>
+    void RenderSidebarUpdate()
     {
         if (_updates is not { } u)
         {
             return;
         }
-        OverviewVersion.Text = Releases.Text(u.Installed);
-        OverviewUpdate.Text = u.Stage switch
+        string note = u.Stage switch
         {
-            UpdateStage.Available or UpdateStage.Downloading => $"{u.Available?.VersionText} available",
-            UpdateStage.Ready => $"{u.Available?.VersionText} ready to install",
-            UpdateStage.UpToDate => "Up to date",
-            UpdateStage.Checking => "Checking…",
-            UpdateStage.Unsupported => "Updates off in this copy",
-            UpdateStage.Failed => "Update problem: see Updates",
-            _ => u.State.LastCheck is null ? "Not checked yet" : "Updates",
+            UpdateStage.Available or UpdateStage.Downloading => " · update available",
+            UpdateStage.Ready => " · update ready",
+            _ => "",
         };
-        OverviewUpdate.Foreground = (System.Windows.Media.Brush)FindResource(u.Stage is UpdateStage.Available or UpdateStage.Ready ? "Ix.Info" : "Ix.TextSecondary");
+        SidebarVersion.Text = $"Version {Releases.Text(u.Installed)}{note}";
+        SidebarVersion.Foreground = (System.Windows.Media.Brush)FindResource(note.Length > 0 ? "Ix.Info" : "Ix.TextTertiary");
     }
 
     static string When(DateTimeOffset at)

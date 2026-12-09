@@ -26,9 +26,94 @@ public static class HomeWidgets
 
     public static HomeWidget? Find(string id) => All.FirstOrDefault(w => w.Id == id);
 
-    /// <summary>Known ids only, no duplicates, at most <see cref="Slots"/>. Null means the default set.</summary>
-    public static List<string>? Clean(IEnumerable<string?>? ids) =>
-        ids is null ? null : ids.Where(id => id is not null && Find(id) is not null).Select(id => id!).Distinct().Take(Slots).ToList();
+    /// <summary>An empty place on Home: widgets can sit in any of the 6 places, not only the first ones.</summary>
+    public const string Empty = "";
+
+    /// <summary>
+    /// Known ids and <see cref="Empty"/> places only, no duplicates, at most <see cref="Slots"/> places,
+    /// no empty places at the end. Unknown ids are dropped (not kept as gaps). Null means the default set.
+    /// </summary>
+    public static List<string>? Clean(IEnumerable<string?>? ids)
+    {
+        if (ids is null)
+        {
+            return null;
+        }
+        var list = new List<string>();
+        var seen = new HashSet<string>();
+        foreach (string? id in ids)
+        {
+            if (list.Count == Slots)
+            {
+                break;
+            }
+            if (id == Empty)
+            {
+                list.Add(Empty);
+            }
+            else if (id is not null && Find(id) is not null && seen.Add(id))
+            {
+                list.Add(id);
+            }
+        }
+        return Trim(list);
+    }
+
+    /// <summary>How many widgets (not empty places) are on Home.</summary>
+    public static int Count(IReadOnlyList<string> places) => places.Count(id => id != Empty);
+
+    /// <summary>The widget at <paramref name="from"/> goes to <paramref name="to"/>; what was there takes its old place.</summary>
+    public static List<string> Move(IReadOnlyList<string> places, int from, int to)
+    {
+        var list = Padded(places);
+        if (from is >= 0 and < Slots && to is >= 0 and < Slots)
+        {
+            (list[from], list[to]) = (list[to], list[from]);
+        }
+        return Trim(list);
+    }
+
+    /// <summary>Puts <paramref name="id"/> at <paramref name="at"/> if that place is empty, else in the first empty place. Unchanged when Home is full.</summary>
+    public static List<string> Place(IReadOnlyList<string> places, string id, int at = -1)
+    {
+        var list = Padded(places);
+        if (list.Contains(id))
+        {
+            return Trim(list);
+        }
+        int i = at is >= 0 and < Slots && list[at] == Empty ? at : list.IndexOf(Empty);
+        if (i >= 0)
+        {
+            list[i] = id;
+        }
+        return Trim(list);
+    }
+
+    /// <summary>Takes a widget off Home and leaves its place empty, so the others don't move.</summary>
+    public static List<string> Remove(IReadOnlyList<string> places, string id)
+    {
+        var list = places.Select(p => p == id ? Empty : p).ToList();
+        return Trim(list);
+    }
+
+    static List<string> Padded(IReadOnlyList<string> places)
+    {
+        var list = places.Take(Slots).ToList();
+        while (list.Count < Slots)
+        {
+            list.Add(Empty);
+        }
+        return list;
+    }
+
+    static List<string> Trim(List<string> list)
+    {
+        while (list.Count > 0 && list[^1] == Empty)
+        {
+            list.RemoveAt(list.Count - 1);
+        }
+        return list;
+    }
 
     /// <summary>The widgets not on Home yet whose name or description matches <paramref name="query"/>.</summary>
     public static IEnumerable<HomeWidget> Available(IReadOnlyCollection<string> onHome, string? query)

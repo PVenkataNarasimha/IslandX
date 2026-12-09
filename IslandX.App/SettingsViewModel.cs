@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Security;
-using System.Windows.Media;
 using IslandX.Core;
 using IslandX.Services;
 
@@ -19,16 +18,12 @@ public sealed record Option(object Value, string Label);
 /// </summary>
 public sealed class SettingsViewModel : INotifyPropertyChanged
 {
-    readonly ThemeLibrary _library;
-    IReadOnlyList<string>? _fonts;
     bool _refreshingMonitors;
 
-    public SettingsViewModel(IslandSettings current, ThemeLibrary library)
+    public SettingsViewModel(IslandSettings current)
     {
-        _library = library;
         Settings = IslandJson.Clone(current);
         RefreshMonitors();
-        RefreshSavedThemes();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -41,60 +36,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     public string CurrentThemeName => Settings.Theme.Name;
 
-    public IReadOnlyList<Option> Anchors { get; } =
-    [
-        new(Anchor.Center, "Top center"),
-        new(Anchor.Left, "Top left"),
-        new(Anchor.Right, "Top right"),
-    ];
-
-    public IReadOnlyList<Option> Triggers { get; } =
-    [
-        new(ExpandTrigger.HoverAndClick, "Hover to preview, click to open"),
-        new(ExpandTrigger.Click, "Click only"),
-        new(ExpandTrigger.Hover, "Hover only"),
-    ];
-
-    public IReadOnlyList<Option> Motions { get; } =
-    [
-        new(MotionPreference.System, "Follow Windows (Animation effects)"),
-        new(MotionPreference.Full, "Full: springs with bounce"),
-        new(MotionPreference.Reduced, "Reduced: short and calm"),
-        new(MotionPreference.Off, "Off: no animation"),
-    ];
-
     public IReadOnlyList<Option> Shapes { get; } =
     [
         new(IslandShape.Notch, "Notch: grows out of the top edge"),
         new(IslandShape.Island, "Island: a pill floating below the edge"),
         new(IslandShape.Line, "Line: a slim bar along the top"),
-    ];
-
-    public IReadOnlyList<Option> IdleLayouts { get; } =
-    [
-        new(IdleLayout.Corners, "Corners: time left, battery right"),
-        new(IdleLayout.Center, "Center: date, time and weather"),
-    ];
-
-    public IReadOnlyList<Option> MessageFinishes { get; } =
-    [
-        new(MessageFinish.Gradient, "Gradient: your colour into a partner hue"),
-        new(MessageFinish.Solid, "Solid: just your colour"),
-    ];
-
-    public IReadOnlyList<Option> MessageAnimations { get; } =
-    [
-        new(MessageAnimation.Slide, "Slide in"),
-        new(MessageAnimation.Fade, "Fade in"),
-        new(MessageAnimation.TypeOn, "Type on, letter by letter"),
-        new(MessageAnimation.Scroll, "Scroll across"),
-        new(MessageAnimation.Pulse, "Pulse"),
-    ];
-
-    public IReadOnlyList<Option> IdleStyles { get; } =
-    [
-        new(IdleStyle.Clock, "Clock: the time in the pill"),
-        new(IdleStyle.Minimal, "Minimal: a plain pill with status dots"),
     ];
 
     public IReadOnlyList<Option> ClockFormats { get; } =
@@ -104,30 +50,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         new(ClockFormat.TwentyFourHour, "24-hour (15:05)"),
     ];
 
-    public IReadOnlyList<Option> BatteryCompactStyles { get; } =
-    [
-        new(BatteryCompactStyle.Dot, "A colored dot"),
-        new(BatteryCompactStyle.Percent, "The percentage"),
-        new(BatteryCompactStyle.Off, "Nothing"),
-    ];
-
-    public IReadOnlyList<Option> FrameSteps { get; } =
-    [
-        new(0, "Automatic: 60-75 fps on any display (recommended)"),
-        new(1, "Every frame: smoothest (144 fps on a 144 Hz screen, about twice the CPU)"),
-        new(2, "Every 2nd frame: less CPU (72 fps on 144 Hz)"),
-        new(3, "Every 3rd frame: least CPU (48 fps on 144 Hz)"),
-    ];
-
     public ObservableCollection<Option> Monitors { get; } = [];
 
     public IReadOnlyList<IslandTheme> Presets { get; } = ThemePresets.All();
-
-    public ObservableCollection<IslandTheme> SavedThemes { get; } = [];
-
-    /// <summary>Installed fonts, loaded when first needed.</summary>
-    public IReadOnlyList<string> FontFamilies => _fonts ??=
-        Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().Order(StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>Lives in the registry, not in settings.json. Errors are reported through <see cref="Error"/>.</summary>
     public bool StartWithWindows
@@ -159,11 +84,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         if (_refreshingMonitors)
         {
             return; // The monitor list is being rebuilt; RefreshMonitors restores the choice.
-        }
-        if (bindingPath.StartsWith("Settings.Theme.", StringComparison.Ordinal))
-        {
-            Settings.Theme.Name = IslandTheme.CustomName; // An edited preset is the user's own theme.
-            OnPropertyChanged(nameof(CurrentThemeName));
         }
         Publish();
     }
@@ -204,87 +124,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         new(TemperatureUnit.Fahrenheit, "Fahrenheit (°F)"),
     ];
 
-    public IReadOnlyList<Option> Presences { get; } =
-    [
-        new(IslandPresence.Normal, "Normal: the island as chosen above"),
-        new(IslandPresence.Minimal, "Minimal: a small arrow, hover to peek"),
-        new(IslandPresence.Hidden, "Hidden: nothing on screen (tray or shortcut)"),
-    ];
-
-    public IReadOnlyList<Option> EdgeStyles { get; } =
-    [
-        new(EdgeLightStyle.TwinComets, "Twin comets: two lights meet at the bottom"),
-        new(EdgeLightStyle.Comet, "Comet: one light travels the outline"),
-        new(EdgeLightStyle.Breathe, "Breathe: the outline glows softly"),
-    ];
-
-    public IReadOnlyList<Option> EdgeSpeeds { get; } =
-    [
-        new(EdgeLightSpeed.Slow, "Slow"),
-        new(EdgeLightSpeed.Normal, "Normal"),
-        new(EdgeLightSpeed.Fast, "Fast"),
-    ];
-
-    public IReadOnlyList<Option> EdgeWhens { get; } =
-    [
-        new(EdgeLightWhen.OnEvents, "On events and hover, then it fades"),
-        new(EdgeLightWhen.Always, "Always (uses some CPU)"),
-    ];
-
-    public void SetAnimationSpeed(double speed)
-    {
-        Settings.AnimationSpeed = speed;
-        RefreshAll();
-        Publish();
-    }
-
     public void ResetAll()
     {
-        Settings = new IslandSettings();
+        // Current format: otherwise the next start would run the old migrations again on the fresh settings.
+        Settings = new IslandSettings { SettingsVersion = IslandSettings.CurrentVersion };
         RefreshAll();
         Publish();
-    }
-
-    // My themes
-
-    public void SaveTheme(string name)
-    {
-        var theme = IslandJson.Clone(Settings.Theme);
-        theme.Name = name.Trim();
-        theme.Normalize();
-        Try(() => _library.Save(theme), "save the theme");
-        Settings.Theme.Name = theme.Name;
-        RefreshSavedThemes();
-        RefreshAll();
-        Publish();
-    }
-
-    public void DeleteTheme(IslandTheme theme)
-    {
-        Try(() => _library.Delete(theme.Name), "delete the theme");
-        RefreshSavedThemes();
-    }
-
-    /// <summary>Validates the file, adds it to My themes and applies it.</summary>
-    public void ImportTheme(string path)
-    {
-        try
-        {
-            var theme = ThemeLibrary.Read(path);
-            _library.Save(theme);
-            RefreshSavedThemes();
-            ApplyTheme(theme);
-        }
-        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
-        {
-            Error?.Invoke($"IslandX couldn't import this theme. {e.Message}");
-        }
-    }
-
-    public void ExportTheme(string path)
-    {
-        var theme = IslandJson.Clone(Settings.Theme).Normalize();
-        Try(() => ThemeLibrary.Export(theme, path), "export the theme");
     }
 
     // Monitors
@@ -317,15 +162,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         RefreshAll();
     }
 
-    void RefreshSavedThemes()
-    {
-        SavedThemes.Clear();
-        foreach (var t in _library.LoadAll())
-        {
-            SavedThemes.Add(t);
-        }
-    }
-
     void Publish() => Changed?.Invoke(IslandJson.Clone(Settings).Normalize());
 
     /// <summary>Makes every control re-read its value.</summary>
@@ -335,18 +171,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Settings = IslandJson.Clone(Settings);
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(CurrentThemeName));
-    }
-
-    void Try(Action action, string what)
-    {
-        try
-        {
-            action();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Error?.Invoke($"IslandX couldn't {what}: {e.Message}");
-        }
     }
 
     void OnPropertyChanged([CallerMemberName] string? name = null) =>

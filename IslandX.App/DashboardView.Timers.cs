@@ -102,7 +102,7 @@ public partial class DashboardView
             var label = (TextBlock)cell.Children[0];
             var date = today.AddDays(i - 6);
             label.Text = date.ToString("ddd", System.Globalization.CultureInfo.CurrentCulture)[..2];
-            bar.Height = Math.Max(2, 62 * Math.Clamp(days[i] / max, 0, 1));
+            bar.Height = Math.Max(2, 128 * Math.Clamp(days[i] / max, 0, 1));
             bar.Background = i == 6 ? _text : limitMinutes > 0 && days[i] >= limitMinutes * 60.0 ? Red : _track;
             bar.ToolTip = $"{date:dddd}: {ScreenTimeDay.Format(days[i])}";
         }

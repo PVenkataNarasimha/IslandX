@@ -84,7 +84,7 @@ public class SettingsTests
     public void MissingTheme_InFile_GetsDefault()
     {
         using var dir = new TempDir();
-        System.IO.File.WriteAllText(dir.File("settings.json"), "{ \"Theme\": null, \"OffsetY\": 20 }");
+        System.IO.File.WriteAllText(dir.File("settings.json"), $"{{ \"Theme\": null, \"OffsetY\": 20, \"SettingsVersion\": {IslandSettings.CurrentVersion} }}");
         var loaded = new SettingsStore(dir.File("settings.json")).Load();
         Assert.Null(loaded.Error);
         Assert.Equal(20, loaded.Settings.OffsetY);
@@ -98,7 +98,7 @@ public class SettingsTests
         var store = new SettingsStore(dir.File("settings.json"));
         Assert.False(store.Load().FileExists);
 
-        var saved = new IslandSettings { Anchor = Anchor.Right, Motion = MotionPreference.Off };
+        var saved = new IslandSettings { SettingsVersion = IslandSettings.CurrentVersion, Anchor = Anchor.Right, Motion = MotionPreference.Off };
         saved.Theme.ExpandedWidth = 500;
         saved.Theme.TextColor = "#FF112233";
         store.Save(saved);
@@ -143,7 +143,10 @@ public class ThemeTests
     public void Presets_AreAllValid_AndDistinct()
     {
         var presets = ThemePresets.All();
-        Assert.Equal(6, presets.Count);
+        Assert.Equal(7, presets.Count);
+        Assert.Contains(presets, p => p.Name == "Liquid Glass" && p.BackgroundOpacity < 100); // The see-through one.
+        // One size and shape for all, so switching theme never moves anything.
+        Assert.Single(presets.Select(p => (p.CompactWidth, p.CompactHeight, p.ExpandedWidth, p.ExpandedHeight, p.ExpandedCornerRadius)).Distinct());
         Assert.Equal(presets.Count, presets.Select(p => p.Name).Distinct().Count());
         foreach (var p in presets)
         {
@@ -671,6 +674,18 @@ public class NotificationHistoryTests
     }
 
     [Fact]
+    public void Add_ShownOnTheIsland_LeavesNoUnreadDot()
+    {
+        // A banner the user saw is read; only one held back (quiet, full screen) leaves the dot.
+        var h = new NotificationHistory();
+        h.Add(N("Mail", "seen", 1), unread: false);
+        Assert.Equal(0, h.Unread);
+        h.Add(N("Mail", "quiet", 2));
+        Assert.Equal(1, h.Unread);
+        Assert.Equal(2, h.Items.Count);
+    }
+
+    [Fact]
     public void Groups_ByApp_NewestAppFirst_AndRemoveApp()
     {
         var h = new NotificationHistory();
@@ -784,8 +799,7 @@ public class MigrationTests
             Assert.False(s.Theme.BorderEnabled);
             Assert.Equal(0, s.Theme.BorderWidth());
             Assert.Equal("#40FF0000", s.Theme.BorderColor); // Kept for when the border is turned back on.
-            Assert.Equal(2, s.Theme.BorderThickness);
-            Assert.Equal(72, s.Theme.BackgroundOpacity);
+            Assert.Equal(72, s.Theme.BackgroundOpacity); // The user's own theme is kept.
             Assert.Equal(ControlShortcuts.Default, s.ControlShortcutIds);
             Assert.True(File.Exists(Path.ChangeExtension(path, ".v0.bak.json")));
 
@@ -798,6 +812,60 @@ public class MigrationTests
             File.Delete(path);
             File.Delete(Path.ChangeExtension(path, ".v0.bak.json"));
         }
+    }
+
+    [Fact]
+    public void Migration_To4_ResetsHiddenOptions_KeepsChoicesAndData()
+    {
+        var s = new IslandSettings
+        {
+            SettingsVersion = 3,
+            Theme = new IslandTheme { Name = "pure black", CompactWidth = 300, GlowEnabled = true },
+            HoverDelayMs = 2500, AnimationSpeed = 3, AutoHide = true, Presence = IslandPresence.Hidden,
+            OffsetX = 400, DockHidden = ["Notes"], EdgeLightColor = "#FF0000", BatteryLowPercent = 40,
+            // Choices Settings still shows, and the user's own text: kept.
+            Shape = IslandShape.Island, MusicEnabled = false, GreetingName = "Sam", WeatherCity = "Pune",
+            ToggleHotkey = "Ctrl+Alt+J", ControlShortcutIds = ["vpn"], FocusMinutes = 50, EdgeLight = true,
+        };
+        Assert.True(s.Migrate());
+        var d = new IslandSettings();
+        Assert.Equal("Pure Black", s.Theme.Name); // Same built-in theme, matched by name.
+        Assert.Equal(ThemePresets.Find("Pure Black")!.CompactWidth, s.Theme.CompactWidth);
+        Assert.False(s.Theme.GlowEnabled);
+        Assert.Equal(d.HoverDelayMs, s.HoverDelayMs);
+        Assert.Equal(d.AnimationSpeed, s.AnimationSpeed);
+        Assert.False(s.AutoHide);
+        Assert.Equal(IslandPresence.Normal, s.Presence);
+        Assert.Equal(0, s.OffsetX);
+        Assert.Empty(s.DockHidden);
+        Assert.Equal(d.EdgeLightColor, s.EdgeLightColor);
+        Assert.Equal(d.BatteryLowPercent, s.BatteryLowPercent);
+        Assert.Equal(IslandShape.Island, s.Shape);
+        Assert.False(s.MusicEnabled);
+        Assert.Equal("Sam", s.GreetingName);
+        Assert.Equal("Pune", s.WeatherCity);
+        Assert.Equal("Ctrl+Alt+J", s.ToggleHotkey);
+        Assert.Equal(["vpn"], s.ControlShortcutIds);
+        Assert.Equal(50, s.FocusMinutes);
+        Assert.True(s.EdgeLight);
+
+        s.HoverDelayMs = 900;
+        Assert.False(s.Migrate()); // Once only.
+        Assert.Equal(900, s.HoverDelayMs);
+    }
+
+    [Fact]
+    public void Migration_KeepsTheUsersOwnTheme_MapsTheOldDefault()
+    {
+        var s = new IslandSettings { SettingsVersion = 3, Theme = new IslandTheme { Name = "Custom", AccentColor = "#FFFF00FF", BackgroundOpacity = 60 } };
+        s.Migrate();
+        Assert.Equal("Custom", s.Theme.Name);
+        Assert.Equal("#FFFF00FF", s.Theme.AccentColor);
+        Assert.Equal(60, s.Theme.BackgroundOpacity);
+
+        var old = new IslandSettings { SettingsVersion = 3, Theme = new IslandTheme { Name = "Midnight Black" } };
+        old.Migrate();
+        Assert.Equal(ThemePresets.DefaultName, old.Theme.Name);
     }
 
     [Fact]
@@ -1085,6 +1153,29 @@ public class HomeTests
         Assert.Equal(["notes", "clock"], HomeWidgets.Clean(["notes", "bogus", "notes", "clock"]));
         Assert.Equal(HomeWidgets.Slots, HomeWidgets.Clean(HomeWidgets.All.Select(w => w.Id))!.Count);
         Assert.All(HomeWidgets.Default, id => Assert.NotNull(HomeWidgets.Find(id)));
+    }
+
+    [Fact]
+    public void Places_KeepGaps_MoveSwaps_RemoveLeavesAGap()
+    {
+        // An empty place is kept between widgets, dropped at the end.
+        Assert.Equal(["notes", "", "clock"], HomeWidgets.Clean(["notes", "", "clock", "", ""]));
+        Assert.Empty(HomeWidgets.Clean(["", "", "", "", "", "", "notes"])!); // Only 6 places, all empty.
+
+        // Drag onto a widget: they swap. Onto an empty place: it moves there.
+        List<string> home = ["screen", "notes", "clock"];
+        Assert.Equal(["clock", "notes", "screen"], HomeWidgets.Move(home, 0, 2));
+        Assert.Equal(["", "notes", "clock", "", "", "screen"], HomeWidgets.Move(home, 0, 5));
+        Assert.Equal(home, HomeWidgets.Move(home, 0, 9)); // Off the grid: unchanged.
+
+        // Removing leaves the others where they are; adding fills the chosen or first empty place.
+        var removed = HomeWidgets.Remove(home, "notes");
+        Assert.Equal(["screen", "", "clock"], removed);
+        Assert.Equal(["screen", "water", "clock"], HomeWidgets.Place(removed, "water"));
+        Assert.Equal(["screen", "", "clock", "", "water"], HomeWidgets.Place(removed, "water", 4));
+        Assert.Equal(2, HomeWidgets.Count(removed));
+        List<string> full = ["screen", "notes", "clock", "water", "focus", "system"];
+        Assert.Equal(full, HomeWidgets.Place(full, "music")); // Full: unchanged.
     }
 
     [Fact]

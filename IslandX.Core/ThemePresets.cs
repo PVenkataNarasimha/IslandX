@@ -1,74 +1,68 @@
 namespace IslandX.Core;
 
-/// <summary>The built-in themes. Each call returns a new, independent copy.</summary>
+/// <summary>
+/// The built-in themes: the only looks Settings offers since 0.17.1 (no hand-tuned sizes or
+/// effects). All share one size and shape, so switching theme never moves anything.
+/// Each call returns a new, independent copy.
+/// </summary>
 public static class ThemePresets
 {
     /// <summary>The default theme's name.</summary>
-    public const string DefaultName = "Midnight Black";
+    public const string DefaultName = "Midnight";
 
     public static IReadOnlyList<IslandTheme> All() =>
     [
         Default(),
-        new IslandTheme
-        {
-            // Frosted: a translucent tint, a lighter top edge and a fine white rim. The island
-            // can't blur what is behind it (see the Appearance page), so the glass is tint only.
-            Name = "Liquid Glass",
-            GlassSheen = 70,
-            ExpandedCornerRadius = 32,
-            BackgroundColor = "#FF2A3140", GradientEnabled = true, GradientColor = "#FF151922", GradientAngle = 90,
-            BackgroundOpacity = 72,
-            TextColor = "#FFFFFFFF", SecondaryTextColor = "#C8FFFFFF", AccentColor = "#FF8AB4FF",
-            BorderColor = "#38FFFFFF", BorderThickness = 1,
-            ShadowEnabled = true, ShadowOpacity = 32, ShadowBlur = 22,
-        },
-        new IslandTheme
-        {
-            Name = "Aurora",
-            GlassSheen = 30,
-            BackgroundColor = "#FF0B1020", GradientEnabled = true, GradientColor = "#FF1D1038", GradientAngle = 35,
-            TextColor = "#FFFFFFFF", SecondaryTextColor = "#B3D9E2FF", AccentColor = "#FF5EF0C8",
-            BorderColor = "#407A5CFF", BorderThickness = 1,
-            ShadowEnabled = false,
-            GlowEnabled = true, GlowColor = "#FF7A5CFF", GlowSize = 12,
-        },
-        new IslandTheme
-        {
-            Name = "Minimal Dark",
-            CompactWidth = 120, CompactHeight = 32,
-            ExpandedWidth = 380, ExpandedHeight = 130, ExpandedCornerRadius = 26,
-            Padding = 26,
-            BackgroundColor = "#FF161618", GradientEnabled = false,
-            TextColor = "#FFF2F2F2", SecondaryTextColor = "#8CFFFFFF", AccentColor = "#FFE6E6E6",
-            BorderColor = "#14FFFFFF", BorderThickness = 1,
-            ShadowEnabled = true, ShadowOpacity = 25, ShadowBlur = 14,
-        },
-        new IslandTheme
-        {
-            Name = "Pure Black",
-            CompactWidth = 110, CompactHeight = 30,
-            ExpandedWidth = 360, ExpandedHeight = 120, ExpandedCornerRadius = 60,
-            Padding = 30,
-            BackgroundColor = "#FF000000", GradientEnabled = false,
-            TextColor = "#FFFFFFFF", SecondaryTextColor = "#80FFFFFF", AccentColor = "#FF0A84FF",
-            BorderThickness = 0, ShadowEnabled = false,
-        },
-        new IslandTheme
-        {
-            Name = "Windows Fluent",
-            GlassSheen = 15,
-            CompactWidth = 140, CompactHeight = 36, CompactCornerRadius = 8,
-            ExpandedWidth = 420, ExpandedHeight = 150, ExpandedCornerRadius = 8,
-            Padding = 24,
-            BackgroundColor = "#FF2B2B2B", GradientEnabled = true, GradientColor = "#FF202020", GradientAngle = 90,
-            BackgroundOpacity = 96,
-            TextColor = "#FFFFFFFF", SecondaryTextColor = "#C5FFFFFF", AccentColor = "#FF4CC2FF",
-            BorderColor = "#24FFFFFF", BorderThickness = 1,
-            ShadowEnabled = true, ShadowOpacity = 45, ShadowBlur = 20,
-            FontFamily = "Segoe UI Variable Text",
-        },
+        Make("Pure Black", "#FF000000", "#FF000000", "#FFFFFFFF", "#8CFFFFFF", "#FF0A84FF", sheen: 0),
+        Make("Ember", "#FF1E120C", "#FF120A07", "#FFFFF4EC", "#B3FFD9C2", "#FFFFB27A", sheen: 22),
+        Make("Vivid", "#FF1D2A4A", "#FF111A30", "#FFFFFFFF", "#BFD6E4FF", "#FF9FC3FF", sheen: 30),
+        Make("Silver", "#FFEDEFF4", "#FFDDE1E9", "#FF16181D", "#9916181D", "#FF2F6FEB", sheen: 0),
+        // See-through: a translucent tint with a bright top shine. The island can't blur what is
+        // behind it (software rendering), so the glass is tint and sheen only.
+        LiquidGlass(),
+        // Glossy: deep violet with a strong shine and a soft glow around the edge.
+        Glow(Make("Aurora", "#FF0B1020", "#FF1D1038", "#FFFFFFFF", "#B3D9E2FF", "#FF5EF0C8", sheen: 55), "#FF7A5CFF"),
     ];
 
-    /// <summary>The default theme: an almost black pill with a fine rim and an electric blue-violet accent.</summary>
-    public static IslandTheme Default() => new() { Name = DefaultName, GlassSheen = 25 }; // Otherwise IslandTheme's own defaults.
+    static IslandTheme LiquidGlass()
+    {
+        var t = Make("Liquid Glass", "#FF2A3140", "#FF151922", "#FFFFFFFF", "#C8FFFFFF", "#FF8AB4FF", sheen: 70);
+        t.BackgroundOpacity = 72;
+        t.ShadowOpacity = 32;
+        t.ShadowBlur = 22;
+        return t;
+    }
+
+    static IslandTheme Glow(IslandTheme t, string color)
+    {
+        t.GlowEnabled = true;
+        t.GlowColor = color;
+        t.GlowSize = 12;
+        return t;
+    }
+
+    /// <summary>The theme with this name (case ignored; the old default "Midnight Black" is Midnight), or null.</summary>
+    public static IslandTheme? Find(string? name)
+    {
+        string? n = string.Equals(name?.Trim(), "Midnight Black", StringComparison.OrdinalIgnoreCase) ? DefaultName : name?.Trim();
+        return All().FirstOrDefault(t => string.Equals(t.Name, n, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The default theme: deep navy glass with a soft blue accent.</summary>
+    public static IslandTheme Default() =>
+        Make(DefaultName, "#FF141826", "#FF0A0C12", "#FFF4F5F8", "#B3C9CEDB", "#FF6EA8FF", sheen: 25);
+
+    static IslandTheme Make(string name, string back, string gradient, string text, string secondary, string accent, int sheen) => new()
+    {
+        Name = name,
+        BackgroundColor = back,
+        GradientEnabled = back != gradient,
+        GradientColor = gradient,
+        GradientAngle = 90,
+        TextColor = text,
+        SecondaryTextColor = secondary,
+        AccentColor = accent,
+        GlassSheen = sheen,
+        ExpandedCornerRadius = 34,
+    };
 }

@@ -40,7 +40,7 @@ public sealed class IslandSettings
     /// <summary>Format of this file. 0 = written before 0.16 (see <see cref="Migrate"/>).</summary>
     public int SettingsVersion { get; set; }
 
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     // Appearance
     public IslandTheme Theme { get; set; } = ThemePresets.Default();
@@ -349,8 +349,73 @@ public sealed class IslandSettings
             Shape = IslandShape.Notch;
             IdleLayout = IdleLayout.Corners;
         }
+        if (SettingsVersion < 4)
+        {
+            // 0.17.1: Settings keeps only the choices people use. Everything it no longer shows goes
+            // back to its default, so nothing hidden keeps changing how IslandX behaves.
+            ResetHiddenOptions();
+        }
         SettingsVersion = CurrentVersion;
         return true;
+    }
+
+    /// <summary>
+    /// Puts every option Settings doesn't show (since 0.17.1) back to its default. A built-in theme
+    /// becomes its current version; the user's own theme is kept as it is. Also kept: modules on
+    /// or off, shortcuts, name, city, message, display, focus lengths and the user's data.
+    /// </summary>
+    public void ResetHiddenOptions()
+    {
+        var d = new IslandSettings();
+        Theme = ThemePresets.Find(Theme?.Name) ?? Theme ?? ThemePresets.Default();
+        Outlines = d.Outlines;
+        Anchor = d.Anchor;
+        OffsetX = d.OffsetX;
+        OffsetY = d.OffsetY;
+        AllowDrag = d.AllowDrag;
+        Trigger = d.Trigger;
+        HoverDelayMs = d.HoverDelayMs;
+        CollapseDelayMs = d.CollapseDelayMs;
+        AnimationSpeed = d.AnimationSpeed;
+        Bounce = d.Bounce;
+        AnimationIntensity = d.AnimationIntensity;
+        AnimationFrameStep = d.AnimationFrameStep;
+        Motion = d.Motion;
+        DashboardEnabled = d.DashboardEnabled;
+        ControlsEnabled = d.ControlsEnabled;
+        ControlsRadios = d.ControlsRadios;
+        DockHidden = [];
+        SystemMonitorEnabled = d.SystemMonitorEnabled;
+        MusicWaveform = d.MusicWaveform;
+        MusicFromBrowsers = d.MusicFromBrowsers;
+        MusicBarColor = d.MusicBarColor;
+        ChargingAnimation = d.ChargingAnimation;
+        BatteryInPanel = d.BatteryInPanel;
+        BatteryCompact = d.BatteryCompact;
+        BatteryLowPercent = d.BatteryLowPercent;
+        BatteryCriticalPercent = d.BatteryCriticalPercent;
+        NotificationSeconds = d.NotificationSeconds;
+        NotificationHistory = d.NotificationHistory;
+        NotificationsQuietWithFocus = d.NotificationsQuietWithFocus;
+        CalendarReminderMinutes = d.CalendarReminderMinutes;
+        TimerMinutes = d.TimerMinutes;
+        FocusRounds = d.FocusRounds;
+        FocusAutoStart = d.FocusAutoStart;
+        WaterGoal = d.WaterGoal;
+        ScreenTimeLimitMinutes = d.ScreenTimeLimitMinutes;
+        IdleStyle = d.IdleStyle;
+        IdleLayout = d.IdleLayout;
+        Presence = d.Presence;
+        EdgeLightStyle = d.EdgeLightStyle;
+        EdgeLightColor = d.EdgeLightColor;
+        EdgeLightIntensity = d.EdgeLightIntensity;
+        EdgeLightSpeed = d.EdgeLightSpeed;
+        EdgeLightWhen = d.EdgeLightWhen;
+        AutoHide = d.AutoHide;
+        AutoHideDelaySeconds = d.AutoHideDelaySeconds;
+        AutoHideOpacity = d.AutoHideOpacity;
+        UpdatesAutoInstall = d.UpdatesAutoInstall;
+        UpdateChannel = d.UpdateChannel;
     }
 
     /// <summary>"Valorant" or " C:\Games\valorant.EXE " both become "valorant.exe".</summary>

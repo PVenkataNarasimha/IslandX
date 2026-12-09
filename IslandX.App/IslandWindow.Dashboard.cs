@@ -65,6 +65,7 @@ public partial class IslandWindow
         {
             var now = DateTimeOffset.Now;
             View.Dashboard.SetFocus(_focus, now);
+            View.Dashboard.SetMusicProgress(now);
             if (++_dashTicks % 15 == 0)
             {
                 RefreshDashboard(); // Screen time, ages ("4m ago") and the date move slowly.
@@ -89,8 +90,6 @@ public partial class IslandWindow
                 _history.MarkRead();
                 UpdateUnreadDot();
             }
-            View.DashboardMusic = page == DashPage.Music;
-            DrawFrame(); // The player's visibility is set per frame; no animation runs for a page switch.
             RefreshDashboard();
             RefreshStats();
         };
@@ -236,7 +235,6 @@ public partial class IslandWindow
         else
         {
             _dashTimer.Stop();
-            View.DashboardMusic = false;
             View.Dashboard.EndEditing();
             if (_notesSaveTimer.IsEnabled)
             {
@@ -263,7 +261,7 @@ public partial class IslandWindow
         d.SetScreenTime(_screen, DateTime.Now, _s.ScreenTimeEnabled, AppIcon);
         d.SetScreenWeek(_week.Last7(DateOnly.FromDateTime(DateTime.Now)), DateOnly.FromDateTime(DateTime.Now), _s.ScreenTimeLimitMinutes);
         d.SetWeather(_s.WeatherEnabled, _weather, _weatherError, now);
-        d.SetWeatherPage(_weather, _weatherError, _s.WeatherCity, _s.TemperatureUnit);
+        d.SetWeatherPage(_s.WeatherEnabled ? _weather : null, _s.WeatherEnabled ? _weatherError : "Weather is off: press Enter in the city box to turn it on", _s.WeatherCity, _s.TemperatureUnit);
         RefreshCalendar(now);
         RefreshDashboardMusic();
         d.SetFocus(_focus, now);
@@ -572,7 +570,7 @@ public partial class IslandWindow
         }
         if (city.Length == 0)
         {
-            _weatherError = "Set your city in Settings > Weather";
+            _weatherError = "Type your city on the Weather page";
             RefreshDashboard();
             return;
         }

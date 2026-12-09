@@ -27,7 +27,7 @@ public partial class DashboardView
         NotifList.Children.Clear();
         string? message = !enabled ? "Notifications are off. When on, other apps' notifications show on the island and are kept here, in memory only, until IslandX closes."
             : problem is not null ? problem
-            : !keepHistory ? "Notification history is off (Settings > Notifications)."
+            : !keepHistory ? "Notification history is off (Settings > Features)."
             : history.Items.Count == 0 ? "No notifications since IslandX started."
             : null;
         NotifOff.Visibility = Vis(message is not null);

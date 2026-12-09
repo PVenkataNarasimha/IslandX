@@ -9,8 +9,8 @@ using IslandX.Services;
 namespace IslandX.App;
 
 /// <summary>
-/// Home you can arrange (Edit: remove a widget, add one from a searchable list, undo), the dock's
-/// hideable pages, the header's subtitle, and the Clock, Now playing, Water and Message widgets
+/// Home you can arrange (Edit: drag a widget to any place, remove one, add one from a searchable
+/// list, undo), the dock's pages, the header's subtitle, and the Clock, Now playing, Water and Message widgets
 /// plus the Message page. Choices are reported as events; the island window saves them.
 /// </summary>
 public partial class DashboardView
@@ -20,17 +20,13 @@ public partial class DashboardView
     readonly Dictionary<string, Button> _homeTiles = [];
     readonly Dictionary<DashPage, bool> _dockAvailable = [];
     List<string> _widgets = [.. HomeWidgets.Default];
-    HashSet<string> _dockHidden = [];
     bool _editMode;
     (string Id, int Index)? _removed;
     readonly DispatcherTimer _undoTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     string _today = "";
 
-    /// <summary>The Home widgets changed (ids, in order).</summary>
+    /// <summary>The Home widgets changed: one entry per place, "" for an empty one.</summary>
     public event Action<List<string>>? HomeWidgetsChanged;
-
-    /// <summary>The pages taken off the dock changed (DashPage names).</summary>
-    public event Action<List<string>>? DockHiddenChanged;
 
     public event Action? WaterAdd, MessageFlash;
     public event Action? MediaPrevious, MediaNext;
@@ -73,24 +69,24 @@ public partial class DashboardView
             _removed = null;
         };
         InitMessagePage();
+        InitHomeDrag();
         LayoutHome();
     }
 
     // Home layout and editing
 
-    /// <summary>From settings: the widgets on Home (null = default) and the pages hidden from the dock.</summary>
-    public void SetHomeLayout(IReadOnlyList<string>? widgets, IEnumerable<string> dockHidden)
+    /// <summary>From settings: the widgets on Home (null = default).</summary>
+    public void SetHomeLayout(IReadOnlyList<string>? widgets)
     {
         _widgets = [.. widgets ?? HomeWidgets.Default];
-        _dockHidden = [.. dockHidden];
         LayoutHome();
-        RenderDock();
     }
 
     void LayoutHome()
     {
-        AddWidgetButton.IsEnabled = _widgets.Count < HomeWidgets.Slots;
-        AddWidgetButton.ToolTip = _widgets.Count < HomeWidgets.Slots ? null : "Home is full: remove a widget first";
+        bool room = HomeWidgets.Count(_widgets) < HomeWidgets.Slots;
+        AddWidgetButton.IsEnabled = room;
+        AddWidgetButton.ToolTip = room ? null : "Home is full: remove a widget first";
         foreach (var (id, tile) in _homeTiles)
         {
             int i = _widgets.IndexOf(id);
@@ -115,8 +111,13 @@ public partial class DashboardView
         DoneButton.Visibility = Vis(on);
         AddWidgetButton.Visibility = Vis(on);
         AddWidgetPanel.Visibility = Visibility.Collapsed;
+        foreach (var tile in _homeTiles.Values)
+        {
+            // In edit mode a widget is picked up, not opened.
+            tile.Cursor = on ? System.Windows.Input.Cursors.SizeAll : null;
+        }
+        HeaderSubtitle(Page);
         RenderEditLayer();
-        RenderDock();
     }
 
     /// <summary>The dashboard closed: leave edit mode.</summary>
@@ -139,7 +140,7 @@ public partial class DashboardView
         for (int slot = 0; slot < HomeWidgets.Slots; slot++)
         {
             FrameworkElement e;
-            if (slot < _widgets.Count)
+            if (slot < _widgets.Count && _widgets[slot] != HomeWidgets.Empty)
             {
                 string id = _widgets[slot];
                 var badge = new Button
@@ -171,7 +172,8 @@ public partial class DashboardView
                     Background = _hover,
                 };
                 AutomationProperties.SetName(add, "Add widget");
-                add.Click += (_, _) => OpenAddPanel();
+                int at = slot;
+                add.Click += (_, _) => OpenAddPanel(at);
                 e = add;
             }
             Grid.SetRow(e, slot / 3);
@@ -187,7 +189,7 @@ public partial class DashboardView
         {
             return;
         }
-        _widgets.RemoveAt(index);
+        _widgets = HomeWidgets.Remove(_widgets, id);
         _removed = (id, index);
         UndoText.Text = $"Removed {HomeWidgets.Find(id)?.Name}";
         UndoBar.Visibility = Visibility.Visible;
@@ -198,9 +200,9 @@ public partial class DashboardView
 
     void Undo()
     {
-        if (_removed is { } r && !_widgets.Contains(r.Id) && _widgets.Count < HomeWidgets.Slots)
+        if (_removed is { } r && !_widgets.Contains(r.Id) && HomeWidgets.Count(_widgets) < HomeWidgets.Slots)
         {
-            _widgets.Insert(Math.Min(r.Index, _widgets.Count), r.Id);
+            _widgets = HomeWidgets.Place(_widgets, r.Id, r.Index);
             PublishWidgets();
         }
         _removed = null;
@@ -214,8 +216,12 @@ public partial class DashboardView
         HomeWidgetsChanged?.Invoke([.. _widgets]);
     }
 
-    void OpenAddPanel()
+    /// <summary>The place a widget chosen in the Add panel goes to (-1: the first empty one).</summary>
+    int _addAt = -1;
+
+    void OpenAddPanel(int at = -1)
     {
+        _addAt = at;
         UndoBar.Visibility = Visibility.Collapsed;
         AddWidgetSearch.Text = "";
         AddWidgetPanel.Visibility = Visibility.Visible;
@@ -232,15 +238,15 @@ public partial class DashboardView
             content.Children.Add(new TextBlock { Text = w.Glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, Foreground = _text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
             var text = new StackPanel();
             text.Children.Add(new TextBlock { Text = w.Name, Style = (Style)Resources["Body"], FontWeight = FontWeights.SemiBold });
-            text.Children.Add(new TextBlock { Text = w.Description, Style = (Style)Resources["Small"] });
+            text.Children.Add(new TextBlock { Text = w.Description, Style = (Style)Resources["Small"], TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 140, ToolTip = w.Description });
             content.Children.Add(text);
-            var b = new Button { Style = (Style)Resources["Tile"], Content = content, Width = 170, Height = 54, Margin = new Thickness(0, 0, 6, 6) };
+            var b = new Button { Style = (Style)Resources["Tile"], Content = content, Width = 200, Height = 62, Padding = new Thickness(14, 8, 12, 8), Margin = new Thickness(0, 0, 8, 8), HorizontalContentAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(b, "Add " + w.Name);
             b.Click += (_, _) =>
             {
-                if (_widgets.Count < HomeWidgets.Slots)
+                if (HomeWidgets.Count(_widgets) < HomeWidgets.Slots)
                 {
-                    _widgets.Add(w.Id);
+                    _widgets = HomeWidgets.Place(_widgets, w.Id, _addAt);
                     PublishWidgets();
                 }
                 AddWidgetPanel.Visibility = Visibility.Collapsed;
@@ -253,42 +259,15 @@ public partial class DashboardView
         }
     }
 
-    // Dock: pages can be taken off (edit mode) and put back with +
+    // Dock: a fixed set of pages; a page that is turned off (Controls) leaves it.
 
     void SetDockAvailable(DashPage page, bool on)
     {
         _dockAvailable[page] = on;
-        RenderDock();
-    }
-
-    void RenderDock()
-    {
-        foreach (var (page, button) in _dock)
+        foreach (var (p, button) in _dock)
         {
-            bool available = !_dockAvailable.TryGetValue(page, out bool a) || a;
-            bool hidden = page != DashPage.Home && _dockHidden.Contains(page.ToString());
-            button.Visibility = Vis(available && (!hidden || _editMode));
-            button.Opacity = hidden ? 0.35 : 1;
-            button.ToolTip = _editMode && page != DashPage.Home
-                ? (hidden ? "Put back on the dock" : "Take off the dock")
-                : DockItems.First(d => d.Page == page).Name;
+            button.Visibility = Vis(!_dockAvailable.TryGetValue(p, out bool a) || a);
         }
-    }
-
-    /// <summary>In edit mode a dock click shows or hides that page instead of opening it.</summary>
-    bool DockEditClick(DashPage page)
-    {
-        if (!_editMode || page == DashPage.Home)
-        {
-            return false;
-        }
-        if (!_dockHidden.Remove(page.ToString()))
-        {
-            _dockHidden.Add(page.ToString());
-        }
-        RenderDock();
-        DockHiddenChanged?.Invoke([.. _dockHidden]);
-        return true;
     }
 
     // Header
@@ -297,11 +276,11 @@ public partial class DashboardView
     {
         DateText.Text = page switch
         {
-            DashPage.Home => _today,
-            DashPage.Music => "Now playing",
-            DashPage.Controls => "Sound, light and radios",
+            DashPage.Home => _editMode ? "Drag a widget to move it, \u2212 to remove it" : _today,
+            DashPage.Music => _musicAvailable ? "Now playing" : "Nothing playing",
+            DashPage.Controls => "Sound, light and connections",
             DashPage.Calendar => "Your day",
-            DashPage.Notifications => "Recent alerts",
+            DashPage.Notifications => "Recent notifications",
             DashPage.Focus => "Focus and intervals",
             DashPage.ScreenTime => "Where your time goes",
             DashPage.Clipboard => "Recent copies",

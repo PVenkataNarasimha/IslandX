@@ -46,7 +46,7 @@
         </Style>
 
         <Style x:Key="Label" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -57,7 +57,7 @@
             <Setter Property="Margin" Value="0,0,6,0" />
         </Style>
         <Style x:Key="Big" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontSize" Value="30" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         </Style>
@@ -75,13 +75,13 @@
         <!-- A tile: the whole card is a button that opens its page. -->
         <Style x:Key="Tile" TargetType="Button">
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Margin" Value="4" />
+            <Setter Property="Margin" Value="6" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Stretch" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="{DynamicResource TileBrush}" BorderBrush="{DynamicResource TileStrokeBrush}" BorderThickness="1" CornerRadius="16" Padding="13,10">
+                        <Border x:Name="Bg" Background="{DynamicResource TileBrush}" BorderBrush="{DynamicResource TileStrokeBrush}" BorderThickness="1" CornerRadius="22" Padding="16,13">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -98,8 +98,8 @@
             <Setter Property="Background" Value="{DynamicResource TileBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource TileStrokeBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="13,10" />
+            <Setter Property="CornerRadius" Value="22" />
+            <Setter Property="Padding" Value="16,13" />
             <Setter Property="Margin" Value="4" />
         </Style>
 
@@ -156,10 +156,10 @@
         <!-- Text button with a pill shape. -->
         <Style x:Key="PillButton" TargetType="Button">
             <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="Height" Value="28" />
+            <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="14,0" />
             <Setter Property="Margin" Value="3,0" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="12.5" /><Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
             <Setter Property="Focusable" Value="False" />
@@ -167,7 +167,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="14" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="16" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -230,43 +230,94 @@
             <Setter Property="CornerRadius" Value="2.5" />
             <Setter Property="VerticalAlignment" Value="Bottom" />
         </Style>
+        <!-- Round filled button in the header (edit, settings, close). -->
+        <Style x:Key="HeaderButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        </Style>
+        <!-- A text field: rounded, soft fill, an accent outline while typing. -->
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Box" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}"
+                                BorderThickness="1" BorderBrush="Transparent">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="Center"
+                                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A dock tab: an icon; the current page is a filled circle (colors set in code). -->
+        <Style x:Key="DockTab" TargetType="Button">
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="19" />
+                            <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" CornerRadius="19" Opacity="0" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="0.6" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
-    <Grid Margin="12,10,12,8">
+    <Grid Margin="18,12,18,18">
         <Grid.RowDefinitions>
-            <RowDefinition Height="32" />
+            <RowDefinition Height="46" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="44" />
+            <RowDefinition Height="54" />
         </Grid.RowDefinitions>
 
-        <!-- Header: page name and date, battery, settings, close. -->
+        <!-- Header: page name over its subtitle; battery, edit (Home), settings, close. -->
         <DockPanel Margin="4,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <StackPanel x:Name="HeaderBattery" Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="HeaderBatteryText" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
-                               VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <c:BatteryGlyph x:Name="HeaderBatteryGlyph" Width="22" Height="11" VerticalAlignment="Center" />
-                </StackPanel>
-                <Button x:Name="EditButton" Style="{StaticResource IconButton}" Content="&#xE70F;" AutomationProperties.Name="Edit Home" ToolTip="Edit Home and the dock" />
-                <Button x:Name="AddWidgetButton" Style="{StaticResource PillButton}" Content="+ Add widget" Margin="2,0,4,0" Visibility="Collapsed" />
-                <Button x:Name="DoneButton" Style="{StaticResource PillButton}" Content="Done" Margin="2,0,4,0" Visibility="Collapsed" />
-                <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Content="&#xE713;" AutomationProperties.Name="Settings" />
-                <Button x:Name="CloseButton" Style="{StaticResource IconButton}" Content="&#xE711;" AutomationProperties.Name="Close" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <!-- The IslandX mark: a small pill on a rounded square. -->
-                <Border Width="22" Height="22" CornerRadius="7" Background="{DynamicResource TextBrush}">
-                    <Border Width="12" Height="5" CornerRadius="2.5" Background="{DynamicResource BackBrush}" />
+                <Border x:Name="HeaderBattery" Height="30" CornerRadius="15" Padding="12,0" VerticalAlignment="Center" Background="{DynamicResource HoverBrush}">
+                    <StackPanel Orientation="Horizontal">
+                        <c:BatteryGlyph x:Name="HeaderBatteryGlyph" Width="20" Height="10" VerticalAlignment="Center" Margin="0,0,7,0" />
+                        <TextBlock x:Name="HeaderBatteryText" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Border>
-                <TextBlock x:Name="PageTitle" Text="Home" FontSize="15" FontWeight="SemiBold" Margin="9,0,0,0"
-                           Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
-                <Border Width="1" Height="16" Margin="12,0" Background="{DynamicResource HoverBrush}" />
-                <TextBlock x:Name="DateText" FontSize="13" Foreground="{DynamicResource SecondaryBrush}" VerticalAlignment="Center" />
+                <Button x:Name="EditButton" Style="{StaticResource HeaderButton}" Margin="10,0,0,0" Content="&#xE70F;" AutomationProperties.Name="Edit Home" ToolTip="Edit Home" />
+                <Button x:Name="AddWidgetButton" Style="{StaticResource PillButton}" Content="+ Add widget" Margin="10,0,0,0" Visibility="Collapsed" />
+                <Button x:Name="DoneButton" Style="{StaticResource PillButton}" Content="Done" Margin="6,0,0,0" Visibility="Collapsed" />
+                <Button x:Name="SettingsButton" Style="{StaticResource HeaderButton}" Content="&#xE713;" AutomationProperties.Name="Settings" ToolTip="Settings" />
+                <Button x:Name="CloseButton" Style="{StaticResource HeaderButton}" Content="&#xE711;" AutomationProperties.Name="Close" ToolTip="Close (Esc)" />
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="PageTitle" Text="Home" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                <TextBlock x:Name="DateText" FontSize="12.5" Margin="0,1,0,0" Foreground="{DynamicResource SecondaryBrush}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
         </DockPanel>
 
         <!-- Pages. Music is the island's own player, shown through this transparent area. -->
-        <Grid Grid.Row="1" Margin="-4,4,-4,0">
+        <Grid Grid.Row="1" Margin="-6,8,-6,0">
             <!-- Home -->
             <Grid x:Name="HomePage">
                 <Grid.ColumnDefinitions>
@@ -520,7 +571,7 @@
                             <TextBlock Text="Add widget" Style="{StaticResource Body}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </DockPanel>
                         <Grid DockPanel.Dock="Top" Margin="0,8,0,8">
-                            <TextBox x:Name="AddWidgetSearch" Padding="8,5" Background="{DynamicResource HoverBrush}"
+                            <TextBox x:Name="AddWidgetSearch" Style="{StaticResource Field}" Padding="10,6" Background="{DynamicResource HoverBrush}"
                                      Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}" BorderThickness="0"
                                      AutomationProperties.Name="Search widgets" />
                             <TextBlock Text="Search widgets" Style="{StaticResource Small}" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
@@ -606,8 +657,8 @@
                         <TextBlock x:Name="ScreenPageTotal" DockPanel.Dock="Top" Style="{StaticResource Big}" FontSize="30" />
                         <TextBlock x:Name="ScreenPageFoot" DockPanel.Dock="Bottom" Style="{StaticResource Small}" Text="Midnight → now, per hour" Margin="0,4,0,0" />
                         <Grid>
-                            <StackPanel x:Name="ScreenHourBars" Orientation="Horizontal" VerticalAlignment="Bottom" Height="70" />
-                            <UniformGrid x:Name="ScreenDayBars" Rows="1" VerticalAlignment="Bottom" Height="84" Visibility="Collapsed" />
+                            <StackPanel x:Name="ScreenHourBars" Orientation="Horizontal" VerticalAlignment="Bottom" Height="150" />
+                            <UniformGrid x:Name="ScreenDayBars" Rows="1" VerticalAlignment="Bottom" Height="150" Visibility="Collapsed" />
                         </Grid>
                     </DockPanel>
                 </Border>
@@ -808,20 +859,27 @@
             </Grid>
 
             <!-- System page -->
-            <Border x:Name="SystemPage" Style="{StaticResource Panel}" Visibility="Collapsed">
-                <DockPanel>
-                    <UniformGrid DockPanel.Dock="Bottom" Columns="3" Margin="0,6,0,0">
-                        <TextBlock x:Name="SysMemText" Style="{StaticResource Small}" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="SysDownText" Style="{StaticResource Small}" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="SysUpText" Style="{StaticResource Small}" HorizontalAlignment="Center" />
-                    </UniformGrid>
-                    <Grid DockPanel.Dock="Bottom" Height="34" Margin="0,6,0,0">
+            <!-- System page: four stat cards, then one card whose graph uses all the room left. -->
+            <Grid x:Name="SystemPage" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <UniformGrid x:Name="SysRings" Columns="4" />
+                <Border Grid.Row="1" Style="{StaticResource Panel}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="SysDownText" Style="{StaticResource Small}" Margin="0,0,14,0" />
+                                <TextBlock x:Name="SysUpText" Style="{StaticResource Small}" />
+                            </StackPanel>
+                            <TextBlock Text="ACTIVITY" Style="{StaticResource Label}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SysSparkLabel" Style="{StaticResource Small}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        </DockPanel>
                         <Canvas x:Name="SysSpark" ClipToBounds="True" />
-                        <TextBlock x:Name="SysSparkLabel" Style="{StaticResource Small}" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                    </Grid>
-                    <UniformGrid x:Name="SysRings" Columns="4" VerticalAlignment="Center" />
-                </DockPanel>
-            </Border>
+                    </DockPanel>
+                </Border>
+            </Grid>
 
             <!-- Weather page: now, the next hours, five days. -->
             <Grid x:Name="WeatherPage" Visibility="Collapsed">
@@ -833,7 +891,7 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Bottom">
                             <Grid>
-                                <TextBox x:Name="WeatherCityBox" Padding="7,4,60,4" Background="{DynamicResource HoverBrush}" BorderThickness="0" FontSize="12"
+                                <TextBox x:Name="WeatherCityBox" Style="{StaticResource Field}" Padding="10,6,60,6" Background="{DynamicResource HoverBrush}" BorderThickness="0" FontSize="12"
                                          Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}" AutomationProperties.Name="City" />
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,3,0">
                                     <Button x:Name="WeatherC" Style="{StaticResource IconButton}" Width="24" Height="22" FontFamily="Segoe UI" FontSize="11" Content="°C" />
@@ -856,7 +914,10 @@
                     <DockPanel>
                         <UniformGrid x:Name="WeatherFacts" DockPanel.Dock="Bottom" Rows="1" Margin="0,6,0,0" />
                         <UniformGrid x:Name="WeatherDays" DockPanel.Dock="Bottom" Rows="1" Margin="0,6,0,0" />
-                        <Canvas x:Name="WeatherCurve" ClipToBounds="False" />
+                        <Grid>
+                            <Canvas x:Name="WeatherCurve" ClipToBounds="False" />
+                            <ContentControl x:Name="WeatherEmpty" Focusable="False" Visibility="Collapsed" />
+                        </Grid>
                     </DockPanel>
                 </Border>
             </Grid>
@@ -864,24 +925,24 @@
             <!-- Units page: offline conversion. -->
             <Border x:Name="UnitsPage" Style="{StaticResource Panel}" Visibility="Collapsed">
                 <DockPanel>
-                    <WrapPanel x:Name="UnitCategories" DockPanel.Dock="Top" Margin="0,0,0,10" />
-                    <Grid VerticalAlignment="Center">
+                    <WrapPanel x:Name="UnitCategories" DockPanel.Dock="Top" Margin="0,0,0,24" />
+                    <Grid VerticalAlignment="Top">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBox x:Name="UnitInput" Text="1" FontSize="26" Padding="8,4" Background="{DynamicResource HoverBrush}" BorderThickness="0"
+                            <TextBox x:Name="UnitInput" Style="{StaticResource Field}" Text="1" FontSize="26" Padding="14,6" Background="{DynamicResource HoverBrush}" BorderThickness="0"
                                      Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}" AutomationProperties.Name="Value" />
-                            <TextBlock x:Name="UnitInputName" Style="{StaticResource Small}" Margin="0,2,0,0" />
+                            <TextBlock x:Name="UnitInputName" Style="{StaticResource Small}" Margin="2,6,0,0" />
                             <WrapPanel x:Name="UnitFrom" Margin="0,6,0,0" />
                         </StackPanel>
-                        <Button x:Name="UnitSwap" Grid.Column="1" Style="{StaticResource IconButton}" Margin="10,0" VerticalAlignment="Top" Content="&#xE8AB;"
+                        <Button x:Name="UnitSwap" Grid.Column="1" Style="{StaticResource IconButton}" Margin="14,10,14,0" VerticalAlignment="Top" Content="&#xE8AB;"
                                 AutomationProperties.Name="Swap units" />
                         <StackPanel Grid.Column="2">
-                            <TextBlock x:Name="UnitOutput" Style="{StaticResource Big}" FontSize="26" Padding="0,4" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="UnitOutputName" Style="{StaticResource Small}" />
+                            <TextBlock x:Name="UnitOutput" Style="{StaticResource Big}" FontSize="26" Padding="0,7" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="UnitOutputName" Style="{StaticResource Small}" Margin="0,7,0,0" />
                             <WrapPanel x:Name="UnitTo" Margin="0,8,0,0" />
                         </StackPanel>
                     </Grid>
@@ -892,7 +953,7 @@
             <Border x:Name="MessagePage" Style="{StaticResource Panel}" Visibility="Collapsed">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top">
-                        <TextBox x:Name="MessageInput" MaxLength="60" Padding="10,7,120,7" Background="{DynamicResource HoverBrush}" FontSize="14"
+                        <TextBox x:Name="MessageInput" Style="{StaticResource Field}" MaxLength="60" Padding="14,9,120,9" Background="{DynamicResource HoverBrush}" FontSize="14"
                                  Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}" BorderThickness="0"
                                  AutomationProperties.Name="Your message" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,4,0">
@@ -900,7 +961,7 @@
                             <Button x:Name="MessageFlashButton" Style="{StaticResource PillButton}" Content="Flash" VerticalAlignment="Center" />
                         </StackPanel>
                     </Grid>
-                    <TextBlock x:Name="MessagePreview" DockPanel.Dock="Top" HorizontalAlignment="Center" FontSize="15" FontWeight="SemiBold" Margin="0,6,0,4" />
+                    <TextBlock x:Name="MessagePreview" DockPanel.Dock="Top" HorizontalAlignment="Center" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,18" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition />
@@ -925,11 +986,50 @@
                     </Grid>
                 </DockPanel>
             </Border>
+
+            <!-- Music page: big art, title, progress and controls; or how to get music here. -->
+            <Grid x:Name="MusicPage" Visibility="Collapsed" Margin="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="MusicPageArt" Width="230" Height="230" CornerRadius="30" Background="{DynamicResource TileBrush}" VerticalAlignment="Center">
+                    <TextBlock x:Name="MusicPageArtGlyph" Text="&#xE8D6;" FontFamily="{StaticResource Icons}" FontSize="54" Foreground="{DynamicResource SecondaryBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel x:Name="MusicPagePlayer" Grid.Column="1" Margin="30,0,8,0" VerticalAlignment="Center">
+                    <Border x:Name="MusicPageSource" HorizontalAlignment="Left" Height="28" CornerRadius="14" Padding="12,0" Background="{DynamicResource AccentSoftBrush}">
+                        <TextBlock x:Name="MusicPageSourceText" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock x:Name="MusicPageTitle" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,14,0,0" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="MusicPageArtist" FontSize="14" Foreground="{DynamicResource SecondaryBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                    <!-- Progress: click or drag to seek when the app allows it. -->
+                    <Grid x:Name="MusicPageTrack" Height="18" Margin="0,22,0,0" Background="Transparent" Cursor="Hand">
+                        <Border Height="6" CornerRadius="3" Background="{DynamicResource HoverBrush}" VerticalAlignment="Center" />
+                        <Border x:Name="MusicPageFill" Height="6" CornerRadius="3" Background="{DynamicResource TextBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" Width="0" />
+                    </Grid>
+                    <Grid Margin="0,2,0,0">
+                        <TextBlock x:Name="MusicPageElapsed" Style="{StaticResource Small}" />
+                        <TextBlock x:Name="MusicPageRemaining" Style="{StaticResource Small}" HorizontalAlignment="Right" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Button x:Name="MusicPagePrev" Style="{StaticResource IconButton}" Width="46" Height="46" FontSize="18" Content="&#xE892;" AutomationProperties.Name="Previous" />
+                        <Button x:Name="MusicPagePlay" Style="{StaticResource FilledButton}" Width="60" Height="60" FontSize="20" Margin="18,0" Content="&#xE768;" AutomationProperties.Name="Play or pause" />
+                        <Button x:Name="MusicPageNext" Style="{StaticResource IconButton}" Width="46" Height="46" FontSize="18" Content="&#xE893;" AutomationProperties.Name="Next" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="MusicPageEmpty" Grid.Column="1" Margin="30,0,8,0" VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock Text="Nothing playing" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock x:Name="MusicPageEmptyText" Style="{StaticResource Small}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" MaxWidth="340" HorizontalAlignment="Left"
+                               Text="Play something in Spotify, your browser or any app that shows music in Windows' media controls, and it appears here." />
+                </StackPanel>
+            </Grid>
+
         </Grid>
 
-        <!-- Dock: one button per page (only modules that work), then settings. -->
-        <Border Grid.Row="2" Margin="0,6,0,0" CornerRadius="19" Background="{DynamicResource TileBrush}" HorizontalAlignment="Center" Padding="5,0">
-            <StackPanel x:Name="DockBar" Orientation="Horizontal" VerticalAlignment="Center" />
+        <!-- Dock: every page as an icon, and Settings. -->
+        <Border Grid.Row="2" Margin="0,8,0,0" CornerRadius="23" Background="{DynamicResource TileBrush}" Padding="4">
+            <UniformGrid x:Name="DockBar" Rows="1" />
         </Border>
     </Grid>
 </UserControl>

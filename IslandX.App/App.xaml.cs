@@ -30,7 +30,6 @@ public partial class App : Application
     TrayIcon? _tray;
     SettingsStore? _store;
     DateTime _settingsStamp; // When settings.json was last read or written by this instance.
-    ThemeLibrary? _themes;
     IslandSettings _settings = new();
     SettingsWindow? _settingsWindow;
     SettingsViewModel? _settingsVm;
@@ -93,7 +92,6 @@ public partial class App : Application
             }
         }
         _store = new SettingsStore(Path.Combine(Folder, "settings.json"));
-        _themes = new ThemeLibrary(Path.Combine(Folder, "themes"));
         var loaded = _store.Load();
         _settings = loaded.Settings;
         if (!loaded.FileExists || loaded.Migrated)
@@ -106,7 +104,7 @@ public partial class App : Application
         // The tray first: applying settings can already report a shortcut conflict through it.
         _tray = new TrayIcon(_island, OpenSettings, OpenSettingsFolder, () => Shutdown());
         _island.HotkeyFailed += text => _tray.ShowMessage("Keyboard shortcut unavailable",
-            $"{text} is already used by another app. Choose another in Settings > Keyboard shortcuts.",
+            $"{text} is already used by another app. Choose another in Settings > General.",
             System.Windows.Forms.ToolTipIcon.Warning);
         _island.Moved += (x, y) =>
         {
@@ -186,7 +184,7 @@ public partial class App : Application
             _settingsWindow.Activate();
             return;
         }
-        _settingsVm = new SettingsViewModel(_settings, _themes!);
+        _settingsVm = new SettingsViewModel(_settings);
         _settingsVm.Changed += OnSettingsEdited;
         _settingsWindow = new SettingsWindow(_settingsVm, _island!, _updates!, Folder);
         _settingsWindow.Closed += (_, _) =>

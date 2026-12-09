@@ -59,8 +59,8 @@ public partial class IslandView : UserControl
         _glow.Build(theme.GlowEnabled ? WithOpacity(ParseColor(theme.GlowColor), 0.9) : null, theme.GlowSize, 0, rest);
         if (!double.IsNaN(Pill.Width))
         {
-            _shadow.Fit(Pill.Width, Pill.Height);
-            _glow.Fit(Pill.Width, Pill.Height);
+            _shadow.Fit(Pill.Width, Pill.Height, Pill.CornerRadius.BottomLeft);
+            _glow.Fit(Pill.Width, Pill.Height, Pill.CornerRadius.BottomLeft);
         }
 
         FontFamily = new FontFamily($"{theme.FontFamily}, Segoe UI");
@@ -306,8 +306,9 @@ public partial class IslandView : UserControl
         Pill.Width = w;
         Pill.Height = h;
         ShapeFrame(w, h, radius);
-        _shadow?.Fit(w, h);
-        _glow?.Fit(w, h);
+        double corner = Pill.CornerRadius.BottomLeft; // As ShapeFrame just set it (the notch has a square top).
+        _shadow?.Fit(w, h, corner);
+        _glow?.Fit(w, h, corner);
         double f = Math.Clamp(openness, 0, 1);
         double d = Math.Clamp(dashboard, 0, 1);
         // On the dashboard's Music page the small player shows through, inside the dashboard.

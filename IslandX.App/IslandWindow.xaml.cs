@@ -649,7 +649,7 @@ public partial class IslandWindow : Window
         }
         _h.Target = dash ? DashboardView.DashHeight : _isExpanded ? t.ExpandedHeight : compactH;
         // The view caps the radius at half the height, so 100 means "fully round".
-        _r.Target = dash ? Math.Min(t.ExpandedCornerRadius, 30) : _isExpanded ? t.ExpandedCornerRadius : Math.Min(t.CompactCornerRadius, compactH / 2.0);
+        _r.Target = dash ? DashboardView.DashRadius : _isExpanded ? t.ExpandedCornerRadius : Math.Min(t.CompactCornerRadius, compactH / 2.0);
         if (_s.Presence == IslandPresence.Minimal && !_isExpanded && !activity)
         {
             (_w.Target, _h.Target, _r.Target) = (48, 12, 6); // A small tab with an arrow: hover to peek.
