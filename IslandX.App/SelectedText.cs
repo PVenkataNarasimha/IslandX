@@ -9,7 +9,8 @@ namespace IslandX.App;
 /// Reads the text selected in the app in front, for the quick-note shortcut. First through accessibility
 /// (UI Automation): no keys are sent and the clipboard isn't touched. If that finds nothing, by copying
 /// (Ctrl+C) and putting the clipboard back, except in terminals, where Ctrl+C stops the running program,
-/// and in code editors, which copy the whole line when nothing is selected.
+/// and in code editors, which copy the whole line when nothing is selected. A password field is neither
+/// read nor copied.
 /// </summary>
 static class SelectedText
 {
@@ -71,17 +72,17 @@ static class SelectedText
         {
             return "";
         }
-        (string text, bool terminal) = ("", false);
+        (string text, bool skipCopy) = ("", false);
         try
         {
-            (text, terminal) = await Task.Run(FromAutomation).WaitAsync(TimeSpan.FromSeconds(2));
+            (text, skipCopy) = await Task.Run(FromAutomation).WaitAsync(TimeSpan.FromSeconds(2));
         }
         catch (TimeoutException)
         {
-            terminal = true; // An app that doesn't answer: don't send it keys either.
+            skipCopy = true; // An app that doesn't answer: don't send it keys either.
         }
         text = Clean(text);
-        if (text.Length > 0 || terminal || NoCopy.Contains(ForegroundWatcher.ProcessName(fg))
+        if (text.Length > 0 || skipCopy || NoCopy.Contains(ForegroundWatcher.ProcessName(fg))
             || ForegroundWatcher.ClassName(fg) is "ConsoleWindowClass" or "CASCADIA_HOSTING_WINDOW_CLASS" or "PseudoConsoleWindow")
         {
             return text;
@@ -89,7 +90,8 @@ static class SelectedText
         return Clean(await ByCopyAsync(owner, fg));
     }
 
-    static (string Text, bool Terminal) FromAutomation()
+    /// <summary>The focused element's selected text, and whether Ctrl+C must not be sent to it (a terminal or a password field).</summary>
+    static (string Text, bool SkipCopy) FromAutomation()
     {
         try
         {
@@ -97,6 +99,10 @@ static class SelectedText
             if (element is null)
             {
                 return ("", false);
+            }
+            if (element.Current.IsPassword)
+            {
+                return ("", true);
             }
             string cls = element.Current.ClassName ?? "";
             bool terminal = cls.Contains("xterm", StringComparison.OrdinalIgnoreCase) || cls.Contains("Terminal", StringComparison.OrdinalIgnoreCase);
@@ -107,8 +113,10 @@ static class SelectedText
             }
             return ("", terminal);
         }
-        catch (Exception e) when (e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or UnauthorizedAccessException)
+        catch (Exception)
         {
+            // UI Automation runs code of the app in front, whatever it is. A failure there, of any type (a provider
+            // answering E_NOTIMPL arrives as NotImplementedException), means no text, never a closed IslandX.
             return ("", false);
         }
     }
