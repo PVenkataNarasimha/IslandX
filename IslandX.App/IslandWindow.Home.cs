@@ -59,15 +59,7 @@ public partial class IslandWindow
     {
         _water.Add(DateOnly.FromDateTime(DateTime.Now), step);
         View.Dashboard.SetWater(_water.Today(DateOnly.FromDateTime(DateTime.Now)), _s.WaterGoal);
-        try
-        {
-            Directory.CreateDirectory(SettingsStore.DefaultDirectory);
-            File.WriteAllText(WaterPath, JsonSerializer.Serialize(_water));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            LogMessage?.Invoke("Water: couldn't save: " + e.Message);
-        }
+        Save(WaterPath, _water); // Atomically, like the other files: a crash mid-write can't leave half a file.
     }
 
     static WaterDay LoadWater()
