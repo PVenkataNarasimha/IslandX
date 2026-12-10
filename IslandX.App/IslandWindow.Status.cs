@@ -136,9 +136,9 @@ public partial class IslandWindow
     void StartActivity(bool crossFade, bool sameKind = false)
     {
         var a = _activities.Current!;
-        if (sameKind && a.Kind == "volume")
+        if (sameKind && a.Kind is "volume" or "calendar")
         {
-            View.SetActivity(a); // Just the new level; keep the island as it is.
+            View.SetActivity(a); // Just the new level or countdown; keep the island as it is.
             _activityTimer.Stop();
             _activityTimer.Interval = a.Duration;
             _activityTimer.Start();

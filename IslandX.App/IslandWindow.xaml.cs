@@ -285,7 +285,12 @@ public partial class IslandWindow : Window
         }
         if (!_isExpanded || !_pinned)
         {
+            var meeting = CountdownShown; // Read before opening: opening pauses the activity.
             Expand(pinned: true, dashboard: true); // Opens it, or turns a hover preview into the dashboard.
+            if (meeting is not null)
+            {
+                View.Dashboard.ShowEvent(meeting);
+            }
         }
         else
         {

@@ -25,8 +25,14 @@ public partial class IslandWindow
     readonly HashSet<string> _reminded = [];
     List<CalendarEvent> _upcoming = [];
 
+    // The countdown to the next meeting: updated every 15 seconds while one is near.
+    readonly DispatcherTimer _countdownTick = new() { Interval = TimeSpan.FromSeconds(15) };
+    CalendarEvent? _countdownEvent;
+
     void InitCalendar()
     {
+        _countdownTick.Tick += (_, _) => UpdateCountdown();
+        View.Dashboard.MeetingJoinRequested += JoinMeeting;
         View.Dashboard.CalendarTurnOn += () => SettingsEdit?.Invoke(s => s.CalendarEnabled = true);
         View.Dashboard.CalendarRangeChanged += () => RefreshCalendar(DateTimeOffset.Now);
         _reminderRead.Tick += (_, _) => ReadUpcoming();
@@ -41,7 +47,9 @@ public partial class IslandWindow
         {
             _reminderRead.Stop();
             _reminderDue.Stop();
+            _countdownTick.Stop();
             _upcoming = [];
+            _countdownEvent = null;
             return;
         }
         if (!_reminderRead.IsEnabled)
@@ -94,23 +102,53 @@ public partial class IslandWindow
     void ShowDueReminder()
     {
         _reminderDue.Stop();
-        var now = DateTimeOffset.Now;
-        if (CalendarGrid.NextReminder(_upcoming, now, TimeSpan.FromMinutes(_s.CalendarReminderMinutes), _reminded) is { } due && due.At <= now)
-        {
-            _reminded.Add(due.Event.Key);
-            DiagnosticsLog.Set("calendar-reminder", new DiagResult(DiagState.Working, $"Showed a reminder at {DateTime.Now:t}."));
-            PushActivity(new IslandActivity
-            {
-                Kind = "calendar",
-                Priority = 3,
-                Title = ClipboardHistory.Preview(due.Event.Subject, 120),
-                Value = due.Event.When(now),
-                Glyph = "",
-                Duration = TimeSpan.FromSeconds(8),
-            });
-        }
+        UpdateCountdown();
         ArmReminder();
     }
+
+    /// <summary>
+    /// Keeps the next meeting's countdown on the closed island ("In 4 min", then "Now")
+    /// until shortly after it starts. A new event interrupts other activities once; the
+    /// updates after that give way to them and come back on the next tick.
+    /// </summary>
+    void UpdateCountdown()
+    {
+        var now = DateTimeOffset.Now;
+        _countdownEvent = _reminderRead.IsEnabled ? CalendarGrid.Countdown(_upcoming, now, TimeSpan.FromMinutes(_s.CalendarReminderMinutes)) : null;
+        if (_countdownEvent is not { } e)
+        {
+            _countdownTick.Stop();
+            return;
+        }
+        bool first = _reminded.Add(e.Key);
+        if (first)
+        {
+            DiagnosticsLog.Set("calendar-reminder", new DiagResult(DiagState.Working, $"Showed a reminder at {DateTime.Now:t}."));
+        }
+        string value = e.When(now);
+        if (MeetingLink.Find(e) is { } link)
+        {
+            value += " · " + link.Service;
+        }
+        PushActivity(new IslandActivity
+        {
+            Kind = "calendar",
+            Priority = first ? 3 : 1,
+            Title = ClipboardHistory.Preview(e.Subject, 120),
+            Value = value,
+            Glyph = "",
+            Duration = _countdownTick.Interval + TimeSpan.FromSeconds(5), // Lasts until the next update.
+        });
+        if (!_countdownTick.IsEnabled)
+        {
+            _countdownTick.Start();
+        }
+    }
+
+    /// <summary>The event the closed island is counting down to right now, if any.</summary>
+    CalendarEvent? CountdownShown => _activities.Current?.Kind == "calendar" ? _countdownEvent : null;
+
+    void JoinMeeting(Uri uri) => OpenWindowsPage(uri.AbsoluteUri);
 
     void RefreshCalendar(DateTimeOffset now)
     {

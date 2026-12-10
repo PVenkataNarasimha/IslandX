@@ -23,6 +23,19 @@ public static class CalendarGrid
         _ => new DateOnly(anchor.Year, anchor.Month, 1).AddMonths(direction),
     };
 
+    /// <summary>How long an event that has started still shows "Now" on the island.</summary>
+    public static readonly TimeSpan CountdownAfterStart = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// The timed event the island counts down to: from <paramref name="lead"/> before its
+    /// start until <see cref="CountdownAfterStart"/> after; one not yet started wins over one under way.
+    /// </summary>
+    public static CalendarEvent? Countdown(IEnumerable<CalendarEvent> events, DateTimeOffset now, TimeSpan lead) =>
+        events.Where(e => !e.AllDay && now >= e.Start - lead && now < e.Start + CountdownAfterStart && now < e.End)
+            .OrderBy(e => e.Start <= now)
+            .ThenBy(e => e.Start)
+            .FirstOrDefault();
+
     /// <summary>
     /// The next reminder: the first timed event not yet started and not reminded,
     /// due <paramref name="lead"/> before its start (at once if that has passed).
