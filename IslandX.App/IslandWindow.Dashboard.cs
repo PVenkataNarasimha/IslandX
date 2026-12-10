@@ -383,12 +383,13 @@ public partial class IslandWindow
     /// <summary>A window came to the front: during a focus round, a distracting app gets a nudge.</summary>
     void CheckDistraction(IntPtr fg)
     {
-        if (_s.DistractingApps.Count == 0 || !Focusing)
+        if ((_s.DistractingApps.Count == 0 && _siteNow is null) || !Focusing)
         {
             return;
         }
         var now = DateTimeOffset.Now;
-        if (_guard.OnForeground(ForegroundWatcher.ProcessName(fg), _s.DistractingApps, focusing: true, now))
+        bool distracting = _siteNow is not null || _s.DistractingApps.Contains(ForegroundWatcher.ProcessName(fg));
+        if (_guard.OnDistraction(distracting, focusing: true, now))
         {
             PushActivity(new IslandActivity
             {
@@ -410,6 +411,7 @@ public partial class IslandWindow
     void TrackForeground(IntPtr fg)
     {
         FlushScreenTime();
+        TrackSite(fg);
         _screenApp = null;
         if (!_s.ScreenTimeEnabled || _locked || fg == IntPtr.Zero || ForegroundWatcher.IsShellWindow(fg))
         {
@@ -435,6 +437,7 @@ public partial class IslandWindow
             _screen.Add(app.Key, app.Name, app.Path, _screenSince, now);
             _screenSince = now;
         }
+        FlushSite(now);
         TrackWeek(save: false);
         if (now - _screenSaved > TimeSpan.FromMinutes(1))
         {

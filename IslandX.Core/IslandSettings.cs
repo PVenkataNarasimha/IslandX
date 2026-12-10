@@ -206,6 +206,9 @@ public sealed class IslandSettings
     /// <summary>Programs (e.g. "youtube.exe") that get a nudge when they come to the front during a focus round.</summary>
     public List<string> DistractingApps { get; set; } = [];
 
+    /// <summary>Websites ("youtube", "instagram.com") that count like distracting apps while their tab is in front in a browser.</summary>
+    public List<string> DistractingSites { get; set; } = [];
+
     /// <summary>
     /// Minutes a day the distracting apps may have together (0 = no limit). Once used up, the island
     /// says so while one is in front, at most every <see cref="AppLimit.Cooldown"/>. Needs screen time.
@@ -322,6 +325,7 @@ public sealed class IslandSettings
         if (string.IsNullOrWhiteSpace(Monitor)) Monitor = PrimaryMonitor;
         ExcludedApps = NormalizeAppNames(ExcludedApps);
         DistractingApps = NormalizeAppNames(DistractingApps);
+        DistractingSites = SiteMatch.Normalize(DistractingSites);
         NotificationSeconds = Math.Clamp(NotificationSeconds, 2, 30);
         CalendarReminderMinutes = Math.Clamp(CalendarReminderMinutes, 1, 120);
         NotificationMutedApps = (NotificationMutedApps ?? []).Select(a => (a ?? "").Trim()).Where(a => a.Length is > 0 and <= 200)

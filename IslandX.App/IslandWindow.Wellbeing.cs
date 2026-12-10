@@ -32,7 +32,7 @@ public partial class IslandWindow
         {
             _breaks.Reset();
         }
-        if (_s.BreakReminders || _s.DailySummary || AppLimitOn)
+        if (_s.BreakReminders || _s.DailySummary || AppLimitOn || SitesWatched)
         {
             _wellbeingTimer.Start();
         }
@@ -54,6 +54,10 @@ public partial class IslandWindow
             {
                 ShowBreak(due);
             }
+        }
+        if (SitesWatched)
+        {
+            TrackSite(ForegroundWatcher.Foreground()); // A tab switch doesn't change the window in front.
         }
         if (AppLimitOn)
         {
