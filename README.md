@@ -11,11 +11,11 @@ Standalone: no Windhawk or other modding tools.
   brightness, and shortcuts to Windows pages for what Windows gives apps no switch for.
 - **Productivity on the island**:
   - **Meetings:** a countdown to your next meeting ("In 4 min · Teams"). Click the island for its Join button (Teams, Zoom, Meet, Webex).
-  - **Quick notes:** Ctrl+Alt+N opens a new note from any app.
-  - **Focus rounds:** pop-ups are held back while a focus round runs, and the island nudges you back if a distracting app you listed comes to the front.
-  - **Daily limit:** opt-in. The distracting apps share a time budget for the day; once it's used up, the island says so while one of them is in front.
+  - **Quick notes:** Ctrl+Alt+N opens a new note from any app, starting with the text selected there. A line such as `remind 3pm call Ravi` or `remind in 20 min tea` reminds you on the island, and `[ ]` lines become checkboxes.
+  - **Focus rounds:** pop-ups are held back while a focus round runs, and the island nudges you back if a distracting app or website you listed comes to the front.
+  - **Daily limit:** opt-in. The distracting apps and websites share a time budget for the day; once it's used up, the island says so while one of them is in front. A website is recognized by its name in the browser's window title (`YouTube`, or `youtube.com`).
   - **Breaks:** opt-in reminders to rest your eyes (20-20-20 rule: every 20 minutes, look 20 feet away for 20 seconds) and to stretch.
-  - **Daily summary:** opt-in. Screen time, top app, focus, water and meetings, once a day.
+  - **Daily summary:** opt-in. Screen time against yesterday, top app, focus, water and meetings, once a day; on Sundays the week follows. Click it for the breakdown.
 - **Updates itself** from this repository's GitHub Releases (see [RELEASING.md](RELEASING.md)).
 
 ## Install
@@ -33,8 +33,10 @@ app. Later versions install themselves (Settings > Updates).
 | Right-click the island or the tray icon | Menu: open/close, hide/show, Settings, Exit |
 | Ctrl+Alt+I | Open or close (configurable) |
 | Ctrl+Alt+Shift+I | Hide or show (configurable) |
-| Ctrl+Alt+N | A new note, ready to type; Esc closes it, and an empty one isn't kept (configurable) |
+| Ctrl+Alt+N | A new note, ready to type, starting with the text selected in the app in front; Esc closes it, and an empty one isn't kept (configurable) |
+| Ctrl+Enter in a note | Ticks the checklist line under the cursor (`[ ]` / `[x]`), or makes the line one |
 | Click the island during a meeting countdown | That meeting's details, with a Join button |
+| Click the island during the daily or weekly summary | The Screen time page: apps, hours of the day and the week |
 | Start IslandX again | Opens the Settings window of the running instance |
 
 Settings: `%LOCALAPPDATA%\IslandX\settings.json`, applied live when saved. Errors go to
