@@ -38,3 +38,23 @@ jobs:
         run: |
           dotnet test IslandX.Tests -c Release --no-build --logger "console;verbosity=normal"
           if ($LASTEXITCODE) { throw 'Tests failed.' }
+
+  core-tests:
+    # IslandX itself runs on Windows only (WPF and Windows APIs). Its logic, IslandX.Core, is
+    # plain .NET: testing it on Linux and macOS too keeps it free of Windows assumptions (paths,
+    # line endings, time zones, culture), so it can be reused if IslandX ever comes to them.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test IslandX.Core (warnings are errors)
+        run: dotnet test IslandX.Tests -c Release --logger "console;verbosity=normal"
