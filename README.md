@@ -13,6 +13,7 @@ Standalone: no Windhawk or other modding tools.
   - **Meetings:** a countdown to your next meeting ("In 4 min · Teams"). Click the island for its Join button (Teams, Zoom, Meet, Webex).
   - **Quick notes:** Ctrl+Alt+N opens a new note from any app.
   - **Focus rounds:** pop-ups are held back while a focus round runs, and the island nudges you back if a distracting app you listed comes to the front.
+  - **Daily limit:** opt-in. The distracting apps share a time budget for the day; once it's used up, the island says so while one of them is in front.
   - **Breaks:** opt-in reminders to rest your eyes (20-20-20 rule: every 20 minutes, look 20 feet away for 20 seconds) and to stretch.
   - **Daily summary:** opt-in. Screen time, top app, focus, water and meetings, once a day.
 - **Updates itself** from this repository's GitHub Releases (see [RELEASING.md](RELEASING.md)).
