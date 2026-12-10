@@ -135,24 +135,24 @@ public partial class IslandWindow
 
     bool SitesWatched => _s.ScreenTimeEnabled && _s.DistractingSites.Count > 0;
 
-    /// <summary>Counts the site in front up to now and looks again at what the window in front shows.</summary>
-    void TrackSite(IntPtr fg)
+    /// <summary>
+    /// Counts the site in front up to now and looks again at what the window in front shows.
+    /// True when a listed site has just come to the front.
+    /// </summary>
+    bool TrackSite(IntPtr fg)
     {
         var now = DateTime.Now;
         FlushSite(now);
         if (fg != IntPtr.Zero && ForegroundWatcher.IsOwnWindow(fg))
         {
-            return; // IslandX's own windows: the browser behind is still "in front".
+            return false; // IslandX's own windows: the browser behind is still "in front".
         }
         string? site = SitesWatched && !_locked && fg != IntPtr.Zero
             ? SiteMatch.Find(ForegroundWatcher.ProcessName(fg), ForegroundWatcher.Title(fg), _s.DistractingSites)
             : null;
         bool arrived = site is not null && site != _siteNow;
         (_siteNow, _siteSince) = (site, now);
-        if (arrived)
-        {
-            CheckDistraction(fg); // A tab switch inside the browser: the same nudge as an app.
-        }
+        return arrived;
     }
 
     void FlushSite(DateTime now)

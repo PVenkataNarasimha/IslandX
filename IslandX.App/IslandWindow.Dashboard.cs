@@ -406,7 +406,7 @@ public partial class IslandWindow
     void TrackForeground(IntPtr fg)
     {
         FlushScreenTime();
-        TrackSite(fg);
+        TrackSite(fg); // Its nudge, if any, follows from OnForegroundChanged, with the app's.
         _screenApp = null;
         if (!_s.ScreenTimeEnabled || _locked || fg == IntPtr.Zero || ForegroundWatcher.IsShellWindow(fg))
         {
