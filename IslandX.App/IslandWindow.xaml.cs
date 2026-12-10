@@ -287,7 +287,7 @@ public partial class IslandWindow : Window
         if (!_isExpanded || !_pinned)
         {
             var meeting = CountdownShown; // Read before opening: opening pauses the activity.
-            bool summary = SummaryShown;
+            bool summary = SummaryOnIsland;
             Expand(pinned: true, dashboard: true); // Opens it, or turns a hover preview into the dashboard.
             if (meeting is not null)
             {
@@ -536,6 +536,10 @@ public partial class IslandWindow : Window
         {
             _registeredVisibility = _s.VisibilityHotkey;
             RegisterHotkey(HotkeyVisibilityId, _s.VisibilityHotkey);
+        }
+        if (_s.CaptureSelection && _s.CaptureHotkey.Length > 0)
+        {
+            SelectedText.WarmUp();
         }
         if (_registeredCapture != _s.CaptureHotkey)
         {
