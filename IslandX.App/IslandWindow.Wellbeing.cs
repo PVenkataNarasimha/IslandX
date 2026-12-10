@@ -169,4 +169,67 @@ public partial class IslandWindow
     bool SummaryShown => ShowingActivity && _activities.Current?.Kind is "summary" or "weeksummary";
 
     void StopWellbeing() => _wellbeingTimer.Stop();
+
+    // Morning briefing
+
+    bool _briefingLoading;
+
+    /// <summary>At start-up and at each unlock: the day ahead, once a morning (opt-in), after the greeting.</summary>
+    async void ShowBriefingIfDue()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        if (!_s.MorningBriefing || _briefingLoading || !IsVisible || _locked
+            || !MorningBriefing.IsDue(DateTime.Now, _today.For(today).BriefingShown))
+        {
+            return;
+        }
+        _briefingLoading = true;
+        try
+        {
+            int? meetings = null;
+            DateTimeOffset? first = null;
+            if (AppPackage.IsPackaged && _s.CalendarEnabled)
+            {
+                try
+                {
+                    var now = DateTimeOffset.Now;
+                    var events = await CalendarReader.GetAsync(new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue)), TimeSpan.FromDays(1));
+                    var ahead = events.Where(e => !e.AllDay && e.Start.LocalDateTime.Date == now.LocalDateTime.Date && e.End > now)
+                        .OrderBy(e => e.Start).ToList();
+                    meetings = ahead.Count;
+                    first = ahead.FirstOrDefault()?.Start;
+                }
+                catch (Exception e) when (e is InvalidOperationException or COMException or UnauthorizedAccessException)
+                {
+                    meetings = null; // The calendar can't be read now: leave meetings out.
+                }
+            }
+            if (_s.WeatherEnabled && _s.WeatherCity.Length > 0)
+            {
+                await Task.WhenAny(RefreshWeatherAsync(), Task.Delay(TimeSpan.FromSeconds(6))); // Slow network: go without.
+            }
+            var weather = _s.WeatherEnabled && _weatherError is null ? _weather : null;
+            string? text = MorningBriefing.Compose(meetings, first, weather?.Temperature, weather?.Description);
+            if (text is null || _today.For(today).BriefingShown)
+            {
+                return; // Nothing to say (calendar and weather both off), or already shown meanwhile.
+            }
+            _today.BriefingShown = true;
+            Save(TodayPath, _today);
+            PushActivity(new IslandActivity
+            {
+                Kind = "briefing",
+                Priority = 1, // Like the greeting: waits for it to finish.
+                Title = "Today",
+                Value = text,
+                Glyph = "\uE787",
+                Duration = TimeSpan.FromSeconds(10),
+                DismissOnOpen = true,
+            });
+        }
+        finally
+        {
+            _briefingLoading = false;
+        }
+    }
 }

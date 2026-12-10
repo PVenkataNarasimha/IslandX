@@ -66,6 +66,9 @@ public sealed class TodayLog
     /// <summary>Today's weekly summary was shown (Sundays).</summary>
     public bool WeekSummaryShown { get; set; }
 
+    /// <summary>Today's morning briefing was shown.</summary>
+    public bool BriefingShown { get; set; }
+
     /// <summary>Focus minutes of each of the last 7 days, for the weekly summary.</summary>
     public Dictionary<DateOnly, int> FocusWeek { get; set; } = [];
 
@@ -74,7 +77,7 @@ public sealed class TodayLog
     {
         if (Date != today)
         {
-            (Date, FocusRounds, FocusMinutes, SummaryShown, WeekSummaryShown) = (today, 0, 0, false, false);
+            (Date, FocusRounds, FocusMinutes, SummaryShown, WeekSummaryShown, BriefingShown) = (today, 0, 0, false, false, false);
         }
         FocusRounds = Math.Clamp(FocusRounds, 0, 1000);
         FocusMinutes = Math.Clamp(FocusMinutes, 0, 24 * 60);
@@ -173,4 +176,34 @@ public static class DailySummary
     }
 
     static string Clip(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+}
+
+/// <summary>The morning briefing: the first time the PC is used in the morning, the day ahead in one line.</summary>
+public static class MorningBriefing
+{
+    /// <summary>Mornings only (4:00 to noon), once a day.</summary>
+    public static bool IsDue(DateTime now, bool shownToday) => !shownToday && now.Hour is >= 4 and < 12;
+
+    /// <summary>
+    /// "3 meetings, first at 10:00 · 28°, partly cloudy". Null <paramref name="meetings"/>: the calendar isn't read;
+    /// null <paramref name="temperature"/>: no weather. Null when there is nothing to say.
+    /// </summary>
+    public static string? Compose(int? meetings, DateTimeOffset? firstAt, double? temperature, string? weather, IFormatProvider? culture = null)
+    {
+        var parts = new List<string>();
+        if (meetings is { } n)
+        {
+            parts.Add(n switch
+            {
+                0 => "No meetings today",
+                _ => $"{n} {(n == 1 ? "meeting" : "meetings")}{(firstAt is { } f ? $", first at {f.ToLocalTime().ToString("t", culture ?? System.Globalization.CultureInfo.CurrentCulture)}" : "")}",
+            });
+        }
+        if (temperature is { } t)
+        {
+            string w = string.IsNullOrWhiteSpace(weather) ? "" : ", " + weather.Trim().ToLower(System.Globalization.CultureInfo.CurrentCulture);
+            parts.Add($"{Math.Round(t)}°{w}");
+        }
+        return parts.Count > 0 ? string.Join(" · ", parts) : null;
+    }
 }

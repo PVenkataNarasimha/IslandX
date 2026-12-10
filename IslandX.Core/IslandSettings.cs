@@ -227,6 +227,9 @@ public sealed class IslandSettings
     /// <summary>Opt-in: once a day the island sums up the day (screen time, focus, water, meetings).</summary>
     public bool DailySummary { get; set; }
 
+    /// <summary>Opt-in: the first time the PC is used in the morning, the day ahead (meetings, weather) on the island.</summary>
+    public bool MorningBriefing { get; set; }
+
     /// <summary>With the daily summary on: on Sundays a summary of the week follows it.</summary>
     public bool WeeklySummary { get; set; } = true;
 
