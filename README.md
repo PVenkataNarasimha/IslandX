@@ -9,6 +9,12 @@ Standalone: no Windhawk or other modding tools.
 - **Control Center**: switches that act directly (Wi-Fi with a network list, Bluetooth,
   IslandX Focus, display mode and refresh rate), sliders for volume, microphone and
   brightness, and shortcuts to Windows pages for what Windows gives apps no switch for.
+- **Productivity on the island**:
+  - **Meetings:** a countdown to your next meeting ("In 4 min · Teams"). Click the island for its Join button (Teams, Zoom, Meet, Webex).
+  - **Quick notes:** Ctrl+Alt+N opens a new note from any app.
+  - **Focus rounds:** pop-ups are held back while a focus round runs, and the island nudges you back if a distracting app you listed comes to the front.
+  - **Breaks:** opt-in reminders to rest your eyes (20-20-20 rule: every 20 minutes, look 20 feet away for 20 seconds) and to stretch.
+  - **Daily summary:** opt-in. Screen time, top app, focus, water and meetings, once a day.
 - **Updates itself** from this repository's GitHub Releases (see [RELEASING.md](RELEASING.md)).
 
 ## Install
@@ -26,6 +32,8 @@ app. Later versions install themselves (Settings > Updates).
 | Right-click the island or the tray icon | Menu: open/close, hide/show, Settings, Exit |
 | Ctrl+Alt+I | Open or close (configurable) |
 | Ctrl+Alt+Shift+I | Hide or show (configurable) |
+| Ctrl+Alt+N | A new note, ready to type; Esc closes it, and an empty one isn't kept (configurable) |
+| Click the island during a meeting countdown | That meeting's details, with a Join button |
 | Start IslandX again | Opens the Settings window of the running instance |
 
 Settings: `%LOCALAPPDATA%\IslandX\settings.json`, applied live when saved. Errors go to
