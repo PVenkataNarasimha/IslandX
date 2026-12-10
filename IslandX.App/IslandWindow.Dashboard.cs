@@ -30,6 +30,7 @@ public partial class IslandWindow
     bool _focusWasShown;
     readonly DispatcherTimer _notesSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };
     readonly FocusTimer _focus = new();
+    readonly FocusGuard _guard = new();
     readonly ClipboardHistory _clips = new();
     readonly Dictionary<string, string> _appNames = [];
     readonly Dictionary<string, ImageSource?> _appIcons = [];
@@ -281,6 +282,10 @@ public partial class IslandWindow
     {
         _focusEndTimer.Stop();
         var now = DateTimeOffset.Now;
+        if (!_focus.HasStarted)
+        {
+            _guard.Reset(); // Reset, or another mode: a new round counts from zero.
+        }
         if (_focus.Remaining(now) is { } left)
         {
             _focusEndTimer.Interval = left + TimeSpan.FromMilliseconds(30);
@@ -340,7 +345,14 @@ public partial class IslandWindow
             return;
         }
         bool pomodoro = _focus.Mode == FocusMode.Pomodoro;
+        bool roundDone = pomodoro && !_focus.OnBreak;
         string title = !pomodoro ? "Timer done" : _focus.OnBreak ? "Break over" : "Focus session done";
+        string next = pomodoro ? (_focus.OnBreak ? $"Focus {_s.FocusMinutes} min" : $"Break {_s.BreakMinutes} min") : "";
+        if (roundDone && _s.DistractingApps.Count > 0)
+        {
+            next = FocusGuard.Summary(_guard.Distractions); // How the round went, when apps are being watched.
+        }
+        _guard.Reset();
         _focus.Finish(now, FocusLength(FocusMode.Pomodoro), TimeSpan.FromMinutes(_s.BreakMinutes));
         ArmFocus();
         System.Media.SystemSounds.Asterisk.Play();
@@ -349,11 +361,38 @@ public partial class IslandWindow
             Kind = "focus",
             Priority = 3,
             Title = title,
-            Value = pomodoro ? (_focus.OnBreak ? $"Break {_s.BreakMinutes} min" : $"Focus {_s.FocusMinutes} min") : "",
+            Value = next,
             Glyph = "",
             Tone = ActivityTone.Good,
             Duration = TimeSpan.FromSeconds(6),
         });
+    }
+
+    /// <summary>A Pomodoro focus round is running (not a break, not paused).</summary>
+    bool Focusing => _focus.Mode == FocusMode.Pomodoro && !_focus.OnBreak && _focus.IsRunning;
+
+    /// <summary>A window came to the front: during a focus round, a distracting app gets a nudge.</summary>
+    void CheckDistraction(IntPtr fg)
+    {
+        if (_s.DistractingApps.Count == 0 || !Focusing)
+        {
+            return;
+        }
+        var now = DateTimeOffset.Now;
+        if (_guard.OnForeground(ForegroundWatcher.ProcessName(fg), _s.DistractingApps, focusing: true, now))
+        {
+            PushActivity(new IslandActivity
+            {
+                Kind = "distraction",
+                Priority = 3,
+                Title = "Back to focus?",
+                Value = $"{FocusTimer.Format(_focus.Shown(now))} left",
+                Glyph = "",
+                Tone = ActivityTone.Bad,
+                Duration = TimeSpan.FromSeconds(4),
+                DismissOnOpen = true,
+            });
+        }
     }
 
     // Screen time: the app in front, counted between foreground changes.
