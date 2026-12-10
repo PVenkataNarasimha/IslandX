@@ -105,7 +105,8 @@ public static partial class CalendarReader
             Subject = TestSubject,
             StartTime = start,
             Duration = TimeSpan.FromMinutes(10),
-            Details = "Added by IslandX to check that it can read your calendar and remind you. Remove it in IslandX Settings > Calendar.",
+            Location = "https://meet.google.com/", // Shows the Join button; opens Meet's home page, no meeting.
+            Details ="Added by IslandX to check that it can read your calendar and remind you. Remove it in IslandX Settings > Calendar.",
         });
     }
 
