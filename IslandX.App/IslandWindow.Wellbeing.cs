@@ -55,7 +55,8 @@ public partial class IslandWindow
                 ShowBreak(due);
             }
         }
-        if (_s.DailySummary && !_locked && !_summaryLoading
+        // Not while the island is hidden (a full-screen app, or hidden by hand): it waits, rather than counting as shown.
+        if (_s.DailySummary && IsVisible && !_locked && !_summaryLoading
             && DailySummary.IsDue(_s.DailySummaryHour, now.LocalDateTime, _today.For(DateOnly.FromDateTime(now.LocalDateTime)).SummaryShown))
         {
             ShowDailySummary();
