@@ -22,7 +22,22 @@ public static class ThemePresets
         LiquidGlass(),
         // Glossy: deep violet with a strong shine and a soft glow around the edge.
         Glow(Make("Aurora", "#FF0B1020", "#FF1D1038", "#FFFFFFFF", "#B3D9E2FF", "#FF5EF0C8", sheen: 55), "#FF7A5CFF"),
+        Glossy(),
     ];
+
+    /// <summary>
+    /// Apple-style frosted gloss, after the glass panels in Loop: a slate body lit from the
+    /// top-left corner, partly see-through, with the strongest shine of any theme and a teal accent.
+    /// </summary>
+    static IslandTheme Glossy()
+    {
+        var t = Make("Glossy", "#FF343843", "#FF1A1E28", "#FFF5F6FA", "#C7B3B8C6", "#FF4FC3B0", sheen: 85);
+        t.GradientAngle = 45; // Top-left to bottom-right, like light falling across a curved surface.
+        t.BackgroundOpacity = 82;
+        t.ShadowOpacity = 40;
+        t.ShadowBlur = 24;
+        return t;
+    }
 
     static IslandTheme LiquidGlass()
     {

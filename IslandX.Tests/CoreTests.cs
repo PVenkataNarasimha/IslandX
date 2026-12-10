@@ -143,7 +143,8 @@ public class ThemeTests
     public void Presets_AreAllValid_AndDistinct()
     {
         var presets = ThemePresets.All();
-        Assert.Equal(7, presets.Count);
+        Assert.Equal(8, presets.Count);
+        Assert.Contains(presets, p => p.Name == "Glossy" && p.GlassSheen > 80 && p.BackgroundOpacity < 100);
         Assert.Contains(presets, p => p.Name == "Liquid Glass" && p.BackgroundOpacity < 100); // The see-through one.
         // One size and shape for all, so switching theme never moves anything.
         Assert.Single(presets.Select(p => (p.CompactWidth, p.CompactHeight, p.ExpandedWidth, p.ExpandedHeight, p.ExpandedCornerRadius)).Distinct());
