@@ -591,14 +591,14 @@ public partial class IslandWindow
     {
         var d = View.Dashboard;
         var note = new Note { Text = text, Updated = DateTimeOffset.Now };
-        if (NoteReminder.Sync(note, DateTime.Now))
-        {
-            UpdateNoteReminderTimer();
-        }
         _notes.Notes.Insert(0, note);
         if (_notes.Notes.Count > NotesFile.MaxNotes)
         {
             _notes.Notes.RemoveAt(_notes.Notes.Count - 1);
+        }
+        if (NoteReminder.Sync(note, DateTime.Now))
+        {
+            UpdateNoteReminderTimer(); // After the insert: the timer runs only for reminders in the list.
         }
         d.ShowPage(DashPage.Notes);
         d.SetNotes(SortedNotes(), note, DateTimeOffset.Now, focusEditor: true);
@@ -640,6 +640,10 @@ public partial class IslandWindow
             {
                 open.Text = selected + "\n";
                 open.Updated = DateTimeOffset.Now;
+                if (NoteReminder.Sync(open, DateTime.Now))
+                {
+                    UpdateNoteReminderTimer();
+                }
                 ScheduleNotesSave();
             }
             View.Dashboard.ShowPage(DashPage.Notes); // Pressed again: the empty capture is still there.

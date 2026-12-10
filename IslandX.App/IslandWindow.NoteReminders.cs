@@ -47,9 +47,11 @@ public partial class IslandWindow
 
     void ShowDueNoteReminders()
     {
-        if (!IsVisible || _locked)
+        if (!IsVisible || _locked || _isExpanded)
         {
-            return; // They wait until the island can show them.
+            // They wait until the island can show them. While it is open an activity only queues,
+            // and one queued longer than ActivityQueue.MaxWaitMs is dropped: the reminder would be lost.
+            return;
         }
         var now = DateTime.Now;
         var due = _notes.Notes.SelectMany(n => NoteReminder.Due(n, now)).OrderBy(d => d.State.At).ToList();
