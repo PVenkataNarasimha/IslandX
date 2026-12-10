@@ -57,7 +57,8 @@ public sealed partial record NoteReminder(DateTime At, string Text)
             {
                 return null;
             }
-            at = now + (m.Groups["u"].Value.StartsWith('h') ? TimeSpan.FromHours(n) : TimeSpan.FromMinutes(n));
+            bool hours = m.Groups["u"].Value.StartsWith("h", StringComparison.OrdinalIgnoreCase); // "2 Hours" too.
+            at = now + (hours ? TimeSpan.FromHours(n) : TimeSpan.FromMinutes(n));
         }
         else
         {

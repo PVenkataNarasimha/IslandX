@@ -232,12 +232,7 @@ public partial class IslandWindow
         {
             _dashTimer.Stop();
             View.Dashboard.EndEditing();
-            if (_captureNote is { } captured && string.IsNullOrWhiteSpace(captured.Text))
-            {
-                _notes.Notes.Remove(captured); // A quick capture closed without typing: nothing to keep.
-                ScheduleNotesSave();
-            }
-            _captureNote = null;
+            DropEmptyCapture();
             if (_notesSaveTimer.IsEnabled)
             {
                 SaveNotes();
@@ -658,6 +653,17 @@ public partial class IslandWindow
 
     bool _capturing;
 
+    /// <summary>The quick note is done with: kept if anything was written in it.</summary>
+    void DropEmptyCapture()
+    {
+        if (_captureNote is { } captured && string.IsNullOrWhiteSpace(captured.Text))
+        {
+            _notes.Notes.Remove(captured); // A quick capture closed without typing: nothing to keep.
+            ScheduleNotesSave();
+        }
+        _captureNote = null;
+    }
+
     /// <summary>While IslandX copies the selection itself, the clipboard change isn't the user's: no "Copied", no history.</summary>
     long _ignoreClipboardUntil;
 
@@ -768,6 +774,7 @@ public partial class IslandWindow
         }
         FlushScreenTime();
         SaveScreenTime();
+        DropEmptyCapture(); // IslandX closed with the quick note still open.
         if (_notesSaveTimer.IsEnabled)
         {
             SaveNotes();

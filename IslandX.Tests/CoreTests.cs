@@ -1647,6 +1647,8 @@ public class NoteReminderTests
     [InlineData("remind in 20 min tea", 20, "tea")]
     [InlineData("remind me in 2 hours stretch", 120, "stretch")]
     [InlineData("remind in 5m", 5, "Reminder")]
+    [InlineData("Remind in 2 Hours stretch", 120, "stretch")]
+    [InlineData("remind in 1 H water", 60, "water")]
     public void Parse_RelativeTimes(string line, int minutes, string text)
     {
         var r = NoteReminder.Parse(line, Now);
