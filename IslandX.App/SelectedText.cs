@@ -141,9 +141,12 @@ static class SelectedText
                 return ""; // Something that couldn't be put back.
             }
         }
-        catch (ExternalException)
+        catch (Exception)
         {
-            return ""; // The clipboard is busy.
+            // The clipboard is busy, or the app that filled it failed to hand its data over. Its data object is that
+            // app's code and can fail in any way (E_NOTIMPL arrives as NotImplementedException). What can't be read
+            // can't be put back: no copy.
+            return "";
         }
 
         uint before = NativeMethods.GetClipboardSequenceNumber();
@@ -167,6 +170,13 @@ static class SelectedText
         try
         {
             copied = Clipboard.ContainsText() ? Clipboard.GetText() : "";
+        }
+        catch (Exception)
+        {
+            // Busy, or the copying app's own failure, of any type as above: no text. The clipboard still goes back.
+        }
+        try
+        {
             owner.IgnoreClipboardFor(TimeSpan.FromSeconds(2));
             if (previous.GetFormats(autoConvert: false).Length == 0)
             {
