@@ -15,6 +15,9 @@ public partial class DashboardView
     /// <summary>The view or its dates changed: the window reads <see cref="CalendarRange"/> again.</summary>
     public event Action? CalendarRangeChanged;
 
+    /// <summary>A Join button: open this online meeting link.</summary>
+    public event Action<Uri>? MeetingJoinRequested;
+
     CalendarView _calView = CalendarView.Day;
     DateOnly _calAnchor = DateOnly.FromDateTime(DateTime.Today);
     CalendarEvent? _calDetail;
@@ -126,6 +129,12 @@ public partial class DashboardView
                 Width = 70, FontSize = 12, Foreground = _text, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center,
             };
             DockPanel.SetDock(when, Dock.Left);
+            if (now < e.End && JoinButton(e, 24) is { } join)
+            {
+                join.Margin = new Thickness(6, 0, 0, 0);
+                DockPanel.SetDock(join, Dock.Right);
+                row.Children.Add(join);
+            }
             var text = new StackPanel();
             text.Children.Add(new TextBlock { Text = e.Subject, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = _text, TextTrimming = TextTrimming.CharacterEllipsis });
             string sub = string.Join(" · ", new[] { e.Location, e.Calendar }.Where(s => s.Length > 0));
@@ -229,12 +238,47 @@ public partial class DashboardView
         RenderCalendar();
     }
 
+    /// <summary>Opens the Calendar page on one event (from the island's meeting countdown).</summary>
+    public void ShowEvent(CalendarEvent e)
+    {
+        (_calView, _calAnchor, _calDetail) = (CalendarView.Day, DateOnly.FromDateTime(e.Start.LocalDateTime), e);
+        ShowPage(DashPage.Calendar);
+        RenderCalendar();
+        CalendarRangeChanged?.Invoke();
+    }
+
+    /// <summary>"Join Teams" for an event with an online meeting link; null when it has none.</summary>
+    Button? JoinButton(CalendarEvent e, double height)
+    {
+        if (MeetingLink.Find(e) is not { } link)
+        {
+            return null;
+        }
+        var button = new Button
+        {
+            Style = (Style)Resources["PillButton"], Height = height, Padding = new Thickness(10, 0, 10, 0), FontSize = 11.5,
+            Content = $"Join {link.Service}", ToolTip = link.Uri.Host, VerticalAlignment = VerticalAlignment.Center,
+        };
+        button.Click += (_, args) =>
+        {
+            args.Handled = true;
+            MeetingJoinRequested?.Invoke(link.Uri);
+        };
+        return button;
+    }
+
     void RenderDetails(CalendarEvent e)
     {
         var p = CalDetailsPanel;
         p.Children.Clear();
         p.Children.Add(new TextBlock { Text = e.Subject, FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = _text, TextWrapping = TextWrapping.Wrap });
         p.Children.Add(new TextBlock { Text = $"{e.Start.LocalDateTime:dddd d MMMM} · {e.Range()}", FontSize = 12.5, Foreground = _text, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap });
+        if (JoinButton(e, 28) is { } join)
+        {
+            join.HorizontalAlignment = HorizontalAlignment.Left;
+            join.Margin = new Thickness(0, 8, 0, 2);
+            p.Children.Add(join);
+        }
         foreach (var (glyph, value) in new[] { ("", e.Location), ("", e.Calendar) })
         {
             if (value.Length == 0)

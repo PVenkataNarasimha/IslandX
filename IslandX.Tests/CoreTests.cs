@@ -765,6 +765,61 @@ public class CalendarGridTests
         Assert.Equal("lunch", next!.Value.Event.Subject);
         Assert.Equal(now, next.Value.At); // Already inside the lead time: at once.
     }
+
+    [Fact]
+    public void Countdown_FromLeadUntilShortlyAfterStart_UpcomingFirst()
+    {
+        var lead = TimeSpan.FromMinutes(10);
+        var standup = At("standup", 7, 10, 0.5);
+        var events = new[] { At("all day", 7, 0, 24, true), At("started", 7, 8, 2), standup };
+        var ten = new DateTimeOffset(2026, 12, 7, 10, 0, 0, Offset);
+        Assert.Null(CalendarGrid.Countdown(events, ten.AddMinutes(-11), lead)); // Too early; "started" began long ago.
+        Assert.Equal(standup, CalendarGrid.Countdown(events, ten.AddMinutes(-10), lead));
+        Assert.Equal(standup, CalendarGrid.Countdown(events, ten.AddMinutes(1), lead));
+        Assert.Null(CalendarGrid.Countdown(events, ten + CalendarGrid.CountdownAfterStart, lead));
+
+        var next = At("next", 7, 10, 1);
+        var justStarted = new CalendarEvent("just started", ten.AddMinutes(-1), TimeSpan.FromHours(1), false, "");
+        Assert.Equal(next, CalendarGrid.Countdown([justStarted, next], ten.AddSeconds(-30), lead)); // Upcoming wins.
+        var short1 = new CalendarEvent("one minute", ten, TimeSpan.FromMinutes(1), false, "");
+        Assert.Null(CalendarGrid.Countdown([short1], ten.AddMinutes(1), lead)); // Ended.
+    }
+}
+
+public class MeetingLinkTests
+{
+    static CalendarEvent Event(string location, string details) =>
+        new("Meeting", DateTimeOffset.Now, TimeSpan.FromHours(1), false, location, details);
+
+    [Theory]
+    [InlineData("Join: https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc/0?context=x.", "Teams", "https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc/0?context=x")]
+    [InlineData("https://us02web.zoom.us/j/123456789?pwd=abc)", "Zoom", "https://us02web.zoom.us/j/123456789?pwd=abc")]
+    [InlineData("<https://meet.google.com/abc-defg-hij>", "Meet", "https://meet.google.com/abc-defg-hij")]
+    [InlineData("Link: https://acme.webex.com/meet/sam", "Webex", "https://acme.webex.com/meet/sam")]
+    public void Finds_KnownServices(string text, string service, string url)
+    {
+        var link = MeetingLink.Find(text);
+        Assert.NotNull(link);
+        Assert.Equal(service, link.Service);
+        Assert.Equal(new Uri(url), link.Uri);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Room 4B")]
+    [InlineData("http://meet.google.com/abc-defg-hij")] // Not https.
+    [InlineData("https://zoom.us.evil.example/j/1")] // Lookalike host.
+    [InlineData("https://notzoom.us/j/1")]
+    [InlineData("https://example.com/?u=https://zoom.us/j/1")] // Only the outer link counts... and it isn't a meeting.
+    public void Ignores_OtherText(string text) => Assert.Null(MeetingLink.Find(text));
+
+    [Fact]
+    public void Location_BeforeNotes()
+    {
+        var e = Event("https://meet.google.com/aaa-bbbb-ccc", "Or dial in: https://zoom.us/j/1");
+        Assert.Equal("Meet", MeetingLink.Find(e)!.Service);
+        Assert.Equal("Zoom", MeetingLink.Find(Event("Room 4B", "Or dial in: https://zoom.us/j/1"))!.Service);
+    }
 }
 
 public class MigrationTests
