@@ -27,6 +27,17 @@ static class SelectedText
         "datagrip64.exe", "studio64.exe",
     };
 
+    /// <summary>
+    /// Clipboard formats that can be read and put back exactly: text, formatted text and the browser's own
+    /// notes. With anything else there (a picture, files, a spreadsheet's cells) the copy isn't tried, since
+    /// putting the clipboard back would lose it.
+    /// </summary>
+    static readonly HashSet<string> Restorable = new(StringComparer.Ordinal)
+    {
+        DataFormats.UnicodeText, DataFormats.Text, DataFormats.OemText, DataFormats.Locale, DataFormats.Html, DataFormats.Rtf,
+        "Chromium internal source URL", "Chromium internal source RFH token", "Chromium Web Custom MIME Data Format",
+    };
+
     static bool _warm;
 
     /// <summary>
@@ -113,25 +124,18 @@ static class SelectedText
         {
             return "";
         }
-        string? previous;
+        DataObject? previous;
         try
         {
-            if (Clipboard.ContainsText())
+            previous = Snapshot();
+            if (previous is null)
             {
-                previous = Clipboard.GetText();
-            }
-            else if (NativeMethods.CountClipboardFormats() == 0)
-            {
-                previous = null;
-            }
-            else
-            {
-                return ""; // A picture or files: copying over them couldn't be undone.
+                return ""; // Something that couldn't be put back.
             }
         }
         catch (ExternalException)
         {
-            return "";
+            return ""; // The clipboard is busy.
         }
 
         uint before = NativeMethods.GetClipboardSequenceNumber();
@@ -156,13 +160,13 @@ static class SelectedText
         {
             copied = Clipboard.ContainsText() ? Clipboard.GetText() : "";
             owner.IgnoreClipboardFor(TimeSpan.FromSeconds(2));
-            if (previous is null)
+            if (previous.GetFormats(autoConvert: false).Length == 0)
             {
-                Clipboard.Clear();
+                Clipboard.Clear(); // It was empty.
             }
             else
             {
-                Clipboard.SetText(previous); // As it was.
+                Clipboard.SetDataObject(previous, copy: true); // As it was, every format.
             }
         }
         catch (ExternalException)
@@ -170,6 +174,29 @@ static class SelectedText
             // The clipboard is busy: keep what was read.
         }
         return copied;
+    }
+
+    /// <summary>A copy of what the clipboard holds (empty if nothing), or null if it holds something that can't be put back.</summary>
+    static DataObject? Snapshot()
+    {
+        var saved = new DataObject();
+        if (NativeMethods.CountClipboardFormats() == 0 || Clipboard.GetDataObject() is not { } data)
+        {
+            return saved;
+        }
+        string[] formats = data.GetFormats(autoConvert: false);
+        if (formats.Length == 0 || !formats.All(Restorable.Contains))
+        {
+            return null;
+        }
+        foreach (string format in formats)
+        {
+            if (data.GetData(format, autoConvert: false) is { } value)
+            {
+                saved.SetData(format, value, autoConvert: false);
+            }
+        }
+        return saved;
     }
 
     static bool AnyKeyDown()
