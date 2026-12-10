@@ -7,8 +7,8 @@ using IslandX.Services;
 namespace IslandX.App;
 
 /// <summary>
-/// Break reminders (rest the eyes, stretch) after unbroken use, and the end-of-day summary.
-/// One timer every 15 seconds, only while either is on.
+/// Break reminders (rest the eyes, stretch) after unbroken use, the end-of-day summary, and the
+/// distracting apps' daily limit while one stays in front. One timer every 15 seconds, only while any is on.
 /// </summary>
 public partial class IslandWindow
 {
@@ -32,7 +32,7 @@ public partial class IslandWindow
         {
             _breaks.Reset();
         }
-        if (_s.BreakReminders || _s.DailySummary)
+        if (_s.BreakReminders || _s.DailySummary || AppLimitOn)
         {
             _wellbeingTimer.Start();
         }
@@ -54,6 +54,11 @@ public partial class IslandWindow
             {
                 ShowBreak(due);
             }
+        }
+        if (AppLimitOn)
+        {
+            FlushScreenTime(); // Count the app in front up to now.
+            CheckAppLimit();
         }
         // Not while the island is hidden (a full-screen app, or hidden by hand): it waits, rather than counting as shown.
         if (_s.DailySummary && IsVisible && !_locked && !_summaryLoading

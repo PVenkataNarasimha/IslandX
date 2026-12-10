@@ -419,6 +419,7 @@ public partial class IslandWindow
         string key = Path.GetFileName(path).ToLowerInvariant();
         _screenApp = (key, AppName(key, path), path);
         _screenSince = DateTime.Now;
+        CheckAppLimit();
     }
 
     void FlushScreenTime()

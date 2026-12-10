@@ -111,3 +111,22 @@ public static class ScreenTimeLimit
     public static bool ShouldAlert(int limitMinutes, double todaySeconds, DateOnly today, DateOnly? alerted) =>
         limitMinutes > 0 && todaySeconds >= limitMinutes * 60.0 && alerted != today;
 }
+
+/// <summary>A daily time budget the distracting apps share.</summary>
+public static class AppLimit
+{
+    /// <summary>The least time between two reminders while the budget is used up.</summary>
+    public static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(5);
+
+    /// <summary>Seconds <paramref name="apps"/> (program file names, e.g. "discord.exe") were in front on <paramref name="today"/>.</summary>
+    public static double Used(ScreenTimeDay day, DateOnly today, IEnumerable<string> apps) =>
+        day.Date != today ? 0 : apps.Distinct().Sum(a => day.Apps.TryGetValue(a, out var u) ? u.Seconds : 0);
+
+    /// <summary>
+    /// True when a limit is set, the app in front (<paramref name="front"/>) is one of <paramref name="apps"/>,
+    /// the budget is used up, and the last reminder was at least <see cref="Cooldown"/> ago.
+    /// </summary>
+    public static bool ShouldRemind(int limitMinutes, string? front, IReadOnlyCollection<string> apps, double usedSeconds, DateTime now, DateTime? lastReminder) =>
+        limitMinutes > 0 && front is not null && apps.Contains(front) && usedSeconds >= limitMinutes * 60.0
+        && (lastReminder is not { } last || now - last >= Cooldown || now < last);
+}
