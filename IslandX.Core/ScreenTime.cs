@@ -201,7 +201,7 @@ public static class SiteMatch
         return null;
     }
 
-    /// <summary>"https://www.YouTube.com/feed" and " YouTube " both become "youtube"; "x.com" stays "x.com" (too short to stand alone).</summary>
+    /// <summary>"https://www.YouTube.com/feed" and " YouTube " both become "youtube", "bbc.co.uk" becomes "bbc"; "x.com" stays "x.com" (too short to stand alone).</summary>
     public static List<string> Normalize(IEnumerable<string?>? sites) =>
         (sites ?? [])
             .Select(s => Name((s ?? "").Trim()))
@@ -225,10 +225,10 @@ public static class SiteMatch
         {
             s = s[..slash];
         }
-        // A domain becomes its name ("youtube.com" > "youtube"), which is what tab titles show,
-        // unless the name is very short and would match ordinary words ("x.com").
+        // A domain becomes its name ("youtube.com" > "youtube", "cnn.com" > "cnn"), which is what tab titles
+        // show, unless the name has one or two letters and would match ordinary words ("x.com", "ok.ru").
         int dot = s.IndexOf('.');
-        if (dot > 0 && !s.Contains(' ') && dot >= 4)
+        if (!s.Contains(' ') && dot >= 3)
         {
             s = s[..dot];
         }
