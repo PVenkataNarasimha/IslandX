@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 using IslandX.Core;
 
 namespace IslandX.App;
@@ -112,18 +111,19 @@ public partial class DashboardView
         NoteTaskList.Children.Clear();
         foreach (var (line, done, label) in tasks.Take(40))
         {
+            var text = new TextBlock
+            {
+                Text = label.Length > 0 ? label : "(empty)",
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 200,
+                TextDecorations = done ? TextDecorations.Strikethrough : null,
+                Opacity = done ? 0.6 : 1,
+            };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush"); // Follows a theme change.
             var box = new CheckBox
             {
                 IsChecked = done,
-                Content = new TextBlock
-                {
-                    Text = label.Length > 0 ? label : "(empty)",
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    MaxWidth = 200,
-                    TextDecorations = done ? TextDecorations.Strikethrough : null,
-                    Foreground = (Brush)FindResource("TextBrush"),
-                    Opacity = done ? 0.6 : 1,
-                },
+                Content = text,
                 Margin = new Thickness(0, 0, 14, 4),
                 Focusable = false,
             };
