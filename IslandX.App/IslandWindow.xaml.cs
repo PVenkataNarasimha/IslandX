@@ -180,6 +180,7 @@ public partial class IslandWindow : Window
         ApplyLive();
         ApplyNotifications();
         ApplyCalendar();
+        ApplyWellbeing();
         ApplyControls();
         UpdateClock(); // The clock format may have changed.
     }
@@ -647,6 +648,22 @@ public partial class IslandWindow : Window
         _zoom = reduced || _s.Motion == MotionPreference.Off ? 0 : 0.06 * _s.AnimationIntensity / 50.0;
     }
 
+    /// <summary>The widest the island gets in any state: the window is sized for it.</summary>
+    double MaxContentWidth()
+    {
+        var t = _s.Theme;
+        double width = Math.Max(IslandView.ActivityWidth(t), t.ExpandedWidth);
+        return _s.DashboardEnabled ? Math.Max(width, DashboardView.DashWidth) : width;
+    }
+
+    /// <summary>The closed island's width for the current activity: the standard width, or wider for a long one, as far as the window allows.</summary>
+    double ActivityTargetWidth()
+    {
+        double width = Math.Clamp(View.ActivityNeededWidth(), IslandView.ActivityWidth(_s.Theme), MaxContentWidth());
+        View.SetActivityWidth(width);
+        return width;
+    }
+
     void UpdateTargets()
     {
         var t = _s.Theme;
@@ -654,7 +671,7 @@ public partial class IslandWindow : Window
         bool dash = _isExpanded && _dashboard;
         _w.Target = dash ? DashboardView.DashWidth
             : _isExpanded ? t.ExpandedWidth
-            : activity ? IslandView.ActivityWidth(t)
+            : activity ? ActivityTargetWidth()
             : MusicShown || FocusShown || _s.IdleStyle == IdleStyle.Clock ? IslandView.MusicCompactWidth(t)
             : t.CompactWidth;
         double compactH = activity ? IslandView.ActivityHeight(t) : t.CompactHeight;
@@ -806,10 +823,9 @@ public partial class IslandWindow : Window
             _monitor = mon;
             // One size for every state: resizing (and so moving) the window mid-animation
             // showed its last frame at the new position for a moment, a 100 px jump.
-            double contentW = Math.Max(IslandView.ActivityWidth(t), t.ExpandedWidth), contentH = Math.Max(IslandView.ActivityHeight(t), t.ExpandedHeight);
+            double contentW = MaxContentWidth(), contentH = Math.Max(IslandView.ActivityHeight(t), t.ExpandedHeight);
             if (_s.DashboardEnabled)
             {
-                contentW = Math.Max(contentW, DashboardView.DashWidth);
                 contentH = Math.Max(contentH, DashboardView.DashHeight);
             }
             double canvasW = contentW + 2 * marginDip;
@@ -859,6 +875,7 @@ public partial class IslandWindow : Window
         StopControls();
         StopNotifications();
         StopLive();
+        StopWellbeing();
         StopAnimation();
         foreach (var timer in new[] { _hoverTimer, _collapseTimer, _clockTimer, _idleTimer, _fullscreenRecheck, _fullscreenPoll, _layoutTimer })
         {

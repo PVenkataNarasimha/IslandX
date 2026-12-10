@@ -832,6 +832,106 @@ public class FocusGuardTests
     }
 }
 
+public class WellbeingTests
+{
+    static readonly DateTimeOffset T0 = new(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
+    static readonly TimeSpan Eye = TimeSpan.FromMinutes(20), Stretch = TimeSpan.FromMinutes(60);
+
+    /// <summary>Ticks every 15 s with the given idle time; returns what came due and when.</summary>
+    static List<(BreakKind Kind, TimeSpan At)> Run(BreakTracker b, TimeSpan from, TimeSpan to, Func<TimeSpan, TimeSpan>? idle = null, TimeSpan? eye = null, TimeSpan? stretch = null)
+    {
+        var due = new List<(BreakKind, TimeSpan)>();
+        for (var t = from; t <= to; t += TimeSpan.FromSeconds(15))
+        {
+            if (b.Update(T0 + t, idle?.Invoke(t) ?? TimeSpan.Zero, false, eye ?? Eye, stretch ?? Stretch) is { } k)
+            {
+                due.Add((k, t));
+            }
+        }
+        return due;
+    }
+
+    [Fact]
+    public void UnbrokenUse_EyeEvery20_StretchAt60()
+    {
+        var due = Run(new BreakTracker(), TimeSpan.Zero, TimeSpan.FromMinutes(61));
+        Assert.Equal(
+        [
+            (BreakKind.Eye, TimeSpan.FromMinutes(20)),
+            (BreakKind.Eye, TimeSpan.FromMinutes(40)),
+            (BreakKind.Stretch, TimeSpan.FromMinutes(60)), // Not an eye break as well.
+        ], due);
+    }
+
+    [Fact]
+    public void TimeAway_StartsTheCountOver()
+    {
+        // Away from 15:00 to 17:00 (idle reaches 2 min): the eye count restarts, the stretch count doesn't.
+        static TimeSpan Idle(TimeSpan t) => t >= TimeSpan.FromMinutes(15) && t < TimeSpan.FromMinutes(17) ? t - TimeSpan.FromMinutes(15) : TimeSpan.Zero;
+        var due = Run(new BreakTracker(), TimeSpan.Zero, TimeSpan.FromMinutes(40), Idle);
+        Assert.Equal([(BreakKind.Eye, TimeSpan.FromMinutes(36) + TimeSpan.FromSeconds(45))], due);
+
+        // Locked (away) resets everything.
+        var b = new BreakTracker();
+        Assert.Null(b.Update(T0, TimeSpan.Zero, false, Eye, Stretch));
+        Assert.Null(b.Update(T0.AddMinutes(19), TimeSpan.Zero, true, Eye, Stretch));
+        Assert.Null(b.Update(T0.AddMinutes(21), TimeSpan.Zero, false, Eye, Stretch));
+        Assert.Equal(BreakKind.Eye, b.Update(T0.AddMinutes(39), TimeSpan.Zero, false, Eye, Stretch));
+    }
+
+    [Fact]
+    public void ZeroInterval_TurnsThatReminderOff()
+    {
+        Assert.Empty(Run(new BreakTracker(), TimeSpan.Zero, TimeSpan.FromHours(2), eye: TimeSpan.Zero, stretch: TimeSpan.Zero));
+        Assert.All(Run(new BreakTracker(), TimeSpan.Zero, TimeSpan.FromHours(2), eye: TimeSpan.Zero), d => Assert.Equal(BreakKind.Stretch, d.Kind));
+    }
+
+    [Fact]
+    public void TodayLog_CountsRounds_NewDayStartsOver()
+    {
+        var day = new DateOnly(2026, 12, 10);
+        var log = new TodayLog();
+        log.AddFocusRound(day, TimeSpan.FromMinutes(25));
+        log.AddFocusRound(day, TimeSpan.FromMinutes(26));
+        log.SummaryShown = true;
+        Assert.Equal((2, 51, true), (log.FocusRounds, log.FocusMinutes, log.SummaryShown));
+        log.For(day.AddDays(1));
+        Assert.Equal((0, 0, false), (log.FocusRounds, log.FocusMinutes, log.SummaryShown));
+        var tampered = new TodayLog { Date = day, FocusRounds = -5, FocusMinutes = 999_999 }.For(day);
+        Assert.Equal((0, 24 * 60), (tampered.FocusRounds, tampered.FocusMinutes));
+    }
+
+    [Fact]
+    public void Summary_DueOnceFromTheHour()
+    {
+        Assert.False(DailySummary.IsDue(18, new DateTime(2026, 12, 10, 17, 59, 0), false));
+        Assert.True(DailySummary.IsDue(18, new DateTime(2026, 12, 10, 18, 0, 0), false));
+        Assert.True(DailySummary.IsDue(18, new DateTime(2026, 12, 10, 22, 30, 0), false)); // PC was off at 18:00.
+        Assert.False(DailySummary.IsDue(18, new DateTime(2026, 12, 10, 19, 0, 0), true));
+    }
+
+    [Fact]
+    public void Summary_Text()
+    {
+        Assert.Equal("5h 12m screen (Visual Studio Code) · 1h 15m focus · 6/8 water · 2 meetings",
+            DailySummary.Compose(5 * 3600 + 12 * 60, "Visual Studio Code", 3, 75, 6, 8, 2));
+        Assert.Equal("25m focus · 1 meeting", DailySummary.Compose(30, null, 1, 25, 0, 8, 1));
+        Assert.Equal("A quiet day", DailySummary.Compose(0, "Code", 0, 0, 0, 8, null));
+        Assert.Equal("12m screen (A very long program nam…)", DailySummary.Compose(720, "A very long program name that goes on", 0, 0, 0, 8, 0));
+    }
+
+    [Fact]
+    public void Settings_AreClamped()
+    {
+        var s = new IslandSettings { EyeBreakMinutes = -1, StretchBreakMinutes = 9999, DailySummaryHour = 30 }.Normalize();
+        Assert.Equal((0, 240, 23), (s.EyeBreakMinutes, s.StretchBreakMinutes, s.DailySummaryHour));
+        var d = new IslandSettings();
+        Assert.False(d.BreakReminders);
+        Assert.False(d.DailySummary);
+        Assert.Equal((20, 60, 18), (d.EyeBreakMinutes, d.StretchBreakMinutes, d.DailySummaryHour));
+    }
+}
+
 public class MeetingLinkTests
 {
     static CalendarEvent Event(string location, string details) =>

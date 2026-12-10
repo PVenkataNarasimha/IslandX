@@ -1,0 +1,141 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows.Threading;
+using IslandX.Core;
+using IslandX.Services;
+
+namespace IslandX.App;
+
+/// <summary>
+/// Break reminders (rest the eyes, stretch) after unbroken use, and the end-of-day summary.
+/// One timer every 15 seconds, only while either is on.
+/// </summary>
+public partial class IslandWindow
+{
+    readonly DispatcherTimer _wellbeingTimer = new() { Interval = TimeSpan.FromSeconds(15) };
+    readonly BreakTracker _breaks = new();
+    TodayLog _today = new();
+    bool _wellbeingWired, _summaryLoading;
+
+    static string TodayPath => Path.Combine(SettingsStore.DefaultDirectory, "today.json");
+
+    /// <summary>From <see cref="Apply"/>: starts or stops the timer after a settings change.</summary>
+    void ApplyWellbeing()
+    {
+        if (!_wellbeingWired)
+        {
+            _wellbeingWired = true;
+            _today = Load<TodayLog>(TodayPath) ?? new TodayLog();
+            _wellbeingTimer.Tick += (_, _) => WellbeingTick();
+        }
+        if (!_s.BreakReminders)
+        {
+            _breaks.Reset();
+        }
+        if (_s.BreakReminders || _s.DailySummary)
+        {
+            _wellbeingTimer.Start();
+        }
+        else
+        {
+            _wellbeingTimer.Stop();
+        }
+    }
+
+    void WellbeingTick()
+    {
+        var now = DateTimeOffset.Now;
+        if (_s.BreakReminders)
+        {
+            // Locked, or a Pomodoro break under way: that is already a break.
+            bool away = _locked || (_focus.Mode == FocusMode.Pomodoro && _focus.OnBreak && _focus.IsRunning);
+            if (_breaks.Update(now, NativeMethods.IdleTime(), away,
+                    TimeSpan.FromMinutes(_s.EyeBreakMinutes), TimeSpan.FromMinutes(_s.StretchBreakMinutes)) is { } due)
+            {
+                ShowBreak(due);
+            }
+        }
+        if (_s.DailySummary && !_locked && !_summaryLoading
+            && DailySummary.IsDue(_s.DailySummaryHour, now.LocalDateTime, _today.For(DateOnly.FromDateTime(now.LocalDateTime)).SummaryShown))
+        {
+            ShowDailySummary();
+        }
+    }
+
+    void ShowBreak(BreakKind kind)
+    {
+        DiagnosticsLog.Set("break-reminder", new DiagResult(DiagState.Working, $"Showed a {(kind == BreakKind.Eye ? "eye break" : "stretch")} reminder at {DateTime.Now:t}."));
+        PushActivity(kind == BreakKind.Eye
+            ? new IslandActivity
+            {
+                Kind = "break",
+                Priority = 2,
+                Title = "Rest your eyes",
+                Value = "Look 20 ft away for 20 s",
+                Glyph = "",
+                Duration = TimeSpan.FromSeconds(20),
+                DismissOnOpen = true,
+            }
+            : new IslandActivity
+            {
+                Kind = "break",
+                Priority = 2,
+                Title = "Time to stretch",
+                Value = (_s.StretchBreakMinutes % 60 == 0 ? $"{_s.StretchBreakMinutes / 60}h" : ScreenTimeDay.Format(_s.StretchBreakMinutes * 60.0)) + " at the screen",
+                Glyph = "",
+                Duration = TimeSpan.FromSeconds(10),
+                DismissOnOpen = true,
+            });
+    }
+
+    /// <summary>A Pomodoro focus round finished: counted for today's summary.</summary>
+    void LogFocusRound(TimeSpan length)
+    {
+        _today.AddFocusRound(DateOnly.FromDateTime(DateTime.Now), length);
+        Save(TodayPath, _today);
+    }
+
+    /// <summary>Today in one line on the island: screen time and top app, focus, water and meetings.</summary>
+    async void ShowDailySummary()
+    {
+        _summaryLoading = true;
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        int? meetings = null;
+        if (AppPackage.IsPackaged && _s.CalendarEnabled)
+        {
+            try
+            {
+                var now = DateTimeOffset.Now;
+                var events = await CalendarReader.GetAsync(new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue)), TimeSpan.FromDays(1));
+                meetings = events.Count(e => !e.AllDay && e.Start.LocalDateTime.Date == now.LocalDateTime.Date && e.End <= now);
+            }
+            catch (Exception e) when (e is InvalidOperationException or COMException or UnauthorizedAccessException)
+            {
+                meetings = null; // The calendar can't be read now: leave meetings out.
+            }
+        }
+        _summaryLoading = false;
+        if (_today.For(today).SummaryShown)
+        {
+            return; // Shown while the calendar was read.
+        }
+        FlushScreenTime(); // Include the app in front right now.
+        bool screen = _s.ScreenTimeEnabled && _screen.Date == today;
+        var log = _today.For(today);
+        log.SummaryShown = true;
+        Save(TodayPath, _today);
+        DiagnosticsLog.Set("daily-summary", new DiagResult(DiagState.Working, $"Showed the daily summary at {DateTime.Now:t}."));
+        PushActivity(new IslandActivity
+        {
+            Kind = "summary",
+            Priority = 2,
+            Title = "Your day",
+            Value = DailySummary.Compose(screen ? _screen.TotalSeconds : 0, screen ? _screen.Top(1).FirstOrDefault()?.Name : null,
+                log.FocusRounds, log.FocusMinutes, _water.Today(today), _s.WaterGoal, meetings),
+            Glyph = "",
+            Duration = TimeSpan.FromSeconds(12),
+        });
+    }
+
+    void StopWellbeing() => _wellbeingTimer.Stop();
+}
