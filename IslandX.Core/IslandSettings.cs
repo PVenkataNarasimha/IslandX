@@ -203,6 +203,12 @@ public sealed class IslandSettings
     /// <summary>Programs (e.g. "youtube.exe") that get a nudge when they come to the front during a focus round.</summary>
     public List<string> DistractingApps { get; set; } = [];
 
+    /// <summary>
+    /// Minutes a day the distracting apps may have together (0 = no limit). Once used up, the island
+    /// says so while one is in front, at most every <see cref="AppLimit.Cooldown"/>. Needs screen time.
+    /// </summary>
+    public int DistractingLimitMinutes { get; set; }
+
     /// <summary>Opt-in: reminders on the island to rest the eyes and to stretch, after unbroken use.</summary>
     public bool BreakReminders { get; set; }
 
@@ -307,6 +313,7 @@ public sealed class IslandSettings
         StretchBreakMinutes = Math.Clamp(StretchBreakMinutes, 0, 240);
         DailySummaryHour = Math.Clamp(DailySummaryHour, 0, 23);
         ScreenTimeLimitMinutes = Math.Clamp(ScreenTimeLimitMinutes, 0, 24 * 60);
+        DistractingLimitMinutes = Math.Clamp(DistractingLimitMinutes, 0, 24 * 60);
         OffsetX = Math.Clamp(OffsetX, -4000, 4000);
         OffsetY = Math.Clamp(OffsetY, 0, 400);
         if (string.IsNullOrWhiteSpace(Monitor)) Monitor = PrimaryMonitor;

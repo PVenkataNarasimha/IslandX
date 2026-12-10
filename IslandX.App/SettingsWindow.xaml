@@ -434,6 +434,9 @@
                                                      Text="{c:Setting DistractingApps, Converter={StaticResource Lines}}"
                                                      AutomationProperties.Name="Distracting apps" />
                                         </c:Row>
+                                        <c:Row Label="Daily limit" Description="Time a day these apps get together, at any time of day; 0 is no limit. Once it's used up, the island says so while one is in front, every 5 minutes. Uses Screen time.">
+                                            <c:SliderInput Minimum="0" Maximum="240" Step="15" Unit="min" AutomationProperties.Name="Daily limit for distracting apps" Value="{c:Setting DistractingLimitMinutes}" />
+                                        </c:Row>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>

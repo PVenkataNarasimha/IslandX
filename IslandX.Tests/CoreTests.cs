@@ -832,6 +832,58 @@ public class FocusGuardTests
     }
 }
 
+public class AppLimitTests
+{
+    static readonly DateTime Noon = new(2026, 3, 10, 12, 0, 0);
+    static readonly string[] Apps = ["discord.exe", "youtube.exe"];
+
+    static ScreenTimeDay Day()
+    {
+        var day = new ScreenTimeDay();
+        day.Add("discord.exe", "Discord", "", Noon.AddMinutes(-40), Noon.AddMinutes(-20));
+        day.Add("code.exe", "Visual Studio Code", "", Noon.AddMinutes(-20), Noon.AddMinutes(-10));
+        day.Add("youtube.exe", "YouTube", "", Noon.AddMinutes(-10), Noon);
+        return day;
+    }
+
+    [Fact]
+    public void Used_SumsOnlyTheListedAppsOfToday()
+    {
+        var today = DateOnly.FromDateTime(Noon);
+        Assert.Equal(30 * 60, AppLimit.Used(Day(), today, Apps), 3);
+        Assert.Equal(30 * 60, AppLimit.Used(Day(), today, ["discord.exe", "youtube.exe", "discord.exe"]), 3); // Counted once.
+        Assert.Equal(0, AppLimit.Used(Day(), today.AddDays(1), Apps)); // Yesterday's file.
+        Assert.Equal(0, AppLimit.Used(Day(), today, ["slack.exe"]));
+    }
+
+    [Fact]
+    public void ShouldRemind_OnlyPastTheLimitWithAListedAppInFront()
+    {
+        Assert.True(AppLimit.ShouldRemind(30, "youtube.exe", Apps, 30 * 60, Noon, null));
+        Assert.False(AppLimit.ShouldRemind(30, "youtube.exe", Apps, 29 * 60, Noon, null)); // Budget left.
+        Assert.False(AppLimit.ShouldRemind(30, "code.exe", Apps, 45 * 60, Noon, null)); // Not a distracting app.
+        Assert.False(AppLimit.ShouldRemind(30, null, Apps, 45 * 60, Noon, null)); // Nothing tracked in front.
+        Assert.False(AppLimit.ShouldRemind(0, "youtube.exe", Apps, 45 * 60, Noon, null)); // No limit.
+    }
+
+    [Fact]
+    public void ShouldRemind_WaitsForTheCooldown()
+    {
+        var last = Noon.AddMinutes(-4);
+        Assert.False(AppLimit.ShouldRemind(30, "discord.exe", Apps, 45 * 60, Noon, last));
+        Assert.True(AppLimit.ShouldRemind(30, "discord.exe", Apps, 45 * 60, last + AppLimit.Cooldown, last));
+        Assert.True(AppLimit.ShouldRemind(30, "discord.exe", Apps, 45 * 60, Noon, Noon.AddHours(1))); // The clock went back.
+    }
+
+    [Fact]
+    public void Limit_IsClampedAndOffByDefault()
+    {
+        Assert.Equal(0, new IslandSettings().DistractingLimitMinutes);
+        Assert.Equal(24 * 60, new IslandSettings { DistractingLimitMinutes = 99999 }.Normalize().DistractingLimitMinutes);
+        Assert.Equal(0, new IslandSettings { DistractingLimitMinutes = -5 }.Normalize().DistractingLimitMinutes);
+    }
+}
+
 public class WellbeingTests
 {
     static readonly DateTimeOffset T0 = new(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);

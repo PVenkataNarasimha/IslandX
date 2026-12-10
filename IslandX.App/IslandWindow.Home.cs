@@ -121,6 +121,43 @@ public partial class IslandWindow
         }
     }
 
+    // The distracting apps' daily limit
+
+    DateTime? _appLimitReminded;
+
+    bool AppLimitOn => _s.ScreenTimeEnabled && _s.DistractingLimitMinutes > 0 && _s.DistractingApps.Count > 0;
+
+    /// <summary>
+    /// After an app came to the front, and every 15 s while the limit is on: reminds while a distracting
+    /// app is in front past the day's budget. Waits while the island is hidden (also at start-up,
+    /// before it shows), so a reminder nobody saw doesn't hold back the next one.
+    /// </summary>
+    void CheckAppLimit()
+    {
+        if (!AppLimitOn || _locked || !IsVisible || _screenApp is not { } app)
+        {
+            return;
+        }
+        var now = DateTime.Now;
+        double used = AppLimit.Used(_screen, DateOnly.FromDateTime(now), _s.DistractingApps);
+        if (!AppLimit.ShouldRemind(_s.DistractingLimitMinutes, app.Key, _s.DistractingApps, used, now, _appLimitReminded))
+        {
+            return;
+        }
+        _appLimitReminded = now;
+        PushActivity(new IslandActivity
+        {
+            Kind = "applimit",
+            Priority = 2,
+            Title = "Daily limit reached",
+            Value = $"{ScreenTimeDay.Format(used)} of {ScreenTimeDay.Format(_s.DistractingLimitMinutes * 60.0)}",
+            Glyph = "",
+            Tone = ActivityTone.Bad,
+            Duration = TimeSpan.FromSeconds(5),
+            DismissOnOpen = true,
+        });
+    }
+
     void ClearWeek()
     {
         _week = new();
