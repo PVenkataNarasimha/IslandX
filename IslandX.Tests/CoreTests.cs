@@ -1825,4 +1825,20 @@ public class SummaryPlusTests
         Assert.True(log.FocusWeek.ContainsKey(day.AddDays(3)));
         Assert.True(new IslandSettings().WeeklySummary);
     }
+
+    [Fact]
+    public void TodayLog_SavesAndLoadsTheWeek()
+    {
+        var log = new TodayLog();
+        var day = new DateOnly(2026, 12, 13);
+        log.AddFocusRound(day.AddDays(-1), TimeSpan.FromMinutes(25));
+        log.AddFocusRound(day, TimeSpan.FromMinutes(50));
+        log.For(day).SummaryShown = true;
+        string json = System.Text.Json.JsonSerializer.Serialize(log, IslandJson.Options);
+        var back = System.Text.Json.JsonSerializer.Deserialize<TodayLog>(json, IslandJson.Options)!;
+        Assert.Equal(25, back.FocusWeek[day.AddDays(-1)]);
+        Assert.Equal(50, back.FocusWeek[day]);
+        Assert.True(back.For(day).SummaryShown);
+        Assert.Contains("\"2026-12-13\"", json);
+    }
 }
