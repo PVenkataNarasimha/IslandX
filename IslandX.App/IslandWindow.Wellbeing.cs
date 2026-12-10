@@ -57,7 +57,13 @@ public partial class IslandWindow
         }
         if (SitesWatched)
         {
-            TrackSite(ForegroundWatcher.Foreground()); // A tab switch doesn't change the window in front.
+            // A tab switch doesn't change the window in front, so it is seen here: the same nudge as an app.
+            // (A site that comes to the front with its window gets it from OnForegroundChanged.)
+            var fg = ForegroundWatcher.Foreground();
+            if (TrackSite(fg))
+            {
+                CheckDistraction(fg);
+            }
         }
         if (AppLimitOn)
         {
