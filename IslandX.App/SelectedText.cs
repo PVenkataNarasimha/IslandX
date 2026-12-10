@@ -27,6 +27,32 @@ static class SelectedText
         "datagrip64.exe", "studio64.exe",
     };
 
+    static bool _warm;
+
+    /// <summary>
+    /// Loads UI Automation in the background once: its first use in a process takes about a second,
+    /// which would otherwise delay the first quick note (or run past the wait and miss the selection).
+    /// </summary>
+    public static void WarmUp()
+    {
+        if (_warm)
+        {
+            return;
+        }
+        _warm = true;
+        Task.Run(() =>
+        {
+            try
+            {
+                _ = AutomationElement.RootElement.Current.ClassName;
+            }
+            catch (Exception e) when (e is ElementNotAvailableException or InvalidOperationException or COMException)
+            {
+                // It loads again on first use.
+            }
+        });
+    }
+
     public static async Task<string> ReadAsync(IslandWindow owner)
     {
         IntPtr fg = ForegroundWatcher.Foreground();
@@ -37,7 +63,7 @@ static class SelectedText
         (string text, bool terminal) = ("", false);
         try
         {
-            (text, terminal) = await Task.Run(FromAutomation).WaitAsync(TimeSpan.FromMilliseconds(800));
+            (text, terminal) = await Task.Run(FromAutomation).WaitAsync(TimeSpan.FromSeconds(2));
         }
         catch (TimeoutException)
         {
