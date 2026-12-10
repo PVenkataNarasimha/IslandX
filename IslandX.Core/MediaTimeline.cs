@@ -74,7 +74,7 @@ public static class MediaApps
         {
             id = id[..^4];
         }
-        id = Path.GetFileName(id);
+        id = WindowsPath.FileName(id);
         if (id.Length >= 8 && id.All(Uri.IsHexDigit))
         {
             return true;
@@ -106,7 +106,7 @@ public static class MediaApps
         {
             id = id[..^4];
         }
-        id = Path.GetFileName(id);
+        id = WindowsPath.FileName(id);
         if (Known.TryGetValue(id, out var name))
         {
             return name;

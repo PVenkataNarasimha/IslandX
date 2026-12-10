@@ -462,7 +462,7 @@ public sealed class IslandSettings
     /// <summary>"Valorant" or " C:\Games\valorant.EXE " both become "valorant.exe".</summary>
     public static List<string> NormalizeAppNames(IEnumerable<string?>? names) =>
         (names ?? [])
-            .Select(n => Path.GetFileName((n ?? "").Trim().Trim('"')).ToLowerInvariant())
+            .Select(n => WindowsPath.FileName((n ?? "").Trim().Trim('"')).ToLowerInvariant())
             .Where(n => n.Length is > 0 and <= 260)
             .Select(n => n.EndsWith(".exe", StringComparison.Ordinal) ? n : n + ".exe")
             .Distinct()
