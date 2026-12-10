@@ -69,6 +69,22 @@ public sealed class ForegroundWatcher : IDisposable
         return new string(cls, 0, n) is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd";
     }
 
+    /// <summary>The window's class name ("ConsoleWindowClass"), or "".</summary>
+    public static string ClassName(IntPtr hwnd)
+    {
+        var cls = new char[256];
+        int n = GetClassName(hwnd, cls, cls.Length);
+        return new string(cls, 0, Math.Max(0, n));
+    }
+
+    /// <summary>The window's title ("YouTube - Google Chrome"), or "".</summary>
+    public static string Title(IntPtr hwnd)
+    {
+        var text = new char[512];
+        int n = GetWindowText(hwnd, text, text.Length);
+        return new string(text, 0, Math.Max(0, n));
+    }
+
     public static bool IsOwnWindow(IntPtr hwnd)
     {
         GetWindowThreadProcessId(hwnd, out uint pid);
@@ -176,6 +192,9 @@ public sealed class ForegroundWatcher : IDisposable
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetClassName(IntPtr hwnd, char[] name, int max);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetWindowText(IntPtr hwnd, char[] text, int max);
 
     [DllImport("user32.dll")]
     static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);

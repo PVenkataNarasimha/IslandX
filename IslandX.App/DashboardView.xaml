@@ -775,6 +775,11 @@
                             <TextBlock x:Name="NoteHint" Style="{StaticResource Small}" VerticalAlignment="Center"
                                        Text="" />
                         </DockPanel>
+                        <!-- The note's checklist items as checkboxes: a click ticks the line in the text. -->
+                        <ScrollViewer x:Name="NoteTasksHost" DockPanel.Dock="Bottom" MaxHeight="92" Margin="0,4,0,4" Focusable="False"
+                                      VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                            <WrapPanel x:Name="NoteTaskList" />
+                        </ScrollViewer>
                         <TextBox x:Name="NoteEditor" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" BorderThickness="0"
                                  Background="Transparent" Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}"
                                  FontSize="13" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Note text" />

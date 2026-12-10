@@ -242,6 +242,7 @@
                                     <c:Row Label="Quick note" Description="Opens a new note, ready to type. Esc closes it; an empty note isn't kept.">
                                         <c:HotkeyBox Text="{c:Setting CaptureHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to write a quick note" />
                                     </c:Row>
+                                    <CheckBox Content="Start the note with the text selected in the app in front" IsChecked="{c:Setting CaptureSelection}" Margin="0,2,0,6" />
                                     <TextBlock Style="{StaticResource Note}"
                                                Text="Click a box and press the keys you want. Backspace turns a shortcut off." />
                                 </StackPanel>

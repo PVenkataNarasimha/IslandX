@@ -72,6 +72,9 @@ public sealed class IslandSettings
     /// <summary>Opens the dashboard on a new note, ready to type.</summary>
     public string CaptureHotkey { get; set; } = "Ctrl+Alt+N";
 
+    /// <summary>The quick-note shortcut starts the note with the text selected in the app in front.</summary>
+    public bool CaptureSelection { get; set; } = true;
+
     // Animation
     /// <summary>1 = normal, 2 = twice as fast, 0.5 = half speed.</summary>
     public double AnimationSpeed { get; set; } = 1.0;

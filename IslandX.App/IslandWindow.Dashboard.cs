@@ -59,6 +59,7 @@ public partial class IslandWindow
     void InitDashboard()
     {
         _notes = Load<NotesFile>(NotesPath)?.Normalize() ?? new NotesFile();
+        InitNoteReminders();
         _screen = Load<ScreenTimeDay>(ScreenTimePath) is { } day && day.Date == DateOnly.FromDateTime(DateTime.Now) ? day : new ScreenTimeDay();
         _screen.Apps ??= [];
         LoadWeek();
@@ -159,6 +160,10 @@ public partial class IslandWindow
         {
             note.Text = text.Length > NotesFile.MaxLength ? text[..NotesFile.MaxLength] : text;
             note.Updated = DateTimeOffset.Now;
+            if (NoteReminder.Sync(note, DateTime.Now))
+            {
+                UpdateNoteReminderTimer();
+            }
             ScheduleNotesSave();
         };
         d.NoteDelete += note =>
@@ -561,6 +566,10 @@ public partial class IslandWindow
 
     void OnClipboardChanged()
     {
+        if (Environment.TickCount64 < _ignoreClipboardUntil)
+        {
+            return;
+        }
         ShowCopied();
         if (_s.ClipboardHistoryEnabled && _clips.Add(ClipboardWatcher.ReadText(_hwnd), DateTimeOffset.Now) && _dashboard)
         {
@@ -577,11 +586,15 @@ public partial class IslandWindow
 
     // Notes (notes.json on this PC)
 
-    /// <summary>Adds an empty note at the top and opens it in the editor.</summary>
-    Note NewNote()
+    /// <summary>Adds a note (empty, or starting with <paramref name="text"/>) at the top and opens it in the editor.</summary>
+    Note NewNote(string text = "")
     {
         var d = View.Dashboard;
-        var note = new Note { Updated = DateTimeOffset.Now };
+        var note = new Note { Text = text, Updated = DateTimeOffset.Now };
+        if (NoteReminder.Sync(note, DateTime.Now))
+        {
+            UpdateNoteReminderTimer();
+        }
         _notes.Notes.Insert(0, note);
         if (_notes.Notes.Count > NotesFile.MaxNotes)
         {
@@ -595,13 +608,27 @@ public partial class IslandWindow
 
     /// <summary>
     /// The capture shortcut: opens the dashboard on a new note with the cursor in it, from any app.
-    /// Esc or a click outside closes it; a note left empty is not kept.
+    /// Text selected in the app in front starts the note. Esc or a click outside closes it; a note left empty is not kept.
     /// </summary>
-    void QuickCapture()
+    async void QuickCapture()
     {
-        if (!IsVisible || !_s.DashboardEnabled)
+        if (!IsVisible || !_s.DashboardEnabled || _capturing)
         {
             return;
+        }
+        // Text selected in the app in front starts the note. Read before the dashboard takes the focus.
+        string selected = "";
+        if (_s.CaptureSelection && !_isExpanded)
+        {
+            _capturing = true;
+            try
+            {
+                selected = await SelectedText.ReadAsync(this);
+            }
+            finally
+            {
+                _capturing = false;
+            }
         }
         if (!_dashboard || !_pinned)
         {
@@ -609,12 +636,25 @@ public partial class IslandWindow
         }
         if (_captureNote is { } open && string.IsNullOrWhiteSpace(open.Text))
         {
+            if (selected.Length > 0)
+            {
+                open.Text = selected + "\n";
+                open.Updated = DateTimeOffset.Now;
+                ScheduleNotesSave();
+            }
             View.Dashboard.ShowPage(DashPage.Notes); // Pressed again: the empty capture is still there.
             View.Dashboard.SetNotes(SortedNotes(), open, DateTimeOffset.Now, focusEditor: true);
             return;
         }
-        _captureNote = NewNote();
+        _captureNote = NewNote(selected.Length > 0 ? selected + "\n" : "");
     }
+
+    bool _capturing;
+
+    /// <summary>While IslandX copies the selection itself, the clipboard change isn't the user's: no "Copied", no history.</summary>
+    long _ignoreClipboardUntil;
+
+    public void IgnoreClipboardFor(TimeSpan span) => _ignoreClipboardUntil = Environment.TickCount64 + (long)span.TotalMilliseconds;
 
     List<Note> SortedNotes() => _notes.Notes.OrderByDescending(n => n.Pinned).ThenByDescending(n => n.Updated).ToList();
 

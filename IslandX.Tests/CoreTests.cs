@@ -1623,3 +1623,95 @@ public class PhaseFTests
         Assert.False(WeatherForecast.UseFahrenheit(TemperatureUnit.Celsius, regionIsMetric: false));
     }
 }
+
+public class NoteReminderTests
+{
+    static readonly DateTime Now = new(2026, 3, 10, 13, 20, 0);
+
+    [Theory]
+    [InlineData("remind 3pm call Ravi", 15, 0, 0, "call Ravi")]
+    [InlineData("Remind me at 3:30 pm to call Ravi", 15, 30, 0, "call Ravi")]
+    [InlineData("remind 15:45 standup", 15, 45, 0, "standup")]
+    [InlineData("remind tomorrow 9am dentist", 9, 0, 1, "dentist")]
+    [InlineData("remind 9am gym", 9, 0, 1, "gym")] // 9 has passed today: tomorrow.
+    [InlineData("[ ] remind 2 PM - send the report", 14, 0, 0, "send the report")]
+    [InlineData("• remind 12am backup", 0, 0, 1, "backup")]
+    public void Parse_ClockTimes(string line, int hour, int minute, int days, string text)
+    {
+        var r = NoteReminder.Parse(line, Now);
+        Assert.NotNull(r);
+        Assert.Equal(Now.Date.AddDays(days).AddHours(hour).AddMinutes(minute), r.At);
+        Assert.Equal(text, r.Text);
+    }
+
+    [Theory]
+    [InlineData("remind in 20 min tea", 20, "tea")]
+    [InlineData("remind me in 2 hours stretch", 120, "stretch")]
+    [InlineData("remind in 5m", 5, "Reminder")]
+    public void Parse_RelativeTimes(string line, int minutes, string text)
+    {
+        var r = NoteReminder.Parse(line, Now);
+        Assert.NotNull(r);
+        Assert.Equal(Now.AddMinutes(minutes), r.At);
+        Assert.Equal(text, r.Text);
+    }
+
+    [Theory]
+    [InlineData("call Ravi at 3pm")]
+    [InlineData("remind 3 people about lunch")]
+    [InlineData("reminders: none")]
+    [InlineData("remind 13pm nothing")]
+    [InlineData("remind 25:00 nothing")]
+    [InlineData("[x] remind 3pm done already")]
+    [InlineData("remind in 0 min")]
+    [InlineData("")]
+    public void Parse_IgnoresOtherLines(string line) => Assert.Null(NoteReminder.Parse(line, Now));
+
+    [Fact]
+    public void Sync_KeepsKnownTimesAndForgetsRemovedLines()
+    {
+        var note = new Note { Text = "groceries\nremind in 20 min tea" };
+        Assert.True(NoteReminder.Sync(note, Now));
+        var at = Assert.Single(note.Reminders).At;
+        Assert.Equal(Now.AddMinutes(20), at);
+
+        Assert.False(NoteReminder.Sync(note, Now.AddMinutes(5))); // Same line: the time doesn't move.
+        Assert.Equal(at, note.Reminders[0].At);
+
+        note.Text = "groceries";
+        Assert.True(NoteReminder.Sync(note, Now));
+        Assert.Empty(note.Reminders);
+    }
+
+    [Fact]
+    public void Due_OnceAndWithTheLinesText()
+    {
+        var note = new Note { Text = "remind in 20 min tea" };
+        NoteReminder.Sync(note, Now);
+        Assert.Empty(NoteReminder.Due(note, Now.AddMinutes(19)));
+        var (state, text) = Assert.Single(NoteReminder.Due(note, Now.AddMinutes(20)));
+        Assert.Equal("tea", text);
+        state.Shown = true;
+        Assert.Empty(NoteReminder.Due(note, Now.AddMinutes(30)));
+    }
+
+    [Fact]
+    public void Tasks_AreListedAndToggled()
+    {
+        const string text = "Shopping\n[ ] milk\n  [x] eggs\nbread";
+        Assert.Equal([(1, false, "milk"), (2, true, "eggs")], NoteFormat.Tasks(text));
+        Assert.Equal("Shopping\n[x] milk\n  [x] eggs\nbread", NoteFormat.ToggleTask(text, 1));
+        Assert.Equal("Shopping\n[ ] milk\n  [ ] eggs\nbread", NoteFormat.ToggleTask(text, 2));
+        Assert.Equal("Shopping\n[ ] milk\n  [x] eggs\n[ ] bread", NoteFormat.ToggleTask(text, 3));
+        Assert.Equal(text, NoteFormat.ToggleTask(text, 9));
+        Assert.Equal(2, NoteFormat.LineAt(text, text.IndexOf("eggs", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void NotesFile_KeepsRemindersAndDefaultsCaptureSelection()
+    {
+        var file = new NotesFile { Notes = [new Note { Text = "x", Reminders = null! }] }.Normalize();
+        Assert.Empty(file.Notes[0].Reminders);
+        Assert.True(new IslandSettings().CaptureSelection);
+    }
+}
