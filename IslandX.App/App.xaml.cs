@@ -40,6 +40,8 @@ public partial class App : Application
 
     static string Folder => SettingsStore.DefaultDirectory;
     static string LogPath => Path.Combine(Folder, "islandx-app.log");
+    static string OldLogPath => Path.Combine(Folder, "islandx-app.old.log");
+    const long MaxLogBytes = 1 << 20;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -314,9 +316,15 @@ public partial class App : Application
     {
         try
         {
+            // An error that repeats for months must not fill the disk: past 1 MB the log starts
+            // over, and only the previous one is kept (at most 2 MB in all).
+            if (new FileInfo(LogPath) is { Exists: true, Length: > MaxLogBytes })
+            {
+                File.Move(LogPath, OldLogPath, overwrite: true);
+            }
             File.AppendAllText(LogPath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}");
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Logging must never take the app down.
         }
