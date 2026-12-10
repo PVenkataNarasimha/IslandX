@@ -37,6 +37,7 @@ public partial class IslandWindow
     bool _dashboard, _clipListening, _locked;
     int _dashTicks;
     NotesFile _notes = new();
+    Note? _captureNote; // The note the capture shortcut opened, until the dashboard closes.
     ScreenTimeDay _screen = new();
     (string Key, string Name, string Path)? _screenApp;
     DateTime _screenSince, _screenSaved;
@@ -152,18 +153,7 @@ public partial class IslandWindow
             }
         };
 
-        d.NoteNew += () =>
-        {
-            var note = new Note { Updated = DateTimeOffset.Now };
-            _notes.Notes.Insert(0, note);
-            if (_notes.Notes.Count > NotesFile.MaxNotes)
-            {
-                _notes.Notes.RemoveAt(_notes.Notes.Count - 1);
-            }
-            d.ShowPage(DashPage.Notes);
-            d.SetNotes(SortedNotes(), note, DateTimeOffset.Now, focusEditor: true);
-            ScheduleNotesSave();
-        };
+        d.NoteNew += () => NewNote();
         d.NoteEdited += (note, text) =>
         {
             note.Text = text.Length > NotesFile.MaxLength ? text[..NotesFile.MaxLength] : text;
@@ -236,6 +226,12 @@ public partial class IslandWindow
         {
             _dashTimer.Stop();
             View.Dashboard.EndEditing();
+            if (_captureNote is { } captured && string.IsNullOrWhiteSpace(captured.Text))
+            {
+                _notes.Notes.Remove(captured); // A quick capture closed without typing: nothing to keep.
+                ScheduleNotesSave();
+            }
+            _captureNote = null;
             if (_notesSaveTimer.IsEnabled)
             {
                 SaveNotes();
@@ -536,6 +532,45 @@ public partial class IslandWindow
     }
 
     // Notes (notes.json on this PC)
+
+    /// <summary>Adds an empty note at the top and opens it in the editor.</summary>
+    Note NewNote()
+    {
+        var d = View.Dashboard;
+        var note = new Note { Updated = DateTimeOffset.Now };
+        _notes.Notes.Insert(0, note);
+        if (_notes.Notes.Count > NotesFile.MaxNotes)
+        {
+            _notes.Notes.RemoveAt(_notes.Notes.Count - 1);
+        }
+        d.ShowPage(DashPage.Notes);
+        d.SetNotes(SortedNotes(), note, DateTimeOffset.Now, focusEditor: true);
+        ScheduleNotesSave();
+        return note;
+    }
+
+    /// <summary>
+    /// The capture shortcut: opens the dashboard on a new note with the cursor in it, from any app.
+    /// Esc or a click outside closes it; a note left empty is not kept.
+    /// </summary>
+    void QuickCapture()
+    {
+        if (!IsVisible || !_s.DashboardEnabled)
+        {
+            return;
+        }
+        if (!_dashboard || !_pinned)
+        {
+            Expand(pinned: true, dashboard: true);
+        }
+        if (_captureNote is { } open && string.IsNullOrWhiteSpace(open.Text))
+        {
+            View.Dashboard.ShowPage(DashPage.Notes); // Pressed again: the empty capture is still there.
+            View.Dashboard.SetNotes(SortedNotes(), open, DateTimeOffset.Now, focusEditor: true);
+            return;
+        }
+        _captureNote = NewNote();
+    }
 
     List<Note> SortedNotes() => _notes.Notes.OrderByDescending(n => n.Pinned).ThenByDescending(n => n.Updated).ToList();
 

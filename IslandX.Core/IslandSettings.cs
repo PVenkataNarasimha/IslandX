@@ -69,6 +69,9 @@ public sealed class IslandSettings
     public string ToggleHotkey { get; set; } = "Ctrl+Alt+I";
     public string VisibilityHotkey { get; set; } = "Ctrl+Alt+Shift+I";
 
+    /// <summary>Opens the dashboard on a new note, ready to type.</summary>
+    public string CaptureHotkey { get; set; } = "Ctrl+Alt+N";
+
     // Animation
     /// <summary>1 = normal, 2 = twice as fast, 0.5 = half speed.</summary>
     public double AnimationSpeed { get; set; } = 1.0;
@@ -293,6 +296,7 @@ public sealed class IslandSettings
         CollapseDelayMs = Math.Clamp(CollapseDelayMs, 0, 5000);
         ToggleHotkey = NormalizeHotkey(ToggleHotkey);
         VisibilityHotkey = NormalizeHotkey(VisibilityHotkey);
+        CaptureHotkey = NormalizeHotkey(CaptureHotkey);
         AnimationSpeed = Values.Finite(AnimationSpeed, d.AnimationSpeed, 0.25, 4);
         Bounce = Math.Clamp(Bounce, 0, 100);
         AnimationIntensity = Math.Clamp(AnimationIntensity, 0, 100);

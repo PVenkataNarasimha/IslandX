@@ -21,7 +21,7 @@ namespace IslandX.App;
 /// </summary>
 public partial class IslandWindow : Window
 {
-    const int HotkeyToggleId = 1, HotkeyVisibilityId = 2;
+    const int HotkeyToggleId = 1, HotkeyVisibilityId = 2, HotkeyCaptureId = 3;
 
     readonly Spring _w = new(), _h = new(), _r = new(), _fade = new(), _presence = new();
     readonly DispatcherTimer _hoverTimer = new(), _collapseTimer = new(), _clockTimer = new(), _idleTimer = new();
@@ -38,7 +38,7 @@ public partial class IslandWindow : Window
     double _zoom;
     TimeSpan? _lastFrame, _lastTick;
     int _skipped;
-    string? _registeredToggle, _registeredVisibility;
+    string? _registeredToggle, _registeredVisibility, _registeredCapture;
 
     // Dragging: the press position (physical pixels), the offsets it started from, and the live offsets.
     POINT _pressPoint;
@@ -491,6 +491,10 @@ public partial class IslandWindow : Window
                 {
                     SetUserHidden(!_userHidden);
                 }
+                else if (wParam.ToInt32() == HotkeyCaptureId)
+                {
+                    QuickCapture();
+                }
                 break;
             case ClipboardWatcher.WM_CLIPBOARDUPDATE:
                 OnClipboardChanged();
@@ -526,6 +530,11 @@ public partial class IslandWindow : Window
         {
             _registeredVisibility = _s.VisibilityHotkey;
             RegisterHotkey(HotkeyVisibilityId, _s.VisibilityHotkey);
+        }
+        if (_registeredCapture != _s.CaptureHotkey)
+        {
+            _registeredCapture = _s.CaptureHotkey;
+            RegisterHotkey(HotkeyCaptureId, _s.CaptureHotkey);
         }
     }
 
@@ -858,6 +867,7 @@ public partial class IslandWindow : Window
         {
             UnregisterHotKey(_hwnd, HotkeyToggleId);
             UnregisterHotKey(_hwnd, HotkeyVisibilityId);
+            UnregisterHotKey(_hwnd, HotkeyCaptureId);
         }
         base.OnClosed(e);
     }

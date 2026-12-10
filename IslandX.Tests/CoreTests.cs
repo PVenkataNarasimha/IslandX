@@ -267,6 +267,7 @@ public class Phase3SettingsTests
             ExcludedApps = null!,
             ToggleHotkey = "nonsense",
             VisibilityHotkey = "shift+ctrl+h",
+            CaptureHotkey = "alt+ctrl+q",
             AnimationIntensity = 500,
             AutoHideOpacity = 0,      // Invisible would also mean unclickable.
             AutoHideDelaySeconds = -3,
@@ -277,6 +278,8 @@ public class Phase3SettingsTests
         Assert.Empty(s.ExcludedApps);
         Assert.Equal("", s.ToggleHotkey);               // Invalid: off.
         Assert.Equal("Ctrl+Shift+H", s.VisibilityHotkey);
+        Assert.Equal("Ctrl+Alt+Q", s.CaptureHotkey);
+        Assert.Equal("Ctrl+Alt+N", new IslandSettings().Normalize().CaptureHotkey);
         Assert.Equal(100, s.AnimationIntensity);
         Assert.Equal(5, s.AutoHideOpacity);
         Assert.Equal(1, s.AutoHideDelaySeconds);
