@@ -247,7 +247,7 @@ public partial class IslandWindow
                 Value = text,
                 Glyph = "\uE787",
                 Duration = TimeSpan.FromSeconds(10),
-                DismissOnOpen = true,
+                // Not DismissOnOpen: a hover right after unlocking would take it away unread; it pauses instead.
             });
         }
         finally
