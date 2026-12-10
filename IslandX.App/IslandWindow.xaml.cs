@@ -555,6 +555,7 @@ public partial class IslandWindow : Window
             return;
         }
         TrackForeground(fg);
+        CheckDistraction(fg);
         _excludedAppInFront = _s.ExcludedApps.Count > 0 && _s.ExcludedApps.Contains(ForegroundWatcher.ProcessName(fg));
         if (string.Equals(_s.Monitor, IslandSettings.ActiveMonitor, StringComparison.OrdinalIgnoreCase)
             && !ForegroundWatcher.IsShellWindow(fg))

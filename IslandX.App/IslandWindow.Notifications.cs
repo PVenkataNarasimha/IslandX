@@ -18,8 +18,9 @@ public partial class IslandWindow
     public string? NotificationProblem { get; private set; }
     public event Action? NotificationProblemChanged;
 
-    /// <summary>Quiet now: IslandX's own switch, or Windows' Focus when that option is on.</summary>
-    public bool NotificationsQuietNow => _s.NotificationsQuiet || (_s.NotificationsQuietWithFocus && WindowsFocusActive);
+    /// <summary>Quiet now: IslandX's own switch, Windows' Focus, or a running focus round, when those options are on.</summary>
+    public bool NotificationsQuietNow => _s.NotificationsQuiet || (_s.NotificationsQuietWithFocus && WindowsFocusActive)
+        || (_s.NotificationsQuietDuringFocus && Focusing);
 
     public bool WindowsFocusSupported => _windowsFocus?.IsSupported == true;
     public bool WindowsFocusActive => _windowsFocus?.IsActive == true;

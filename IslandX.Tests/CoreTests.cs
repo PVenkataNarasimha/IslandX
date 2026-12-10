@@ -789,6 +789,49 @@ public class CalendarGridTests
     }
 }
 
+public class FocusGuardTests
+{
+    static readonly string[] Distracting = ["discord.exe", "youtube.exe"];
+    static readonly DateTimeOffset T0 = new(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Nudges_OnlyForListedAppsWhileFocusing()
+    {
+        var g = new FocusGuard();
+        Assert.False(g.OnForeground("code.exe", Distracting, focusing: true, T0));
+        Assert.False(g.OnForeground("discord.exe", Distracting, focusing: false, T0)); // A break, or paused.
+        Assert.False(g.OnForeground("", Distracting, focusing: true, T0)); // An elevated app: no name.
+        Assert.Equal(0, g.Distractions);
+        Assert.True(g.OnForeground("Discord.exe", Distracting, focusing: true, T0));
+        Assert.Equal(1, g.Distractions);
+    }
+
+    [Fact]
+    public void CountsEverySwitch_NudgesOncePerCooldown()
+    {
+        var g = new FocusGuard();
+        Assert.True(g.OnForeground("discord.exe", Distracting, true, T0));
+        Assert.False(g.OnForeground("youtube.exe", Distracting, true, T0.AddSeconds(30)));
+        Assert.True(g.OnForeground("discord.exe", Distracting, true, T0 + FocusGuard.Cooldown));
+        Assert.Equal(3, g.Distractions);
+        g.Reset();
+        Assert.Equal(0, g.Distractions);
+        Assert.True(g.OnForeground("discord.exe", Distracting, true, T0 + FocusGuard.Cooldown)); // Reset clears the cooldown.
+    }
+
+    [Fact]
+    public void Summary_Words() =>
+        Assert.Equal(["No distractions", "1 distraction", "4 distractions"], new[] { 0, 1, 4 }.Select(FocusGuard.Summary));
+
+    [Fact]
+    public void DistractingApps_AreNormalized()
+    {
+        var s = new IslandSettings { DistractingApps = [" Discord ", "C:\\Apps\\YouTube.exe", "", "discord.exe"] }.Normalize();
+        Assert.Equal(["discord.exe", "youtube.exe"], s.DistractingApps);
+        Assert.True(new IslandSettings().NotificationsQuietDuringFocus);
+    }
+}
+
 public class MeetingLinkTests
 {
     static CalendarEvent Event(string location, string details) =>

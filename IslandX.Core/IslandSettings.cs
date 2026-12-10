@@ -197,6 +197,12 @@ public sealed class IslandSettings
     /// <summary>Pomodoro: the next phase starts by itself.</summary>
     public bool FocusAutoStart { get; set; } = true;
 
+    /// <summary>IslandX's notification pop-ups wait while a Pomodoro focus round runs.</summary>
+    public bool NotificationsQuietDuringFocus { get; set; } = true;
+
+    /// <summary>Programs (e.g. "youtube.exe") that get a nudge when they come to the front during a focus round.</summary>
+    public List<string> DistractingApps { get; set; } = [];
+
     /// <summary>Daily screen-time limit in minutes (0 = none); past it the island says so once a day.</summary>
     public int ScreenTimeLimitMinutes { get; set; }
 
@@ -287,6 +293,7 @@ public sealed class IslandSettings
         OffsetY = Math.Clamp(OffsetY, 0, 400);
         if (string.IsNullOrWhiteSpace(Monitor)) Monitor = PrimaryMonitor;
         ExcludedApps = NormalizeAppNames(ExcludedApps);
+        DistractingApps = NormalizeAppNames(DistractingApps);
         NotificationSeconds = Math.Clamp(NotificationSeconds, 2, 30);
         CalendarReminderMinutes = Math.Clamp(CalendarReminderMinutes, 1, 120);
         NotificationMutedApps = (NotificationMutedApps ?? []).Select(a => (a ?? "").Trim()).Where(a => a.Length is > 0 and <= 200)

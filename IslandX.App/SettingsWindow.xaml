@@ -427,6 +427,13 @@
                                         <c:Row Label="Break">
                                             <c:SliderInput Minimum="1" Maximum="30" Unit="min" AutomationProperties.Name="Break length" Value="{c:Setting BreakMinutes}" />
                                         </c:Row>
+                                        <CheckBox Content="Hold back IslandX notifications during a focus round" IsChecked="{c:Setting NotificationsQuietDuringFocus}" Margin="0,4,0,4" />
+                                        <c:Row Label="Distracting apps" Description="One program per line, e.g. discord.exe. When one comes to the front during a focus round, the island nudges you back, and the round's end says how often.">
+                                            <TextBox AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="64" MaxHeight="140"
+                                                     VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
+                                                     Text="{c:Setting DistractingApps, Converter={StaticResource Lines}}"
+                                                     AutomationProperties.Name="Distracting apps" />
+                                        </c:Row>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
