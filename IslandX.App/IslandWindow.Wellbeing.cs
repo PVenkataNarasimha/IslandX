@@ -160,7 +160,7 @@ public partial class IslandWindow
                 log.FocusRounds, log.FocusMinutes, _water.Today(today), _s.WaterGoal, meetings, screen ? week[^2] : 0),
             Glyph = "",
             Duration = TimeSpan.FromSeconds(12),
-            DismissOnOpen = true,
+            // Not DismissOnOpen: a hover preview pauses it, and it shows again when the island closes.
         });
     }
 
@@ -180,7 +180,7 @@ public partial class IslandWindow
             Value = DailySummary.ComposeWeek(_s.ScreenTimeEnabled ? _week.Last7(today) : new double[7], log.FocusWeek, today),
             Glyph = "",
             Duration = TimeSpan.FromSeconds(12),
-            DismissOnOpen = true,
+            // Not DismissOnOpen, like the day's summary.
         });
     }
 
