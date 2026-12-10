@@ -203,6 +203,21 @@ public sealed class IslandSettings
     /// <summary>Programs (e.g. "youtube.exe") that get a nudge when they come to the front during a focus round.</summary>
     public List<string> DistractingApps { get; set; } = [];
 
+    /// <summary>Opt-in: reminders on the island to rest the eyes and to stretch, after unbroken use.</summary>
+    public bool BreakReminders { get; set; }
+
+    /// <summary>Minutes of unbroken use before an eye break (the 20-20-20 rule); 0 = no eye breaks.</summary>
+    public int EyeBreakMinutes { get; set; } = 20;
+
+    /// <summary>Minutes of unbroken use before a stretch; 0 = no stretch reminders.</summary>
+    public int StretchBreakMinutes { get; set; } = 60;
+
+    /// <summary>Opt-in: once a day the island sums up the day (screen time, focus, water, meetings).</summary>
+    public bool DailySummary { get; set; }
+
+    /// <summary>Hour of the day (0-23, local) the daily summary appears.</summary>
+    public int DailySummaryHour { get; set; } = 18;
+
     /// <summary>Daily screen-time limit in minutes (0 = none); past it the island says so once a day.</summary>
     public int ScreenTimeLimitMinutes { get; set; }
 
@@ -288,6 +303,9 @@ public sealed class IslandSettings
         BreakMinutes = Math.Clamp(BreakMinutes, 1, 60);
         TimerMinutes = Math.Clamp(TimerMinutes, 1, 600);
         FocusRounds = Math.Clamp(FocusRounds, 1, 12);
+        EyeBreakMinutes = Math.Clamp(EyeBreakMinutes, 0, 120);
+        StretchBreakMinutes = Math.Clamp(StretchBreakMinutes, 0, 240);
+        DailySummaryHour = Math.Clamp(DailySummaryHour, 0, 23);
         ScreenTimeLimitMinutes = Math.Clamp(ScreenTimeLimitMinutes, 0, 24 * 60);
         OffsetX = Math.Clamp(OffsetX, -4000, 4000);
         OffsetY = Math.Clamp(OffsetY, 0, 400);

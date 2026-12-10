@@ -353,6 +353,10 @@ public partial class IslandWindow
             next = FocusGuard.Summary(_guard.Distractions); // How the round went, when apps are being watched.
         }
         _guard.Reset();
+        if (roundDone)
+        {
+            LogFocusRound(_focus.Length); // For the daily summary.
+        }
         _focus.Finish(now, FocusLength(FocusMode.Pomodoro), TimeSpan.FromMinutes(_s.BreakMinutes));
         ArmFocus();
         System.Media.SystemSounds.Asterisk.Play();

@@ -441,6 +441,45 @@
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <DockPanel Style="{StaticResource Feature}">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BreakReminders}" AutomationProperties.Name="Break reminders" />
+                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE890;" /></Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Break reminders" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="After unbroken time at the screen, the island reminds you to rest your eyes or stretch. Time away from the keyboard starts the count over." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <StackPanel Style="{StaticResource FeatureOptions}">
+                                        <c:Row Label="Eye break every" Description="The 20-20-20 rule: every 20 minutes, look 20 feet away for 20 seconds. 0 turns it off.">
+                                            <c:SliderInput Minimum="0" Maximum="120" Step="5" Unit="min" AutomationProperties.Name="Minutes between eye breaks" Value="{c:Setting EyeBreakMinutes}" />
+                                        </c:Row>
+                                        <c:Row Label="Stretch every" Description="0 turns it off.">
+                                            <c:SliderInput Minimum="0" Maximum="240" Step="15" Unit="min" AutomationProperties.Name="Minutes between stretch reminders" Value="{c:Setting StretchBreakMinutes}" />
+                                        </c:Row>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <DockPanel Style="{StaticResource Feature}">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting DailySummary}" AutomationProperties.Name="Daily summary" />
+                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE787;" /></Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Daily summary" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="Once a day the island sums up your day: screen time and your top app, focus rounds, water, and meetings when Calendar is on." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <StackPanel Style="{StaticResource FeatureOptions}">
+                                        <c:Row Label="Show at" Description="Hour of the day, 24-hour clock. If the PC is off then, it shows when you are back.">
+                                            <c:SliderInput Minimum="12" Maximum="23" Unit="h" AutomationProperties.Name="Hour of the daily summary" Value="{c:Setting DailySummaryHour}" />
+                                        </c:Row>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <DockPanel Style="{StaticResource Feature}">
                                         <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting ScreenTimeEnabled}" AutomationProperties.Name="Screen time" />
                                         <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE823;" /></Border>
                                         <StackPanel VerticalAlignment="Center">

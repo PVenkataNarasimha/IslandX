@@ -112,6 +112,30 @@ public partial class IslandView
 
     public static double ActivityHeight(IslandTheme t) => Math.Max(t.CompactHeight, 36);
 
+    /// <summary>
+    /// The width the current activity needs to show its title and value in full, so a long one
+    /// (the daily summary) can widen the island. 0 for centered and level activities: they keep the standard width.
+    /// </summary>
+    public double ActivityNeededWidth()
+    {
+        if (_activity is not { Centered: false, Level: < 0 })
+        {
+            return 0;
+        }
+        var unlimited = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        FrameworkElement icon = ActivityGlyph.Visibility == Visibility.Visible ? ActivityGlyph : ActivityBattery;
+        double width = 0;
+        foreach (var e in new[] { icon, ActivityTitle, ActivityValue })
+        {
+            e.Measure(unlimited);
+            width += e.DesiredSize.Width; // The title's margin included.
+        }
+        return width + 31 + 2;
+    }
+
+    /// <summary>The island's width while an activity shows; the content follows it.</summary>
+    public void SetActivityWidth(double width) => ActivityContent.Width = Math.Max(0, width - 31);
+
     /// <summary>Next page for a wheel turn down, previous for up; wraps around.</summary>
     public void ScrollPage(int wheelDelta)
     {
