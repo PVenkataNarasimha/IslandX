@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using IslandX.App.Controls;
 using IslandX.Core;
 using IslandX.Services;
@@ -629,8 +630,13 @@ public partial class DashboardView : UserControl
         UpdateNoteFooter();
         if (focusEditor && editing is not null)
         {
-            NoteEditor.Focus();
-            NoteEditor.CaretIndex = NoteEditor.Text.Length;
+            // After layout: a page that was just shown (the quick-note shortcut) can't take focus yet.
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                NoteEditor.Focus();
+                Keyboard.Focus(NoteEditor);
+                NoteEditor.CaretIndex = NoteEditor.Text.Length;
+            });
         }
     }
 

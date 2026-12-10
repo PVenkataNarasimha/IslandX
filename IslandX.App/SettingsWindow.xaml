@@ -239,6 +239,9 @@
                                     <c:Row Label="Hide or show the island">
                                         <c:HotkeyBox Text="{c:Setting VisibilityHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to hide or show the island" />
                                     </c:Row>
+                                    <c:Row Label="Quick note" Description="Opens a new note, ready to type. Esc closes it; an empty note isn't kept.">
+                                        <c:HotkeyBox Text="{c:Setting CaptureHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to write a quick note" />
+                                    </c:Row>
                                     <TextBlock Style="{StaticResource Note}"
                                                Text="Click a box and press the keys you want. Backspace turns a shortcut off." />
                                 </StackPanel>
