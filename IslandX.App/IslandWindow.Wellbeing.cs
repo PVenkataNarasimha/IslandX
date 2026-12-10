@@ -191,7 +191,7 @@ public partial class IslandWindow
     async void ShowBriefingIfDue()
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
-        if (!_s.MorningBriefing || _briefingLoading || !IsVisible || _locked
+        if (!_s.MorningBriefing || _briefingLoading || !IsVisible || _locked || _isExpanded
             || !MorningBriefing.IsDue(DateTime.Now, _today.For(today).BriefingShown))
         {
             return;
@@ -221,11 +221,15 @@ public partial class IslandWindow
             {
                 await Task.WhenAny(RefreshWeatherAsync(), Task.Delay(TimeSpan.FromSeconds(6))); // Slow network: go without.
             }
-            var weather = _s.WeatherEnabled && _weatherError is null ? _weather : null;
+            // Only a fresh reading: last night's (IslandX kept running while the PC slept) would mislead.
+            var weather = _s.WeatherEnabled && _weatherError is null && _weather is { } w
+                && DateTimeOffset.Now - w.Updated < TimeSpan.FromHours(1) ? _weather : null;
             string? text = MorningBriefing.Compose(meetings, first, weather?.Temperature, weather?.Description);
-            if (text is null || _today.For(today).BriefingShown)
+            if (text is null || _today.For(today).BriefingShown || !IsVisible || _locked || _isExpanded)
             {
-                return; // Nothing to say (calendar and weather both off), or already shown meanwhile.
+                // Nothing to say (calendar and weather both off or unreachable), already shown, or the island
+                // was opened or locked meanwhile: the next unlock this morning tries again.
+                return;
             }
             _today.BriefingShown = true;
             Save(TodayPath, _today);
