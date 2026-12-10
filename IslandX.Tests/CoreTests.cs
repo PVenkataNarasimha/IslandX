@@ -1736,6 +1736,12 @@ public class SiteLimitTests
     public void Find_IgnoresEverythingElse(string process, string title) =>
         Assert.Null(SiteMatch.Find(process, title, ["youtube", "instagram"]));
 
+    [Theory]
+    [InlineData("Cats compilation - YouTube - Google Chrome")] // Would have matched at " - ".
+    [InlineData("Inbox")] // Would have stepped past the end and thrown.
+    public void Find_SkipsAnEmptyName(string title) =>
+        Assert.Null(SiteMatch.Find("chrome.exe", title, [""]));
+
     [Fact]
     public void Normalize_TurnsAddressesIntoNames()
     {

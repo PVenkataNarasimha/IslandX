@@ -189,6 +189,10 @@ public static class SiteMatch
         }
         foreach (var site in sites)
         {
+            if (string.IsNullOrEmpty(site))
+            {
+                continue; // "" is found everywhere: it would match every tab, or step past the title's end.
+            }
             for (int i = title.IndexOf(site, StringComparison.OrdinalIgnoreCase); i >= 0; i = title.IndexOf(site, i + 1, StringComparison.OrdinalIgnoreCase))
             {
                 int end = i + site.Length;
