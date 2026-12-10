@@ -1739,6 +1739,7 @@ public class SiteLimitTests
     {
         Assert.Equal(["youtube", "instagram", "x.com", "hacker news"],
             SiteMatch.Normalize(["https://www.YouTube.com/feed", " instagram.com ", "x.com", "Hacker News", "youtube", "", null]));
+        Assert.Equal(["cnn", "bbc", "ok.ru", "fb.com"], SiteMatch.Normalize(["cnn.com", "https://www.bbc.co.uk/news", "ok.ru", "fb.com"]));
         Assert.Equal(["youtube"], new IslandSettings { DistractingSites = ["YouTube.com"] }.Normalize().DistractingSites);
     }
 
