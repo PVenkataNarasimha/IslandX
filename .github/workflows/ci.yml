@@ -1,0 +1,40 @@
+# Builds and tests IslandX on every pull request (and on main), so a change is
+# known to build with 0 warnings and pass the unit tests before it is merged.
+# Nothing is packaged, signed or published here; see release.yml for that.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build (warnings are errors)
+        shell: pwsh
+        run: |
+          dotnet build IslandX.sln -c Release
+          if ($LASTEXITCODE) { throw 'Build failed.' }
+
+      - name: Test
+        shell: pwsh
+        run: |
+          dotnet test IslandX.Tests -c Release --no-build --logger "console;verbosity=normal"
+          if ($LASTEXITCODE) { throw 'Tests failed.' }
