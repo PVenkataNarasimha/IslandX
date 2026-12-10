@@ -72,10 +72,10 @@ public partial class IslandWindow
         if (due.Count > 0)
         {
             ScheduleNotesSave();
-            if (!_notes.Notes.Any(n => n.Reminders.Any(r => !r.Shown)))
-            {
-                _noteReminderTimer.Stop();
-            }
+        }
+        if (!_notes.Notes.Any(n => n.Reminders.Any(r => !r.Shown)))
+        {
+            _noteReminderTimer.Stop(); // All shown, or the notes they were in deleted.
         }
     }
 }
