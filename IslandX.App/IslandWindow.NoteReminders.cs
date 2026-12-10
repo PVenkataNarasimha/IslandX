@@ -66,7 +66,8 @@ public partial class IslandWindow
                 Value = ClipboardHistory.Preview(text, 60),
                 Glyph = "\uE823",
                 Duration = TimeSpan.FromSeconds(10),
-                DismissOnOpen = true,
+                // Not DismissOnOpen: a pointer passing over the island (the hover preview) would take it away unread.
+                // Opening pauses it instead, and it shows again when the island closes.
             });
         }
         if (due.Count > 0)
