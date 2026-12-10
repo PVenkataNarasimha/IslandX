@@ -23,6 +23,15 @@ public partial class IslandWindow
 
     bool ShowingActivity => _activities.Current is not null && !_isExpanded;
 
+    /// <summary>The kind of activity on the island when it opened (opening pauses it).</summary>
+    string? _openedOnKind;
+
+    /// <summary>
+    /// What a click on the island refers to: the activity it shows, or while a hover preview is open, the one
+    /// it showed when the pointer arrived. A click almost always follows the hover preview, which pauses it.
+    /// </summary>
+    string? KindOnIsland => _isExpanded ? _openedOnKind : _activities.Current?.Kind;
+
     void InitStatus()
     {
         _charge.Snap(1);
@@ -193,6 +202,7 @@ public partial class IslandWindow
     /// <summary>The island opens: the running activity waits until it closes.</summary>
     void PauseActivity()
     {
+        _openedOnKind = _activities.Current?.Kind;
         _activityTimer.Stop();
         View.StopCenterAnimation();
         _activities.Pause(Environment.TickCount64);

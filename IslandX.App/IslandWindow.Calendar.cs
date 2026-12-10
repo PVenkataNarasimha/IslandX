@@ -145,8 +145,8 @@ public partial class IslandWindow
         }
     }
 
-    /// <summary>The event the closed island is counting down to right now, if any.</summary>
-    CalendarEvent? CountdownShown => _activities.Current?.Kind == "calendar" ? _countdownEvent : null;
+    /// <summary>The event the island is counting down to right now (or was, when a hover preview opened), if any.</summary>
+    CalendarEvent? CountdownShown => KindOnIsland == "calendar" ? _countdownEvent : null;
 
     void JoinMeeting(Uri uri) => OpenWindowsPage(uri.AbsoluteUri);
 

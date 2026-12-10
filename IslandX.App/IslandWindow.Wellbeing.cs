@@ -179,7 +179,7 @@ public partial class IslandWindow
     }
 
     /// <summary>The daily or weekly summary is on the island: a click opens its breakdown.</summary>
-    bool SummaryOnIsland => ShowingActivity && _activities.Current?.Kind is "summary" or "weeksummary";
+    bool SummaryOnIsland => KindOnIsland is "summary" or "weeksummary";
 
     void StopWellbeing() => _wellbeingTimer.Stop();
 }
