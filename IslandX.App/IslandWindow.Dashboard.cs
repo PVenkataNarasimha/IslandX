@@ -516,24 +516,47 @@ public partial class IslandWindow
         }
         if (!_appIcons.TryGetValue(path, out var image))
         {
-            try
+            var info = new SHFILEINFO();
+            // The program's own icon, at 32 x 32 (as Explorer shows it). None if it was removed or Windows refuses.
+            if (File.Exists(path) && SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf<SHFILEINFO>(), SHGFI_ICON | SHGFI_LARGEICON) != IntPtr.Zero && info.hIcon != IntPtr.Zero)
             {
-                using var icon = System.Drawing.Icon.ExtractAssociatedIcon(path);
-                if (icon is not null)
+                try
                 {
-                    var source = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(32, 32));
+                    var source = Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(32, 32));
                     source.Freeze();
                     image = source;
                 }
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or ExternalException)
-            {
-                image = null; // The program was removed, or Windows refuses: no icon.
+                catch (Exception e) when (e is ArgumentException or ExternalException)
+                {
+                    image = null;
+                }
+                finally
+                {
+                    DestroyIcon(info.hIcon);
+                }
             }
             _appIcons[path] = image;
         }
         return image;
     }
+
+    const uint SHGFI_ICON = 0x100, SHGFI_LARGEICON = 0x0;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct SHFILEINFO
+    {
+        public IntPtr hIcon;
+        public int iIcon;
+        public uint dwAttributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szDisplayName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string szTypeName;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SHGetFileInfo(string path, uint attributes, ref SHFILEINFO info, uint size, uint flags);
+
+    [DllImport("user32.dll")]
+    static extern bool DestroyIcon(IntPtr icon);
 
     // Clipboard history (opt-in, memory only)
 
