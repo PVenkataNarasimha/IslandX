@@ -144,7 +144,8 @@ public class ThemeTests
     {
         var presets = ThemePresets.All();
         Assert.Equal(8, presets.Count);
-        Assert.Contains(presets, p => p.Name == "Glossy" && p.GlassSheen > 80 && p.BackgroundOpacity < 100);
+        Assert.Contains(presets, p => p.Name == "Glossy" && p.GlossLight > 0 && p.BackgroundOpacity == 100); // Lit, not see-through.
+        Assert.All(presets.Where(p => p.Name != "Glossy"), p => Assert.Equal(0, p.GlossLight));
         Assert.Contains(presets, p => p.Name == "Liquid Glass" && p.BackgroundOpacity < 100); // The see-through one.
         // One size and shape for all, so switching theme never moves anything.
         Assert.Single(presets.Select(p => (p.CompactWidth, p.CompactHeight, p.ExpandedWidth, p.ExpandedHeight, p.ExpandedCornerRadius)).Distinct());
@@ -1024,6 +1025,21 @@ public class MeetingLinkTests
 public class MigrationTests
 {
     static string TempFile() => Path.Combine(Path.GetTempPath(), $"islandx-test-{Guid.NewGuid():N}.json");
+
+    [Fact]
+    public void Migrate_RefreshesTheOldGlossy_KeepsOtherThemes()
+    {
+        // 0.18.0 saved Glossy without the gloss light.
+        var glossy = new IslandSettings { SettingsVersion = 4, Theme = new IslandTheme { Name = "Glossy", GlassSheen = 85, BackgroundOpacity = 82 } };
+        Assert.True(glossy.Migrate());
+        Assert.True(glossy.Theme.GlossLight > 0);
+        Assert.Equal(100, glossy.Theme.BackgroundOpacity);
+
+        var own = new IslandSettings { SettingsVersion = 4, Theme = new IslandTheme { Name = "Custom", AccentColor = "#FFFF00FF" } };
+        own.Migrate();
+        Assert.Equal("#FFFF00FF", own.Theme.AccentColor);
+        Assert.Equal(0, own.Theme.GlossLight);
+    }
 
     [Fact]
     public void NewSettings_AreBorderFree()

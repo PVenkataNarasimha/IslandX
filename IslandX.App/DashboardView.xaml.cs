@@ -220,7 +220,10 @@ public partial class DashboardView : UserControl
         Resources["TextBrush"] = _text;
         Resources["SecondaryBrush"] = _secondary;
         // Glass cards: a little lighter at the top, with a fine rim that catches the light.
-        Resources["TileBrush"] = t.GlassSheen == 0 ? Tint(text, 0.075)
+        // Gloss: Loop's glass panels, lit diagonally from the top-left corner.
+        Resources["TileBrush"] = t.GlossLight > 0
+            ? Frozen(new LinearGradientBrush(Alpha(text, 0.07 + t.GlossLight * 0.0007), Alpha(text, 0.045), new Point(0, 0), new Point(1, 1)))
+            : t.GlassSheen == 0 ? Tint(text, 0.075)
             : Frozen(new LinearGradientBrush(Alpha(text, 0.075 + t.GlassSheen * 0.0005), Alpha(text, 0.06), 90));
         _lastTheme = t;
         // Outlines are off by default (minimal look): tiles stand apart by shade alone.

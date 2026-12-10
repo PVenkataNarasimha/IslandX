@@ -59,6 +59,12 @@ public sealed class IslandTheme
     /// <summary>Glass: a soft highlight across the top and a brighter top rim, 0-100. 0 for themes saved before it existed.</summary>
     public int GlassSheen { get; set; }
 
+    /// <summary>
+    /// Gloss: accent-coloured light glowing in from the top-left corner, with a lit hairline rim
+    /// (drawn as part of the effect, not the border), 0-100. 0 (off) for themes saved before it existed.
+    /// </summary>
+    public int GlossLight { get; set; }
+
     // Text
     public string FontFamily { get; set; } = "Segoe UI Variable Display";
 
@@ -106,6 +112,7 @@ public sealed class IslandTheme
         GlowColor = Values.Valid(GlowColor, d.GlowColor);
         GlowSize = Math.Clamp(GlowSize, 2, 40);
         GlassSheen = Math.Clamp(GlassSheen, 0, 100);
+        GlossLight = Math.Clamp(GlossLight, 0, 100);
 
         FontFamily = string.IsNullOrWhiteSpace(FontFamily) || FontFamily.Length > 100 ? d.FontFamily : FontFamily.Trim();
         FontScale = Values.Finite(FontScale, d.FontScale, 0.7, 1.6);

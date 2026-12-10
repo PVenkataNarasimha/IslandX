@@ -47,6 +47,7 @@ public partial class IslandView : UserControl
         Pill.Background = background;
         Pill.BorderBrush = Rim(theme);
         Sheen.Background = SheenBrush(theme.GlassSheen);
+        ApplyGloss(Gloss, theme);
         Pill.BorderThickness = new Thickness(theme.BorderWidth());
 
         // Rounding at rest in the closed island (the slices must fit its height); the blur hides the difference when open.
@@ -94,6 +95,51 @@ public partial class IslandView : UserControl
         var top = Color.FromArgb((byte)Math.Min(255, border.A + t.GlassSheen * 0.9),
             (byte)(border.R + (255 - border.R) * 0.8), (byte)(border.G + (255 - border.G) * 0.8), (byte)(border.B + (255 - border.B) * 0.8));
         return Frozen(new LinearGradientBrush(top, border, 90));
+    }
+
+    /// <summary>
+    /// The gloss layer: the accent glowing in from the top-left corner (as in Loop, where glass sits
+    /// over a coloured light) and a hairline rim, bright at the top-left and fading round the edge.
+    /// Nothing is drawn at 0.
+    /// </summary>
+    public static void ApplyGloss(Border layer, IslandTheme t)
+    {
+        if (t.GlossLight == 0)
+        {
+            layer.Background = null;
+            layer.BorderBrush = null;
+            layer.BorderThickness = new Thickness(0);
+            return;
+        }
+        double k = t.GlossLight / 100.0;
+        Color accent = ParseColor(t.AccentColor) with { A = 255 };
+        var light = new RadialGradientBrush
+        {
+            Center = new Point(0.12, -0.15),
+            GradientOrigin = new Point(0.12, -0.15),
+            RadiusX = 0.95,
+            RadiusY = 1.6,
+            GradientStops =
+            {
+                new(WithOpacity(accent, 0.5 * k), 0),
+                new(WithOpacity(accent, 0.16 * k), 0.45),
+                new(WithOpacity(accent, 0), 1),
+            },
+        };
+        layer.Background = Frozen(light);
+        var rim = new LinearGradientBrush
+        {
+            StartPoint = new Point(0, 0),
+            EndPoint = new Point(1, 1),
+            GradientStops =
+            {
+                new(Color.FromArgb((byte)Math.Round(255 * 0.55 * k), 255, 255, 255), 0),
+                new(Color.FromArgb((byte)Math.Round(255 * 0.14 * k), 255, 255, 255), 0.5),
+                new(Color.FromArgb((byte)Math.Round(255 * 0.06 * k), 255, 255, 255), 1),
+            },
+        };
+        layer.BorderBrush = Frozen(rim);
+        layer.BorderThickness = new Thickness(1);
     }
 
     /// <summary>White fading out by the middle; null (nothing drawn) at 0.</summary>

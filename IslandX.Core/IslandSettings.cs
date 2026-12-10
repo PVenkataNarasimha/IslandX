@@ -40,7 +40,7 @@ public sealed class IslandSettings
     /// <summary>Format of this file. 0 = written before 0.16 (see <see cref="Migrate"/>).</summary>
     public int SettingsVersion { get; set; }
 
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     // Appearance
     public IslandTheme Theme { get; set; } = ThemePresets.Default();
@@ -390,6 +390,11 @@ public sealed class IslandSettings
             // 0.17.1: Settings keeps only the choices people use. Everything it no longer shows goes
             // back to its default, so nothing hidden keeps changing how IslandX behaves.
             ResetHiddenOptions();
+        }
+        if (SettingsVersion < 5 && string.Equals(Theme?.Name, "Glossy", StringComparison.OrdinalIgnoreCase))
+        {
+            // 0.18.1: Glossy redone (gloss light); 0.18.0's flat version becomes the new one.
+            Theme = ThemePresets.Find("Glossy")!;
         }
         SettingsVersion = CurrentVersion;
         return true;

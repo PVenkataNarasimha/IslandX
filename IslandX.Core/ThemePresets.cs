@@ -26,15 +26,16 @@ public static class ThemePresets
     ];
 
     /// <summary>
-    /// Apple-style frosted gloss, after the glass panels in Loop: a slate body lit from the
-    /// top-left corner, partly see-through, with the strongest shine of any theme and a teal accent.
+    /// Apple-style gloss, after the glass in Loop: a near-black body lit diagonally, teal light
+    /// glowing in from the top-left corner and a bright hairline rim. Unlike Liquid Glass (a clear,
+    /// colourless tint) it is solid and coloured: the light, not see-through, makes the gloss.
     /// </summary>
     static IslandTheme Glossy()
     {
-        var t = Make("Glossy", "#FF343843", "#FF1A1E28", "#FFF5F6FA", "#C7B3B8C6", "#FF4FC3B0", sheen: 85);
-        t.GradientAngle = 45; // Top-left to bottom-right, like light falling across a curved surface.
-        t.BackgroundOpacity = 82;
-        t.ShadowOpacity = 40;
+        var t = Make("Glossy", "#FF262B36", "#FF0B0D12", "#FFF5F6FA", "#FFB3B8C6", "#FF4FC3B0", sheen: 35);
+        t.GradientAngle = 45; // Top-left to bottom-right, like Loop's glass.
+        t.GlossLight = 100;
+        t.ShadowOpacity = 45;
         t.ShadowBlur = 24;
         return t;
     }

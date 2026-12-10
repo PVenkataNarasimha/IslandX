@@ -70,6 +70,8 @@
         <Path x:Name="EarRight" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
         <Border x:Name="Pill" x:FieldModifier="public" ClipToBounds="True">
             <Grid>
+                <!-- Gloss: accent light from the top-left corner and a lit hairline rim (theme GlossLight). -->
+                <Border x:Name="Gloss" IsHitTestVisible="False" CornerRadius="{Binding CornerRadius, ElementName=Pill}" />
                 <!-- Glass: a soft light across the top, following the pill's rounding (theme GlassSheen). -->
                 <Border x:Name="Sheen" IsHitTestVisible="False" CornerRadius="{Binding CornerRadius, ElementName=Pill}" />
                 <!-- Compact content while music plays: album art left, level bars right. -->
