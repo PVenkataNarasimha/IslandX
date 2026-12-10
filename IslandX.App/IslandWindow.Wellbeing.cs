@@ -135,17 +135,38 @@ public partial class IslandWindow
         log.SummaryShown = true;
         Save(TodayPath, _today);
         DiagnosticsLog.Set("daily-summary", new DiagResult(DiagState.Working, $"Showed the daily summary at {DateTime.Now:t}."));
+        double[] week = _week.Last7(today);
         PushActivity(new IslandActivity
         {
             Kind = "summary",
             Priority = 2,
             Title = "Your day",
             Value = DailySummary.Compose(screen ? _screen.TotalSeconds : 0, screen ? _screen.Top(1).FirstOrDefault()?.Name : null,
-                log.FocusRounds, log.FocusMinutes, _water.Today(today), _s.WaterGoal, meetings),
+                log.FocusRounds, log.FocusMinutes, _water.Today(today), _s.WaterGoal, meetings, screen ? week[^2] : 0),
             Glyph = "",
             Duration = TimeSpan.FromSeconds(12),
+            DismissOnOpen = true,
         });
+        // Sundays: the week follows the day (it waits its turn behind it).
+        if (_s.WeeklySummary && DailySummary.IsWeekDue(_s.DailySummaryHour, DateTime.Now, log.WeekSummaryShown))
+        {
+            log.WeekSummaryShown = true;
+            Save(TodayPath, _today);
+            PushActivity(new IslandActivity
+            {
+                Kind = "weeksummary",
+                Priority = 2,
+                Title = "Your week",
+                Value = DailySummary.ComposeWeek(_s.ScreenTimeEnabled ? week : new double[7], log.FocusWeek, today),
+                Glyph = "",
+                Duration = TimeSpan.FromSeconds(12),
+                DismissOnOpen = true,
+            });
+        }
     }
+
+    /// <summary>The daily or weekly summary is on the island: a click opens its breakdown.</summary>
+    bool SummaryShown => ShowingActivity && _activities.Current?.Kind is "summary" or "weeksummary";
 
     void StopWellbeing() => _wellbeingTimer.Stop();
 }

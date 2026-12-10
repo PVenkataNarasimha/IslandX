@@ -63,15 +63,26 @@ public sealed class TodayLog
     /// <summary>Today's summary was shown (so a restart doesn't show it again).</summary>
     public bool SummaryShown { get; set; }
 
+    /// <summary>Today's weekly summary was shown (Sundays).</summary>
+    public bool WeekSummaryShown { get; set; }
+
+    /// <summary>Focus minutes of each of the last 7 days, for the weekly summary.</summary>
+    public Dictionary<DateOnly, int> FocusWeek { get; set; } = [];
+
     /// <summary>Moves to <paramref name="today"/>, clearing an older day. The file is untrusted: counts are kept sane.</summary>
     public TodayLog For(DateOnly today)
     {
         if (Date != today)
         {
-            (Date, FocusRounds, FocusMinutes, SummaryShown) = (today, 0, 0, false);
+            (Date, FocusRounds, FocusMinutes, SummaryShown, WeekSummaryShown) = (today, 0, 0, false, false);
         }
         FocusRounds = Math.Clamp(FocusRounds, 0, 1000);
         FocusMinutes = Math.Clamp(FocusMinutes, 0, 24 * 60);
+        FocusWeek ??= [];
+        foreach (var old in FocusWeek.Keys.Where(d => d <= today.AddDays(-7) || d > today).ToList())
+        {
+            FocusWeek.Remove(old);
+        }
         return this;
     }
 
@@ -80,6 +91,7 @@ public sealed class TodayLog
         For(today);
         FocusRounds = Math.Min(FocusRounds + 1, 1000);
         FocusMinutes = Math.Min(FocusMinutes + (int)Math.Round(Math.Max(0, length.TotalMinutes)), 24 * 60);
+        FocusWeek[today] = FocusMinutes;
     }
 }
 
@@ -94,13 +106,14 @@ public static class DailySummary
     /// "5h 12m screen (Visual Studio Code) · 1h 15m focus · 6/8 water · 2 meetings".
     /// Parts with nothing to say are left out; null <paramref name="meetings"/> means the calendar isn't read.
     /// </summary>
-    public static string Compose(double screenSeconds, string? topApp, int focusRounds, int focusMinutes, int glasses, int waterGoal, int? meetings)
+    public static string Compose(double screenSeconds, string? topApp, int focusRounds, int focusMinutes, int glasses, int waterGoal, int? meetings,
+        double yesterdaySeconds = 0)
     {
         var parts = new List<string>();
         if (screenSeconds >= 60)
         {
             string top = string.IsNullOrWhiteSpace(topApp) ? "" : $" ({Clip(topApp.Trim(), 24)})";
-            parts.Add($"{ScreenTimeDay.Format(screenSeconds)} screen{top}");
+            parts.Add($"{ScreenTimeDay.Format(screenSeconds)} screen{top}{VersusYesterday(screenSeconds, yesterdaySeconds)}");
         }
         if (focusRounds > 0)
         {
@@ -115,6 +128,48 @@ public static class DailySummary
             parts.Add($"{meetings} {(meetings == 1 ? "meeting" : "meetings")}");
         }
         return parts.Count > 0 ? string.Join(" · ", parts) : "A quiet day";
+    }
+
+    /// <summary>", 40m less than yesterday", ", 1h 5m more than yesterday", ", like yesterday" (within 5 min), or "" without a yesterday.</summary>
+    public static string VersusYesterday(double today, double yesterday)
+    {
+        if (yesterday < 60 || today < 60)
+        {
+            return "";
+        }
+        double diff = today - yesterday;
+        return Math.Abs(diff) < 5 * 60 ? ", like yesterday"
+            : $", {ScreenTimeDay.Format(Math.Abs(diff))} {(diff < 0 ? "less" : "more")} than yesterday";
+    }
+
+    /// <summary>On Sundays, from the summary's hour, once.</summary>
+    public static bool IsWeekDue(int hour, DateTime now, bool shownToday) =>
+        now.DayOfWeek == DayOfWeek.Sunday && IsDue(hour, now, shownToday);
+
+    /// <summary>
+    /// "31h 20m screen, 4h 29m a day · 6h 15m focus · busiest Tue". <paramref name="screenDays"/>: the last 7 days'
+    /// screen time, oldest first, ending today (as <see cref="ScreenTimeWeek.Last7"/> gives it).
+    /// </summary>
+    public static string ComposeWeek(double[] screenDays, IReadOnlyDictionary<DateOnly, int> focusMinutes, DateOnly today)
+    {
+        var parts = new List<string>();
+        var used = screenDays.Select((s, i) => (Seconds: s, Day: today.AddDays(i - screenDays.Length + 1))).Where(d => d.Seconds >= 60).ToList();
+        if (used.Count > 0)
+        {
+            double total = used.Sum(d => d.Seconds);
+            parts.Add($"{ScreenTimeDay.Format(total)} screen, {ScreenTimeDay.Format(total / used.Count)} a day");
+        }
+        int focus = focusMinutes.Where(f => f.Key > today.AddDays(-7) && f.Key <= today).Sum(f => Math.Max(0, f.Value));
+        if (focus > 0)
+        {
+            parts.Add($"{ScreenTimeDay.Format(focus * 60.0)} focus");
+        }
+        if (used.Count > 1)
+        {
+            var busiest = used.MaxBy(d => d.Seconds);
+            parts.Add($"busiest {busiest.Day.ToString("ddd", System.Globalization.CultureInfo.CurrentCulture)}");
+        }
+        return parts.Count > 0 ? string.Join(" · ", parts) : "A quiet week";
     }
 
     static string Clip(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
