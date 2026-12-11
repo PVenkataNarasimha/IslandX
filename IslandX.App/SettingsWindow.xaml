@@ -470,6 +470,17 @@
                             </Border>
 
                             <Border Style="{StaticResource Card}">
+                                <DockPanel Style="{StaticResource Feature}">
+                                    <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting MorningBriefing}" AutomationProperties.Name="Morning briefing" />
+                                    <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE706;" /></Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource FeatureName}" Text="Morning briefing" />
+                                        <TextBlock Style="{StaticResource FeatureText}" Text="The first time you unlock the PC in the morning, the island shows the day ahead: your meetings and the first one's time (with Calendar on) and the weather (with Weather on)." />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <DockPanel Style="{StaticResource Feature}">
                                         <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting DailySummary}" AutomationProperties.Name="Daily summary" />

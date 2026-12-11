@@ -475,6 +475,7 @@ public partial class IslandWindow
             else
             {
                 ShowGreeting();
+                ShowBriefingIfDue(); // The first unlock of the morning.
             }
         }
     });
@@ -693,7 +694,9 @@ public partial class IslandWindow
 
     // Weather (opt-in): fetched when the dashboard opens, at most every 30 minutes.
 
-    async void FetchWeatherIfStale()
+    async void FetchWeatherIfStale() => await RefreshWeatherAsync();
+
+    async Task RefreshWeatherAsync()
     {
         string city = _s.WeatherCity;
         if (!_s.WeatherEnabled || _weatherLoading)

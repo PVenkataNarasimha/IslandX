@@ -14,6 +14,7 @@ Standalone: no Windhawk or other modding tools.
   - **Quick notes:** Ctrl+Alt+N opens a new note from any app, starting with the text selected there. A line such as `remind 3pm call Ravi` or `remind in 20 min tea` reminds you on the island, and `[ ]` lines become checkboxes.
   - **Focus rounds:** pop-ups are held back while a focus round runs, and the island nudges you back if a distracting app or website you listed comes to the front.
   - **Daily limit:** opt-in. The distracting apps and websites share a time budget for the day; once it's used up, the island says so while one of them is in front. A website is recognized by its name in the browser's window title (`YouTube`, or `youtube.com`).
+  - **Morning briefing:** opt-in. The first time you unlock the PC in the morning: today's meetings, the first one's time, and the weather.
   - **Breaks:** opt-in reminders to rest your eyes (20-20-20 rule: every 20 minutes, look 20 feet away for 20 seconds) and to stretch.
   - **Daily summary:** opt-in. Screen time against yesterday, top app, focus, water and meetings, once a day; on Sundays the week follows. Click it for the breakdown.
 - **Updates itself** from this repository's GitHub Releases (see [RELEASING.md](RELEASING.md)).

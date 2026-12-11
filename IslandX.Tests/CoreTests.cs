@@ -1848,3 +1848,32 @@ public class SummaryPlusTests
         Assert.Contains("\"2026-12-13\"", json);
     }
 }
+
+public class MorningBriefingTests
+{
+    static readonly System.Globalization.CultureInfo En = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+
+    [Fact]
+    public void Compose_MeetingsAndWeather()
+    {
+        var first = new DateTimeOffset(2026, 12, 11, 10, 0, 0, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 11, 10, 0, 0)));
+        Assert.Equal("3 meetings, first at 10:00 · 28°, partly cloudy", MorningBriefing.Compose(3, first, 27.6, "Partly cloudy", En));
+        Assert.Equal("1 meeting, first at 10:00", MorningBriefing.Compose(1, first, null, null, En));
+        Assert.Equal("No meetings today · 12°", MorningBriefing.Compose(0, null, 12.2, "", En));
+        Assert.Null(MorningBriefing.Compose(null, null, null, null, En)); // Calendar and weather off.
+    }
+
+    [Fact]
+    public void IsDue_MorningsOnceADay()
+    {
+        var day = new DateTime(2026, 12, 11);
+        Assert.True(MorningBriefing.IsDue(day.AddHours(8), shownToday: false));
+        Assert.False(MorningBriefing.IsDue(day.AddHours(8), shownToday: true));
+        Assert.False(MorningBriefing.IsDue(day.AddHours(13), shownToday: false));
+        Assert.False(MorningBriefing.IsDue(day.AddHours(2), shownToday: false));
+        Assert.False(new IslandSettings().MorningBriefing); // Opt-in.
+
+        var log = new TodayLog { Date = DateOnly.FromDateTime(day), BriefingShown = true };
+        Assert.False(log.For(DateOnly.FromDateTime(day).AddDays(1)).BriefingShown); // A new day.
+    }
+}

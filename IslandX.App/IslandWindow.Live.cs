@@ -48,6 +48,7 @@ public partial class IslandWindow
             {
                 _greetingDelay.Stop();
                 ShowGreeting();
+                ShowBriefingIfDue(); // IslandX started in the morning (the PC was switched on).
             };
             _greetingDelay.Start(); // After the island has faded in.
         }
