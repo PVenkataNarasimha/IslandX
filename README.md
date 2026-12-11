@@ -17,6 +17,11 @@ Standalone: no Windhawk or other modding tools.
   - **Morning briefing:** opt-in. The first time you unlock the PC in the morning: today's meetings, the first one's time, and the weather.
   - **Breaks:** opt-in reminders to rest your eyes (20-20-20 rule: every 20 minutes, look 20 feet away for 20 seconds) and to stretch.
   - **Daily summary:** opt-in. Screen time against yesterday, top app, focus, water and meetings, once a day; on Sundays the week follows. Click it for the breakdown.
+- **Device alerts on the island**:
+  - **Bluetooth:** "Headphones · Connected" when a paired device connects or disconnects.
+  - **Camera and microphone:** "Camera on · Zoom" when an app starts or stops using them (green for the camera, orange for the microphone).
+  - **Screenshots:** a thumbnail when a screenshot is saved to Pictures\Screenshots; click the island to open it.
+  - **Caps Lock and Num Lock:** opt-in. "Caps Lock · On" when you press them.
 - **Updates itself** from this repository's GitHub Releases (see [RELEASING.md](RELEASING.md)).
 
 ## Install
@@ -37,6 +42,7 @@ app. Later versions install themselves (Settings > Updates).
 | Ctrl+Alt+N | A new note, ready to type, starting with the text selected in the app in front; Esc closes it, and an empty one isn't kept (configurable) |
 | Ctrl+Enter in a note | Ticks the checklist line under the cursor (`[ ]` / `[x]`), or makes the line one |
 | Click the island during a meeting countdown | That meeting's details, with a Join button |
+| Click the island while it shows a screenshot | Opens the screenshot |
 | Click the island during the daily or weekly summary | The Screen time page: apps, hours of the day and the week |
 | Start IslandX again | Opens the Settings window of the running instance |
 

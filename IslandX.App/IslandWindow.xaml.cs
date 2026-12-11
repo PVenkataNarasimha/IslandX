@@ -188,6 +188,7 @@ public partial class IslandWindow : Window
         RefreshStats();
         ApplyDashboard();
         ApplyLive();
+        ApplyAlerts();
         ApplyNotifications();
         ApplyCalendar();
         ApplyWellbeing();
@@ -296,6 +297,10 @@ public partial class IslandWindow : Window
         }
         if (!_isExpanded || !_pinned)
         {
+            if (OpenScreenshotOnClick())
+            {
+                return;
+            }
             var meeting = CountdownShown; // Read before opening: opening pauses the activity.
             bool summary = SummaryOnIsland;
             Expand(pinned: true, dashboard: true); // Opens it, or turns a hover preview into the dashboard.
@@ -547,6 +552,9 @@ public partial class IslandWindow : Window
                 break;
             case ClipboardWatcher.WM_CLIPBOARDUPDATE:
                 OnClipboardChanged();
+                break;
+            case LockKeys.WM_INPUT when _lockKeys:
+                OnRawInput(lParam); // Not handled: Windows frees the input in DefWindowProc.
                 break;
             case WM_MOUSEWHEEL when _isExpanded && !_dashboard: // The dashboard's lists scroll normally.
                 // Here rather than in WPF, which ignores the wheel while the island is a (not active) hover preview.
@@ -853,6 +861,7 @@ public partial class IslandWindow : Window
         StartMusic();
         StartBattery();
         UpdateClipboardListener();
+        UpdateLockKeys();
         TrackForeground(ForegroundWatcher.Foreground());
     }
 
@@ -928,6 +937,7 @@ public partial class IslandWindow : Window
         StopControls();
         StopNotifications();
         StopLive();
+        StopAlerts();
         StopWellbeing();
         StopAnimation();
         foreach (var timer in new[] { _hoverTimer, _collapseTimer, _clockTimer, _idleTimer, _fullscreenRecheck, _fullscreenPoll, _layoutTimer })

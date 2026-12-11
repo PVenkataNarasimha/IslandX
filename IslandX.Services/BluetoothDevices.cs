@@ -12,10 +12,10 @@ public sealed record BluetoothDeviceInfo(string Name, bool Connected);
 public static class BluetoothDevices
 {
     // Classic Bluetooth and Bluetooth LE protocol ids.
-    const string Selector =
+    internal const string Selector =
         "(System.Devices.Aep.ProtocolId:=\"{e0cbf06c-cd8b-4647-bb8a-263b43f0f974}\" OR System.Devices.Aep.ProtocolId:=\"{bb7bb05e-5972-42b5-94fc-76eaa7084d49}\")" +
         " AND System.Devices.Aep.IsPaired:=System.StructuredQueryType.Boolean#True";
-    const string IsConnected = "System.Devices.Aep.IsConnected";
+    internal const string IsConnected = "System.Devices.Aep.IsConnected";
 
     public static async Task<IReadOnlyList<BluetoothDeviceInfo>> PairedAsync()
     {
