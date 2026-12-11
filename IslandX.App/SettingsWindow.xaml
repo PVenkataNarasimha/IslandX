@@ -530,6 +530,38 @@
                                             <TextBlock Style="{StaticResource FeatureText}" Text="When the charger is plugged in or out, and when the battery runs low." />
                                         </StackPanel>
                                     </DockPanel>
+                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BluetoothActivity}" AutomationProperties.Name="Bluetooth devices" />
+                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE702;" /></Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Bluetooth devices" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="When a paired device, such as headphones, connects or disconnects." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting SensorActivity}" AutomationProperties.Name="Camera and microphone" />
+                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE714;" /></Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Camera and microphone" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="When an app starts or stops using them, with its name. Nothing is recorded." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting ScreenshotActivity}" AutomationProperties.Name="Screenshots" />
+                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE722;" /></Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Screenshots" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="A thumbnail when a screenshot is saved to Pictures\Screenshots. Click the island to open it." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting LockKeysActivity}" AutomationProperties.Name="Caps Lock and Num Lock" />
+                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE765;" /></Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Caps Lock and Num Lock" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="When you press them. Only these two keys are looked at." />
+                                        </StackPanel>
+                                    </DockPanel>
                                 </StackPanel>
                             </Border>
 

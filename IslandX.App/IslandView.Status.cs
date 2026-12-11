@@ -15,6 +15,7 @@ public partial class IslandView
 {
     static readonly SolidColorBrush Green = Frozen(new SolidColorBrush(Color.FromRgb(0x34, 0xD6, 0x66)));
     static readonly SolidColorBrush Red = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x45, 0x3A)));
+    static readonly SolidColorBrush Orange = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)));
     static readonly SolidColorBrush Amber = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xBD, 0x1A)));
 
     bool _musicPage, _systemPage;
@@ -123,7 +124,8 @@ public partial class IslandView
             return 0;
         }
         var unlimited = new Size(double.PositiveInfinity, double.PositiveInfinity);
-        FrameworkElement icon = ActivityGlyph.Visibility == Visibility.Visible ? ActivityGlyph : ActivityBattery;
+        FrameworkElement icon = ActivityPicture.Visibility == Visibility.Visible ? ActivityPicture
+            : ActivityGlyph.Visibility == Visibility.Visible ? ActivityGlyph : ActivityBattery;
         double width = 0;
         foreach (var e in new[] { icon, ActivityTitle, ActivityValue })
         {
@@ -337,14 +339,27 @@ public partial class IslandView
         ActivityTitle.Text = activity.Title;
         ActivityValue.Text = activity.Value;
         ActivityValue.Foreground = ToneBrush(activity.Tone);
-        bool glyph = activity.Glyph.Length > 0;
+        bool picture = activity.ImagePath.Length > 0 && activity.ImagePath == _thumbnailPath && _thumbnail is not null;
+        ActivityPictureBrush.ImageSource = picture ? _thumbnail : null;
+        ActivityPicture.Visibility = picture ? Visibility.Visible : Visibility.Collapsed;
+        bool glyph = !picture && activity.Glyph.Length > 0; // The glyph stands in when the picture couldn't be read.
         ActivityGlyph.Text = activity.Glyph;
         ActivityGlyph.Foreground = ToneBrush(activity.Tone);
         ActivityGlyph.Visibility = glyph ? Visibility.Visible : Visibility.Collapsed;
-        ActivityBattery.Visibility = glyph ? Visibility.Collapsed : Visibility.Visible;
+        ActivityBattery.Visibility = glyph || picture ? Visibility.Collapsed : Visibility.Visible;
         SetActivityExtras(activity);
         _charge = -1;
         SetActivityCharge(1);
+    }
+
+    string? _thumbnailPath;
+    ImageSource? _thumbnail;
+
+    /// <summary>The picture for an activity with this <see cref="IslandActivity.ImagePath"/>, made ahead (it takes a moment to read).</summary>
+    public void SetThumbnail(string path, ImageSource? thumbnail)
+    {
+        _thumbnailPath = path;
+        _thumbnail = thumbnail;
     }
 
     /// <summary>0..1 while the charging effect fills the icon; 1 otherwise. Redraws only when it changes.</summary>
@@ -363,6 +378,7 @@ public partial class IslandView
     {
         ActivityTone.Good => Green,
         ActivityTone.Bad => Red,
+        ActivityTone.Caution => Orange,
         _ => _text,
     };
 

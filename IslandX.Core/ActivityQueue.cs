@@ -1,7 +1,8 @@
 namespace IslandX.Core;
 
 /// <summary>Colors an activity's icon and value: the theme's text color, green, or red.</summary>
-public enum ActivityTone { Normal, Good, Bad }
+/// <summary>The colour of the icon and value: Good is green, Bad red, Caution orange (the microphone, as on phones).</summary>
+public enum ActivityTone { Normal, Good, Bad, Caution }
 
 /// <summary>
 /// A short message that widens the closed island for a few seconds
@@ -30,6 +31,9 @@ public sealed record IslandActivity
 
     /// <summary>An icon (Segoe Fluent Icons character) instead of the battery.</summary>
     public string Glyph { get; init; } = "";
+
+    /// <summary>A picture file shown small instead of the icon (a screenshot); empty = none.</summary>
+    public string ImagePath { get; init; } = "";
     public TimeSpan Duration { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <summary>A level bar between the title and the value (volume), 0..1; below 0 = no bar.</summary>

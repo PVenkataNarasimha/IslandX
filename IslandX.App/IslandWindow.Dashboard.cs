@@ -483,6 +483,7 @@ public partial class IslandWindow
     /// <summary>Sleep and wake, from the power events.</summary>
     void OnSuspendOrResume(bool suspend) => Dispatcher.BeginInvoke(() =>
     {
+        QuietBluetooth();
         TrackForeground(suspend ? IntPtr.Zero : ForegroundWatcher.Foreground());
         if (suspend)
         {

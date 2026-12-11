@@ -137,6 +137,12 @@
                     </Grid.ColumnDefinitions>
                     <c:BatteryGlyph x:Name="ActivityBattery" Width="23" Height="11.5" VerticalAlignment="Center" />
                     <TextBlock x:Name="ActivityGlyph" FontFamily="{StaticResource Icons}" FontSize="15" VerticalAlignment="Center" Visibility="Collapsed" />
+                    <!-- A picture instead of the icon (a screenshot), with rounded corners. -->
+                    <Border x:Name="ActivityPicture" Width="36" Height="22" CornerRadius="4" VerticalAlignment="Center" Visibility="Collapsed">
+                        <Border.Background>
+                            <ImageBrush x:Name="ActivityPictureBrush" Stretch="UniformToFill" />
+                        </Border.Background>
+                    </Border>
                     <TextBlock x:Name="ActivityTitle" Grid.Column="1" Margin="10,0" FontWeight="SemiBold"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="ActivityValue" Grid.Column="2" FontWeight="SemiBold" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />

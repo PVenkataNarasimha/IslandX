@@ -98,6 +98,12 @@ public sealed class ForegroundWatcher : IDisposable
     public static string ProcessPath(IntPtr hwnd)
     {
         GetWindowThreadProcessId(hwnd, out uint pid);
+        return ProcessPathOf(pid);
+    }
+
+    /// <summary>Full path of a process's program, or "" if it can't be read (an elevated app, or it has exited).</summary>
+    public static string ProcessPathOf(uint pid)
+    {
         if (pid == 0)
         {
             return "";

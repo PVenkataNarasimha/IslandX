@@ -256,6 +256,18 @@ public sealed class IslandSettings
     /// <summary>Opt-in: a small "Copied" tick when something is copied. Only the kind (text, image, files) is read.</summary>
     public bool CopiedActivity { get; set; }
 
+    /// <summary>"Headphones · Connected" when a paired Bluetooth device connects or disconnects.</summary>
+    public bool BluetoothActivity { get; set; } = true;
+
+    /// <summary>"Camera on · Zoom" when an app starts or stops using the camera or a microphone.</summary>
+    public bool SensorActivity { get; set; } = true;
+
+    /// <summary>A thumbnail on the island when a screenshot is saved to Pictures\Screenshots; a click opens it.</summary>
+    public bool ScreenshotActivity { get; set; } = true;
+
+    /// <summary>Opt-in: "Caps Lock · On" when Caps Lock or Num Lock is pressed. Only those two keys are read.</summary>
+    public bool LockKeysActivity { get; set; }
+
     /// <summary>"Good morning, Alex!" when IslandX starts and when the PC is unlocked.</summary>
     public bool GreetingEnabled { get; set; } = true;
 
