@@ -231,17 +231,58 @@ public sealed class UpdateClient : IDisposable
     }
 
     /// <summary>
+    /// The fast download. Every MSIX carries a signed map of its 64 KB blocks, so Windows fetches only the
+    /// blocks the installed version doesn't have (usually a few MB, since the .NET runtime rarely changes)
+    /// and keeps the package in its own store, not yet installed ("staged"). Windows checks each block
+    /// against the signed map and accepts the package only if its signature is trusted.
+    /// Returns the full name to install: the installed identity at the release's version, so a package
+    /// with any other name or publisher is never installed even if a download link pointed to one.
+    /// </summary>
+    public static async Task<string> StageAsync(ReleaseInfo release, IProgress<double> progress, CancellationToken cancel)
+    {
+        var package = release.Package ?? throw new UpdateException("The release has no IslandX package.");
+        string fullName = AppPackage.FullName() is { } installed ? Releases.UpdateFullName(installed, release.Version) ?? "" : "";
+        if (fullName.Length == 0)
+        {
+            throw new UpdateException("The installed package's identity couldn't be read.");
+        }
+        try
+        {
+            var result = await new PackageManager()
+                .StagePackageByUriAsync(new Uri(package.Url), new StagePackageOptions())
+                .AsTask(cancel, new Progress<DeploymentProgress>(p => progress.Report(Math.Min(1, p.percentage / 100.0))));
+            if (result.ExtendedErrorCode is { HResult: not 0 } error)
+            {
+                throw new UpdateException($"{result.ErrorText} (0x{error.HResult:X8})");
+            }
+            return fullName;
+        }
+        catch (Exception e) when (e is not (OperationCanceledException or UpdateException))
+        {
+            // A failed deployment surfaces as an exception carrying its HRESULT. The caller falls back to the whole file.
+            throw new UpdateException($"{e.Message} (0x{e.HResult:X8})");
+        }
+    }
+
+    /// <summary>Installs a package <see cref="StageAsync"/> fetched; otherwise like <see cref="InstallAsync"/>.</summary>
+    public static Task<string?> InstallStagedAsync(string fullName) =>
+        DeployAsync(() => new PackageManager().RegisterPackageByFullNameAsync(fullName, null, DeploymentOptions.ForceApplicationShutdown));
+
+    /// <summary>
     /// Installs a verified package over the running app. Windows closes IslandX to replace it and,
     /// because IslandX registers for restart first, starts the new version. Settings live outside the
     /// package (%LOCALAPPDATA%\IslandX), so they are untouched. If Windows refuses, the installed
     /// version keeps running unchanged and the reason is returned.
     /// </summary>
-    public static async Task<string?> InstallAsync(string msix)
+    public static Task<string?> InstallAsync(string msix) =>
+        DeployAsync(() => new PackageManager().AddPackageAsync(new Uri(msix), null, DeploymentOptions.ForceApplicationShutdown));
+
+    static async Task<string?> DeployAsync(Func<Windows.Foundation.IAsyncOperationWithProgress<DeploymentResult, DeploymentProgress>> deploy)
     {
         RegisterApplicationRestart("--updated", 0);
         try
         {
-            var result = await new PackageManager().AddPackageAsync(new Uri(msix), null, DeploymentOptions.ForceApplicationShutdown);
+            var result = await deploy();
             return result.IsRegistered || result.ExtendedErrorCode is null ? null : $"{result.ErrorText} (0x{result.ExtendedErrorCode.HResult:X8})";
         }
         catch (Exception e) when (e is COMException or UnauthorizedAccessException or ArgumentException)

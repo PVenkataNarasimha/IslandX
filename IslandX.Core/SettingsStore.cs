@@ -56,9 +56,17 @@ public sealed class SettingsStore(string filePath)
 {
     public string FilePath { get; } = filePath;
 
-    /// <summary>%LOCALAPPDATA%\IslandX, shared with the C++ version (which uses settings.ini).</summary>
-    public static string DefaultDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IslandX");
+    /// <summary>
+    /// %LOCALAPPDATA%\IslandX, shared with the C++ version (which uses settings.ini). The ISLANDX_DATA_DIR
+    /// environment variable (an absolute path) replaces it, so a test run (tools/perf/perf-check.ps1)
+    /// starts from fresh settings and never touches the user's.
+    /// </summary>
+    public static string DefaultDirectory { get; } = DataDirectory(Environment.GetEnvironmentVariable("ISLANDX_DATA_DIR"));
+
+    public static string DataDirectory(string? overridePath) =>
+        !string.IsNullOrWhiteSpace(overridePath) && Path.IsPathFullyQualified(overridePath)
+            ? overridePath
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IslandX");
 
     public SettingsLoadResult Load()
     {

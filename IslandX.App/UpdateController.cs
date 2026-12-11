@@ -30,7 +30,10 @@ public sealed class UpdateController : IDisposable
     readonly DispatcherTimer _installRetry = new() { Interval = TimeSpan.FromMinutes(1) };
     readonly CancellationTokenSource _cancel = new();
     IslandSettings _s;
-    string? _packagePath;
+    /// <summary>The update that is ready: a whole package downloaded here, or one Windows staged (the fast way).</summary>
+    string? _packagePath, _stagedName, _readyVersion;
+    /// <summary>Set when the fast way failed this session: the next attempt downloads the whole package.</summary>
+    bool _fastFailed;
 
     public UpdateController(IslandWindow island, IslandSettings settings, string folder, Action flushSettings, Action<string> log)
     {
@@ -134,7 +137,7 @@ public sealed class UpdateController : IDisposable
             Set(UpdateStage.UpToDate, Latest is null ? "No releases published yet." : null);
             return;
         }
-        if (_packagePath is not null && File.Exists(_packagePath) && _packagePath.EndsWith($"IslandX-{Available.VersionText}.msix", StringComparison.OrdinalIgnoreCase))
+        if (_readyVersion == Available.VersionText && (_stagedName is not null || File.Exists(_packagePath)))
         {
             Set(UpdateStage.Ready, null); // Already downloaded and verified.
             return;
@@ -172,13 +175,33 @@ public sealed class UpdateController : IDisposable
         try
         {
             CleanDownloads(keep: null);
-            _packagePath = await _client.DownloadAsync(release, _downloads, progress, _cancel.Token);
+            (_packagePath, _stagedName, _readyVersion) = (null, null, null);
+            if (!_fastFailed)
+            {
+                try
+                {
+                    _stagedName = await UpdateClient.StageAsync(release, progress, _cancel.Token);
+                }
+                catch (UpdateException e)
+                {
+                    // Windows couldn't fetch only the changes (older Windows, a network hiccup): get the whole file.
+                    _fastFailed = true;
+                    _log($"Fast update download failed, downloading the whole package: {e.Message}");
+                    Progress = 0;
+                    Changed?.Invoke();
+                }
+            }
+            if (_stagedName is null)
+            {
+                _packagePath = await _client.DownloadAsync(release, _downloads, progress, _cancel.Token);
+            }
+            _readyVersion = release.VersionText;
             Set(UpdateStage.Ready, null);
             TryAutoInstall();
         }
         catch (UpdateException e)
         {
-            _packagePath = null;
+            (_packagePath, _stagedName, _readyVersion) = (null, null, null);
             State.Add(new UpdateHistoryEntry(DateTimeOffset.Now, release.VersionText, $"Download failed: {e.Message}"));
             SaveState();
             Set(UpdateStage.Failed, e.Message);
@@ -208,7 +231,7 @@ public sealed class UpdateController : IDisposable
     /// <summary>Installs the downloaded update; IslandX closes and restarts as the new version.</summary>
     public async Task InstallAsync()
     {
-        if (Stage != UpdateStage.Ready || _packagePath is null || Available is not { } release)
+        if (Stage != UpdateStage.Ready || _packagePath is null && _stagedName is null || Available is not { } release)
         {
             return;
         }
@@ -217,7 +240,9 @@ public sealed class UpdateController : IDisposable
         _flushSettings(); // The pending settings save happens now, before Windows closes IslandX.
         State.Pending = release.VersionText;
         SaveState();
-        string? error = await UpdateClient.InstallAsync(_packagePath);
+        string? error = _stagedName is { } staged
+            ? await UpdateClient.InstallStagedAsync(staged)
+            : await UpdateClient.InstallAsync(_packagePath!);
         // Still running: Windows refused, or finished without closing IslandX.
         State.Pending = "";
         if (error is not null)
@@ -225,7 +250,8 @@ public sealed class UpdateController : IDisposable
             State.Add(new UpdateHistoryEntry(DateTimeOffset.Now, release.VersionText, $"Install failed: {error}"));
             SaveState();
             CleanDownloads(keep: null);
-            _packagePath = null;
+            _fastFailed |= _stagedName is not null; // Next time, the whole package.
+            (_packagePath, _stagedName, _readyVersion) = (null, null, null);
             Set(UpdateStage.Failed, $"{error} IslandX {Releases.Text(Installed)} keeps running.");
             _log($"Update install failed: {error}");
         }

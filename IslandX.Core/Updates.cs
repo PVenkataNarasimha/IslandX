@@ -67,6 +67,22 @@ public static class Releases
 
     public static string Text(Version v) => $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
 
+    /// <summary>
+    /// The installed package's full name ("IslandX_0.18.1.0_x64__fqzd5k541yzg0") at another version: the exact
+    /// identity an update must have (same name, architecture and publisher). Null if the name isn't in that form.
+    /// </summary>
+    public static string? UpdateFullName(string installedFullName, Version version)
+    {
+        string[] parts = installedFullName.Split('_'); // Name, version, architecture, resource id, publisher id.
+        if (parts.Length != 5 || !Version.TryParse(parts[1], out _) || parts[0].Length == 0 || parts[4].Length == 0)
+        {
+            return null;
+        }
+        var v = Normalize(version);
+        parts[1] = $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}";
+        return string.Join('_', parts);
+    }
+
     /// <summary>Only HTTPS links to GitHub and its download hosts.</summary>
     /// <param name="allowLoopback">Only for a local test feed: also links to this PC.</param>
     public static bool IsTrustedUrl(string? url, bool allowLoopback = false) =>
