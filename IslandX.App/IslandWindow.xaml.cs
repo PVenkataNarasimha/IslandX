@@ -60,6 +60,9 @@ public partial class IslandWindow : Window
 
     public bool IsExpanded => _isExpanded;
 
+    /// <summary>The last window of another app that had the keyboard (to give it back after IslandX's menu).</summary>
+    public IntPtr LastAppWindow { get; private set; }
+
     public bool IsUserHidden => _userHidden;
 
     public IslandWindow()
@@ -604,6 +607,7 @@ public partial class IslandWindow : Window
         {
             return;
         }
+        LastAppWindow = fg;
         TrackForeground(fg);
         CheckDistraction(fg);
         _excludedAppInFront = _s.ExcludedApps.Count > 0 && _s.ExcludedApps.Contains(ForegroundWatcher.ProcessName(fg));

@@ -76,7 +76,6 @@ public partial class App : Application
             return;
         }
         DispatcherUnhandledException += OnUnhandledException;
-        System.Windows.Forms.Application.EnableVisualStyles();
         // The island is a small transparent (layered) window that WPF copies back through
         // the CPU anyway, so software rendering costs little and keeps WPF from loading the
         // GPU drivers: about 150 MB less memory, and the NVIDIA GPU is never woken.
@@ -107,7 +106,7 @@ public partial class App : Application
         _tray = new TrayIcon(_island, OpenSettings, OpenSettingsFolder, () => Shutdown());
         _island.HotkeyFailed += text => _tray.ShowMessage("Keyboard shortcut unavailable",
             $"{text} is already used by another app. Choose another in Settings > General.",
-            System.Windows.Forms.ToolTipIcon.Warning);
+            TrayIcon.MessageKind.Warning);
         _island.Moved += (x, y) =>
         {
             var moved = IslandJson.Clone(_settings);
@@ -239,7 +238,7 @@ public partial class App : Application
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Log($"Saving settings failed: {e}");
-            _tray?.ShowMessage("IslandX couldn't save settings", e.Message, System.Windows.Forms.ToolTipIcon.Warning);
+            _tray?.ShowMessage("IslandX couldn't save settings", e.Message, TrayIcon.MessageKind.Warning);
         }
     }
 
@@ -297,7 +296,7 @@ public partial class App : Application
         Log($"settings.json could not be read: {error}");
         _tray?.ShowMessage("IslandX settings error",
             "settings.json has an error, so IslandX kept its current settings. " +
-            "Details are in islandx-app.log.", System.Windows.Forms.ToolTipIcon.Warning);
+            "Details are in islandx-app.log.", TrayIcon.MessageKind.Warning);
     }
 
     static void OpenSettingsFolder() =>
