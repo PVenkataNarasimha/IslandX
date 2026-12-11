@@ -27,6 +27,12 @@ public sealed class ScreenTimeDay
     /// <summary>Seconds used in each hour of the day (24 values).</summary>
     public double[] Hours { get; set; } = new double[24];
 
+    /// <summary>
+    /// Seconds a distracting website's tab was in front, by its name in Settings ("youtube"). Only the
+    /// listed sites are counted, and their time is part of the browser's: it doesn't add to the total.
+    /// </summary>
+    public Dictionary<string, double> Sites { get; set; } = [];
+
     public double TotalSeconds => Apps.Values.Sum(a => a.Seconds);
 
     /// <summary>
@@ -35,13 +41,7 @@ public sealed class ScreenTimeDay
     /// </summary>
     public void Add(string key, string name, string path, DateTime start, DateTime end)
     {
-        var today = DateOnly.FromDateTime(end);
-        if (Date != today)
-        {
-            Date = today;
-            Apps = [];
-            Hours = new double[24];
-        }
+        StartDay(DateOnly.FromDateTime(end));
         if (end <= start || string.IsNullOrEmpty(key))
         {
             return;
@@ -68,6 +68,36 @@ public sealed class ScreenTimeDay
             Hours[t.Hour] += (stop - t).TotalSeconds;
             t = stop;
         }
+    }
+
+    /// <summary>Moves to <paramref name="today"/>, starting the day over if it is a new one. True when it did.</summary>
+    bool StartDay(DateOnly today)
+    {
+        Sites ??= [];
+        if (Date == today)
+        {
+            return false;
+        }
+        Date = today;
+        Apps = [];
+        Hours = new double[24];
+        Sites = [];
+        return true;
+    }
+
+    /// <summary>Adds the span to a distracting site; a span from an earlier day counts from midnight.</summary>
+    public void AddSite(string site, DateTime start, DateTime end)
+    {
+        StartDay(DateOnly.FromDateTime(end));
+        if (end <= start || string.IsNullOrEmpty(site))
+        {
+            return;
+        }
+        if (start < end.Date)
+        {
+            start = end.Date;
+        }
+        Sites[site] = Sites.GetValueOrDefault(site) + (end - start).TotalSeconds;
     }
 
     public IEnumerable<AppUsage> Top(int count) => Apps.Values.OrderByDescending(a => a.Seconds).Take(count);
@@ -118,15 +148,94 @@ public static class AppLimit
     /// <summary>The least time between two reminders while the budget is used up.</summary>
     public static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(5);
 
-    /// <summary>Seconds <paramref name="apps"/> (program file names, e.g. "discord.exe") were in front on <paramref name="today"/>.</summary>
-    public static double Used(ScreenTimeDay day, DateOnly today, IEnumerable<string> apps) =>
-        day.Date != today ? 0 : apps.Distinct().Sum(a => day.Apps.TryGetValue(a, out var u) ? u.Seconds : 0);
+    /// <summary>
+    /// Seconds <paramref name="apps"/> (program file names, e.g. "discord.exe") and <paramref name="sites"/>
+    /// (names from Settings, e.g. "youtube") were in front on <paramref name="today"/>.
+    /// </summary>
+    public static double Used(ScreenTimeDay day, DateOnly today, IEnumerable<string> apps, IEnumerable<string>? sites = null) =>
+        day.Date != today ? 0
+        : apps.Distinct().Sum(a => day.Apps.TryGetValue(a, out var u) ? u.Seconds : 0)
+          + (sites ?? []).Distinct().Sum(s => day.Sites?.GetValueOrDefault(s) ?? 0);
 
     /// <summary>
-    /// True when a limit is set, the app in front (<paramref name="front"/>) is one of <paramref name="apps"/>,
-    /// the budget is used up, and the last reminder was at least <see cref="Cooldown"/> ago.
+    /// True when a limit is set, a distracting app or site is in front, the budget is used up,
+    /// and the last reminder was at least <see cref="Cooldown"/> ago.
     /// </summary>
-    public static bool ShouldRemind(int limitMinutes, string? front, IReadOnlyCollection<string> apps, double usedSeconds, DateTime now, DateTime? lastReminder) =>
-        limitMinutes > 0 && front is not null && apps.Contains(front) && usedSeconds >= limitMinutes * 60.0
+    public static bool ShouldRemind(int limitMinutes, bool distractingInFront, double usedSeconds, DateTime now, DateTime? lastReminder) =>
+        limitMinutes > 0 && distractingInFront && usedSeconds >= limitMinutes * 60.0
         && (lastReminder is not { } last || now - last >= Cooldown || now < last);
+}
+
+/// <summary>Distracting websites, told apart by the browser tab's title ("Cat video - YouTube - Google Chrome").</summary>
+public static class SiteMatch
+{
+    static readonly HashSet<string> Browsers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "arc.exe", "chromium.exe",
+        "librewolf.exe", "waterfox.exe", "zen.exe", "floorp.exe", "thorium.exe", "yandex.exe", "whale.exe",
+    };
+
+    public static bool IsBrowser(string process) => Browsers.Contains(process);
+
+    /// <summary>
+    /// The listed site the window shows, or null: the window must be a browser's, and its title must
+    /// contain the site's name as a word ("youtube" matches "Cats - YouTube" but not "MyYouTuber").
+    /// </summary>
+    public static string? Find(string process, string title, IEnumerable<string> sites)
+    {
+        if (!IsBrowser(process) || string.IsNullOrWhiteSpace(title))
+        {
+            return null;
+        }
+        foreach (var site in sites)
+        {
+            if (string.IsNullOrEmpty(site))
+            {
+                continue; // "" is found everywhere: it would match every tab, or step past the title's end.
+            }
+            for (int i = title.IndexOf(site, StringComparison.OrdinalIgnoreCase); i >= 0; i = title.IndexOf(site, i + 1, StringComparison.OrdinalIgnoreCase))
+            {
+                int end = i + site.Length;
+                if ((i == 0 || !char.IsLetterOrDigit(title[i - 1])) && (end == title.Length || !char.IsLetterOrDigit(title[end])))
+                {
+                    return site;
+                }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>"https://www.YouTube.com/feed" and " YouTube " both become "youtube", "bbc.co.uk" becomes "bbc"; "x.com" stays "x.com" (too short to stand alone).</summary>
+    public static List<string> Normalize(IEnumerable<string?>? sites) =>
+        (sites ?? [])
+            .Select(s => Name((s ?? "").Trim()))
+            .Where(s => s.Length is > 0 and <= 100)
+            .Distinct()
+            .Take(200)
+            .ToList();
+
+    static string Name(string s)
+    {
+        s = s.ToLowerInvariant();
+        foreach (var prefix in new[] { "https://", "http://", "www.", "m." })
+        {
+            if (s.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                s = s[prefix.Length..];
+            }
+        }
+        int slash = s.IndexOf('/');
+        if (slash >= 0)
+        {
+            s = s[..slash];
+        }
+        // A domain becomes its name ("youtube.com" > "youtube", "cnn.com" > "cnn"), which is what tab titles
+        // show, unless the name has one or two letters and would match ordinary words ("x.com", "ok.ru").
+        int dot = s.IndexOf('.');
+        if (!s.Contains(' ') && dot >= 3)
+        {
+            s = s[..dot];
+        }
+        return s.Trim();
+    }
 }

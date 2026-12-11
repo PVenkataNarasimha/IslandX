@@ -17,9 +17,13 @@ public sealed class FocusGuard
     /// A window of <paramref name="process"/> (e.g. "youtube.exe") came to the front.
     /// Returns true when the island should nudge.
     /// </summary>
-    public bool OnForeground(string process, IReadOnlyCollection<string> distracting, bool focusing, DateTimeOffset now)
+    public bool OnForeground(string process, IReadOnlyCollection<string> distracting, bool focusing, DateTimeOffset now) =>
+        OnDistraction(process.Length > 0 && distracting.Contains(process, StringComparer.OrdinalIgnoreCase), focusing, now);
+
+    /// <summary>Something came to the front: a distracting app or site, or not. Returns true when the island should nudge.</summary>
+    public bool OnDistraction(bool distracting, bool focusing, DateTimeOffset now)
     {
-        if (!focusing || process.Length == 0 || !distracting.Contains(process, StringComparer.OrdinalIgnoreCase))
+        if (!focusing || !distracting)
         {
             return false;
         }

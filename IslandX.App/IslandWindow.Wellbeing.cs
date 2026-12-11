@@ -32,7 +32,7 @@ public partial class IslandWindow
         {
             _breaks.Reset();
         }
-        if (_s.BreakReminders || _s.DailySummary || AppLimitOn)
+        if (_s.BreakReminders || _s.DailySummary || AppLimitOn || SitesWatched)
         {
             _wellbeingTimer.Start();
         }
@@ -53,6 +53,16 @@ public partial class IslandWindow
                     TimeSpan.FromMinutes(_s.EyeBreakMinutes), TimeSpan.FromMinutes(_s.StretchBreakMinutes)) is { } due)
             {
                 ShowBreak(due);
+            }
+        }
+        if (SitesWatched)
+        {
+            // A tab switch doesn't change the window in front, so it is seen here: the same nudge as an app.
+            // (A site that comes to the front with its window gets it from OnForegroundChanged.)
+            var fg = ForegroundWatcher.Foreground();
+            if (TrackSite(fg))
+            {
+                CheckDistraction(fg);
             }
         }
         if (AppLimitOn)

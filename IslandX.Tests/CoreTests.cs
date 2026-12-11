@@ -859,22 +859,21 @@ public class AppLimitTests
     }
 
     [Fact]
-    public void ShouldRemind_OnlyPastTheLimitWithAListedAppInFront()
+    public void ShouldRemind_OnlyPastTheLimitWithADistractionInFront()
     {
-        Assert.True(AppLimit.ShouldRemind(30, "youtube.exe", Apps, 30 * 60, Noon, null));
-        Assert.False(AppLimit.ShouldRemind(30, "youtube.exe", Apps, 29 * 60, Noon, null)); // Budget left.
-        Assert.False(AppLimit.ShouldRemind(30, "code.exe", Apps, 45 * 60, Noon, null)); // Not a distracting app.
-        Assert.False(AppLimit.ShouldRemind(30, null, Apps, 45 * 60, Noon, null)); // Nothing tracked in front.
-        Assert.False(AppLimit.ShouldRemind(0, "youtube.exe", Apps, 45 * 60, Noon, null)); // No limit.
+        Assert.True(AppLimit.ShouldRemind(30, true, 30 * 60, Noon, null));
+        Assert.False(AppLimit.ShouldRemind(30, true, 29 * 60, Noon, null)); // Budget left.
+        Assert.False(AppLimit.ShouldRemind(30, false, 45 * 60, Noon, null)); // Not a distracting app or site.
+        Assert.False(AppLimit.ShouldRemind(0, true, 45 * 60, Noon, null)); // No limit.
     }
 
     [Fact]
     public void ShouldRemind_WaitsForTheCooldown()
     {
         var last = Noon.AddMinutes(-4);
-        Assert.False(AppLimit.ShouldRemind(30, "discord.exe", Apps, 45 * 60, Noon, last));
-        Assert.True(AppLimit.ShouldRemind(30, "discord.exe", Apps, 45 * 60, last + AppLimit.Cooldown, last));
-        Assert.True(AppLimit.ShouldRemind(30, "discord.exe", Apps, 45 * 60, Noon, Noon.AddHours(1))); // The clock went back.
+        Assert.False(AppLimit.ShouldRemind(30, true, 45 * 60, Noon, last));
+        Assert.True(AppLimit.ShouldRemind(30, true, 45 * 60, last + AppLimit.Cooldown, last));
+        Assert.True(AppLimit.ShouldRemind(30, true, 45 * 60, Noon, Noon.AddHours(1))); // The clock went back.
     }
 
     [Fact]
@@ -1715,5 +1714,65 @@ public class NoteReminderTests
         var file = new NotesFile { Notes = [new Note { Text = "x", Reminders = null! }] }.Normalize();
         Assert.Empty(file.Notes[0].Reminders);
         Assert.True(new IslandSettings().CaptureSelection);
+    }
+}
+
+public class SiteLimitTests
+{
+    static readonly DateTime Noon = new(2026, 3, 10, 12, 0, 0);
+
+    [Theory]
+    [InlineData("chrome.exe", "Cats compilation - YouTube - Google Chrome", "youtube")]
+    [InlineData("msedge.exe", "Instagram - Personal - Microsoft Edge", "instagram")]
+    [InlineData("firefox.exe", "r/aww - reddit", "reddit")]
+    public void Find_MatchesTheTabTitleInABrowser(string process, string title, string site) =>
+        Assert.Equal(site, SiteMatch.Find(process, title, ["youtube", "instagram", "reddit"]));
+
+    [Theory]
+    [InlineData("code.exe", "youtube.cs - Visual Studio Code")] // Not a browser.
+    [InlineData("chrome.exe", "MyYouTuber fan page - Google Chrome")] // Part of a word.
+    [InlineData("chrome.exe", "Inbox - Gmail - Google Chrome")]
+    [InlineData("chrome.exe", "")]
+    public void Find_IgnoresEverythingElse(string process, string title) =>
+        Assert.Null(SiteMatch.Find(process, title, ["youtube", "instagram"]));
+
+    [Theory]
+    [InlineData("Cats compilation - YouTube - Google Chrome")] // Would have matched at " - ".
+    [InlineData("Inbox")] // Would have stepped past the end and thrown.
+    public void Find_SkipsAnEmptyName(string title) =>
+        Assert.Null(SiteMatch.Find("chrome.exe", title, [""]));
+
+    [Fact]
+    public void Normalize_TurnsAddressesIntoNames()
+    {
+        Assert.Equal(["youtube", "instagram", "x.com", "hacker news"],
+            SiteMatch.Normalize(["https://www.YouTube.com/feed", " instagram.com ", "x.com", "Hacker News", "youtube", "", null]));
+        Assert.Equal(["cnn", "bbc", "ok.ru", "fb.com"], SiteMatch.Normalize(["cnn.com", "https://www.bbc.co.uk/news", "ok.ru", "fb.com"]));
+        Assert.Equal(["youtube"], new IslandSettings { DistractingSites = ["YouTube.com"] }.Normalize().DistractingSites);
+    }
+
+    [Fact]
+    public void Sites_AreCountedApartAndTowardTheBudget()
+    {
+        var day = new ScreenTimeDay();
+        day.Add("chrome.exe", "Chrome", "", Noon.AddMinutes(-30), Noon);
+        day.AddSite("youtube", Noon.AddMinutes(-20), Noon);
+        Assert.Equal(30 * 60, day.TotalSeconds, 3); // Site time is part of the browser's.
+        var today = DateOnly.FromDateTime(Noon);
+        Assert.Equal(20 * 60, AppLimit.Used(day, today, [], ["youtube"]), 3);
+        Assert.Equal(20 * 60, AppLimit.Used(day, today, ["discord.exe"], ["youtube", "reddit"]), 3);
+
+        day.AddSite("youtube", Noon.AddDays(1).AddMinutes(-5), Noon.AddDays(1)); // A new day starts over.
+        Assert.Equal(5 * 60, day.Sites["youtube"], 3);
+        Assert.Empty(day.Apps);
+    }
+
+    [Fact]
+    public void FocusGuard_CountsSitesLikeApps()
+    {
+        var guard = new FocusGuard();
+        Assert.True(guard.OnDistraction(true, focusing: true, DateTimeOffset.Now));
+        Assert.False(guard.OnDistraction(false, focusing: true, DateTimeOffset.Now));
+        Assert.Equal(1, guard.Distractions);
     }
 }

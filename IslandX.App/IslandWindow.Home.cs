@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using IslandX.Core;
+using IslandX.Services;
 
 namespace IslandX.App;
 
@@ -125,7 +126,43 @@ public partial class IslandWindow
 
     DateTime? _appLimitReminded;
 
-    bool AppLimitOn => _s.ScreenTimeEnabled && _s.DistractingLimitMinutes > 0 && _s.DistractingApps.Count > 0;
+    bool AppLimitOn => _s.ScreenTimeEnabled && _s.DistractingLimitMinutes > 0 && (_s.DistractingApps.Count > 0 || _s.DistractingSites.Count > 0);
+
+    // Distracting websites: the browser tab's title, read when a window comes to the front and every 15 s.
+
+    string? _siteNow;
+    DateTime _siteSince;
+
+    bool SitesWatched => _s.ScreenTimeEnabled && _s.DistractingSites.Count > 0;
+
+    /// <summary>
+    /// Counts the site in front up to now and looks again at what the window in front shows.
+    /// True when a listed site has just come to the front.
+    /// </summary>
+    bool TrackSite(IntPtr fg)
+    {
+        var now = DateTime.Now;
+        FlushSite(now);
+        if (fg != IntPtr.Zero && ForegroundWatcher.IsOwnWindow(fg))
+        {
+            return false; // IslandX's own windows: the browser behind is still "in front".
+        }
+        string? site = SitesWatched && !_locked && fg != IntPtr.Zero
+            ? SiteMatch.Find(ForegroundWatcher.ProcessName(fg), ForegroundWatcher.Title(fg), _s.DistractingSites)
+            : null;
+        bool arrived = site is not null && site != _siteNow;
+        (_siteNow, _siteSince) = (site, now);
+        return arrived;
+    }
+
+    void FlushSite(DateTime now)
+    {
+        if (_siteNow is { } site)
+        {
+            _screen.AddSite(site, _siteSince, now);
+            _siteSince = now;
+        }
+    }
 
     /// <summary>
     /// After an app came to the front, and every 15 s while the limit is on: reminds while a distracting
@@ -139,8 +176,9 @@ public partial class IslandWindow
             return;
         }
         var now = DateTime.Now;
-        double used = AppLimit.Used(_screen, DateOnly.FromDateTime(now), _s.DistractingApps);
-        if (!AppLimit.ShouldRemind(_s.DistractingLimitMinutes, app.Key, _s.DistractingApps, used, now, _appLimitReminded))
+        double used = AppLimit.Used(_screen, DateOnly.FromDateTime(now), _s.DistractingApps, _s.DistractingSites);
+        bool inFront = _siteNow is not null || _s.DistractingApps.Contains(app.Key);
+        if (!AppLimit.ShouldRemind(_s.DistractingLimitMinutes, inFront, used, now, _appLimitReminded))
         {
             return;
         }

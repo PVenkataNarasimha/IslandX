@@ -435,7 +435,13 @@
                                                      Text="{c:Setting DistractingApps, Converter={StaticResource Lines}}"
                                                      AutomationProperties.Name="Distracting apps" />
                                         </c:Row>
-                                        <c:Row Label="Daily limit" Description="Time a day these apps get together, at any time of day; 0 is no limit. Once it's used up, the island says so while one is in front, every 5 minutes. Uses Screen time.">
+                                        <c:Row Label="Distracting websites" Description="One per line, e.g. YouTube or instagram.com. They count like the apps above while their tab is in front in a browser (Chrome, Edge, Firefox, Brave, Opera, Vivaldi), going by the tab's title. Uses Screen time.">
+                                            <TextBox AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="48" MaxHeight="120"
+                                                     VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
+                                                     Text="{c:Setting DistractingSites, Converter={StaticResource Lines}}"
+                                                     AutomationProperties.Name="Distracting websites" />
+                                        </c:Row>
+                                        <c:Row Label="Daily limit" Description="Time a day these apps and websites get together, at any time of day; 0 is no limit. Once it's used up, the island says so while one is in front, every 5 minutes. Uses Screen time.">
                                             <c:SliderInput Minimum="0" Maximum="240" Step="15" Unit="min" AutomationProperties.Name="Daily limit for distracting apps" Value="{c:Setting DistractingLimitMinutes}" />
                                         </c:Row>
                                     </StackPanel>
