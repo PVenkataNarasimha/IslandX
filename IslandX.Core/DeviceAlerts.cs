@@ -50,3 +50,32 @@ public sealed class ConnectionTracker
 
     bool IsConnected(string name) => _endpoints.Values.Any(e => e.Connected && e.Name == name);
 }
+
+/// <summary>
+/// Whether the PC is online, reported only when it changes. The first reading is the starting point;
+/// a reading taken while <paramref name="quiet"/> (just after sleep) updates it without a report.
+/// </summary>
+public sealed class OnlineTracker
+{
+    bool? _online;
+
+    /// <summary>The new state when it changed and isn't quiet, else null.</summary>
+    public bool? Report(bool online, bool quiet = false)
+    {
+        bool? before = _online;
+        _online = online;
+        return before is null || before == online || quiet ? null : online;
+    }
+}
+
+/// <summary>Downloads: a browser writes to a temporary name and renames the file when it is complete.</summary>
+public static class Downloads
+{
+    static readonly string[] Partial = [".crdownload", ".part", ".partial", ".download", ".opdownload"]; // Chrome and Edge, Firefox, others, Safari, Opera.
+
+    /// <summary>True when a rename from <paramref name="oldName"/> to <paramref name="newName"/> finishes a download.</summary>
+    public static bool Finished(string oldName, string newName) =>
+        IsPartial(oldName) && !IsPartial(newName) && !newName.StartsWith('.') && !newName.EndsWith(".ini", StringComparison.OrdinalIgnoreCase);
+
+    static bool IsPartial(string name) => Partial.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+}

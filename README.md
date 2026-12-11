@@ -21,6 +21,10 @@ Standalone: no Windhawk or other modding tools.
   - **Bluetooth:** "Headphones · Connected" when a paired device connects or disconnects.
   - **Camera and microphone:** "Camera on · Zoom" when an app starts or stops using them (green for the camera, orange for the microphone).
   - **Screenshots:** a thumbnail when a screenshot is saved to Pictures\Screenshots; click the island to open it.
+  - **Downloads:** "report.pdf · Downloaded" when a browser finishes a download; click the island to show it in its folder.
+  - **Internet:** "No internet" when the connection drops, "Back online · HomeWiFi" when it returns.
+  - **Brightness:** a level bar when the built-in screen's brightness changes, like the volume one.
+  - **Charged:** "Fully charged" (or "Charged · 80%" at a level you pick), so you can unplug.
   - **Caps Lock and Num Lock:** opt-in. "Caps Lock · On" when you press them.
 - **Updates itself** from this repository's GitHub Releases (see [RELEASING.md](RELEASING.md)).
 
@@ -43,6 +47,7 @@ app. Later versions install themselves (Settings > Updates).
 | Ctrl+Enter in a note | Ticks the checklist line under the cursor (`[ ]` / `[x]`), or makes the line one |
 | Click the island during a meeting countdown | That meeting's details, with a Join button |
 | Click the island while it shows a screenshot | Opens the screenshot |
+| Click the island while it shows a download | Opens its folder with the file selected |
 | Click the island during the daily or weekly summary | The Screen time page: apps, hours of the day and the week |
 | Start IslandX again | Opens the Settings window of the running instance |
 

@@ -12,6 +12,13 @@ public readonly record struct BatteryState(bool HasBattery, bool AcOnline, bool 
     public static readonly BatteryState None = new(false, true, false, false, -1, -1);
 
     /// <summary>0 = fine (or plugged in), 1 = low, 2 = critically low. Ported from the C++ island.</summary>
+    /// <summary>
+    /// True when charging just brought the battery up to <paramref name="target"/> percent: time to unplug
+    /// (many laptops last longer when kept below 100 %). Not when it was already there when plugged in.
+    /// </summary>
+    public bool ReachedCharge(BatteryState before, int target) =>
+        HasBattery && AcOnline && before.AcOnline && before.Percent >= 0 && before.Percent < target && Percent >= target;
+
     public int LowLevel(int lowPercent, int criticalPercent) =>
         !HasBattery || AcOnline || Percent < 0 ? 0
         : Percent <= criticalPercent ? 2

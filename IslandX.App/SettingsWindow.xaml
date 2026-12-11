@@ -523,6 +523,14 @@
                                         </StackPanel>
                                     </DockPanel>
                                     <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BrightnessActivity}" AutomationProperties.Name="Brightness level" />
+                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE706;" /></Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Brightness level" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="A level bar when the built-in screen's brightness changes. External monitors don't report it." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
                                         <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BatteryActivities}" AutomationProperties.Name="Battery alerts" />
                                         <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE83F;" /></Border>
                                         <StackPanel VerticalAlignment="Center">
@@ -530,6 +538,12 @@
                                             <TextBlock Style="{StaticResource FeatureText}" Text="When the charger is plugged in or out, and when the battery runs low." />
                                         </StackPanel>
                                     </DockPanel>
+                                    <StackPanel Style="{StaticResource FeatureOptions}">
+                                        <CheckBox Content="Also when charging reaches the level below, so you can unplug" IsChecked="{c:Setting ChargedActivity}" />
+                                        <c:Row Label="Charged at" Description="Keeping a battery below 100% helps it last; many laptops can stop charging at 80%.">
+                                            <c:SliderInput Minimum="50" Maximum="100" Unit="%" AutomationProperties.Name="Charge level for the charged alert" Value="{c:Setting ChargedPercent}" />
+                                        </c:Row>
+                                    </StackPanel>
                                     <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
                                         <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BluetoothActivity}" AutomationProperties.Name="Bluetooth devices" />
                                         <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE702;" /></Border>
@@ -552,6 +566,22 @@
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Style="{StaticResource FeatureName}" Text="Screenshots" />
                                             <TextBlock Style="{StaticResource FeatureText}" Text="A thumbnail when a screenshot is saved to Pictures\Screenshots. Click the island to open it." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting DownloadActivity}" AutomationProperties.Name="Downloads" />
+                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE896;" /></Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Downloads" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="When a browser finishes a download. Click the island to show it in its folder." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting NetworkActivity}" AutomationProperties.Name="Internet connection" />
+                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE774;" /></Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Internet connection" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="When the internet drops and when it's back, with the network's name." />
                                         </StackPanel>
                                     </DockPanel>
                                     <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
