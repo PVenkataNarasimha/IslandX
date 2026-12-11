@@ -9,7 +9,8 @@ namespace IslandX.App;
 
 /// <summary>
 /// Short device alerts on the island: Bluetooth devices connecting, apps starting or stopping the
-/// camera or microphone, a screenshot saved (click it to open), and Caps Lock or Num Lock.
+/// camera or microphone, a screenshot saved (click it to open), a download finished (click to show it),
+/// the internet dropping or coming back, the screen's brightness, and Caps Lock or Num Lock.
 /// Each is event driven and only watches while its setting is on.
 /// </summary>
 public partial class IslandWindow
@@ -17,12 +18,20 @@ public partial class IslandWindow
     BluetoothWatcher? _bluetooth;
     SensorWatcher? _sensors;
     ScreenshotWatcher? _screenshots;
+    DownloadWatcher? _downloads;
+    BrightnessWatcher? _brightnessWatch;
+    NetworkWatcher? _network;
     bool _lockKeys;
-    string? _screenshotPath;
+    string? _screenshotPath, _downloadPath;
     bool _captureDeviceWatch;
+    readonly OnlineTracker _online = new();
 
-    /// <summary>Devices reconnect by themselves after sleep: no Bluetooth alerts until then.</summary>
-    long _bluetoothQuietUntil;
+    /// <summary>The connection changes in steps: read it once they have settled.</summary>
+    readonly DispatcherTimer _networkSettle = new() { Interval = TimeSpan.FromSeconds(3) };
+    bool _networkSettleWired;
+
+    /// <summary>Devices and Wi-Fi reconnect by themselves after sleep: no alerts for them until then.</summary>
+    long _wakeQuietUntil;
 
     /// <summary>From <see cref="Apply"/>: starts or stops each watcher to match the settings.</summary>
     void ApplyAlerts()
@@ -62,6 +71,29 @@ public partial class IslandWindow
             w.Saved += OnScreenshotSaved;
             return w;
         });
+        _downloads = Watch(_downloads, _s.DownloadActivity, "Downloads", () =>
+        {
+            var w = new DownloadWatcher();
+            w.Finished += path => Dispatcher.BeginInvoke(() => ShowDownload(path));
+            return w;
+        });
+        _brightnessWatch = Watch(_brightnessWatch, _s.BrightnessActivity, "Brightness", () =>
+        {
+            var w = new BrightnessWatcher();
+            w.Changed += level => Dispatcher.BeginInvoke(() => ShowBrightness(level));
+            return w;
+        });
+        bool networkWasOn = _network is not null;
+        _network = Watch(_network, _s.NetworkActivity, "Network", () =>
+        {
+            var w = new NetworkWatcher();
+            w.Changed += () => Dispatcher.BeginInvoke(SettleNetwork);
+            return w;
+        });
+        if (_network is not null && !networkWasOn)
+        {
+            SettleNetwork(); // The first reading is the starting point.
+        }
         UpdateLockKeys();
     }
 
@@ -73,7 +105,8 @@ public partial class IslandWindow
             {
                 return start();
             }
-            catch (Exception e) when (e is COMException or UnauthorizedAccessException or IOException or ArgumentException)
+            catch (Exception e) when (e is COMException or UnauthorizedAccessException or IOException or ArgumentException
+                                       or System.Management.ManagementException)
             {
                 LogMessage?.Invoke($"{what}: not watched: {e.Message}");
                 return null;
@@ -107,6 +140,13 @@ public partial class IslandWindow
         _sensors = null;
         _screenshots?.Dispose();
         _screenshots = null;
+        _downloads?.Dispose();
+        _downloads = null;
+        _brightnessWatch?.Dispose();
+        _brightnessWatch = null;
+        _network?.Dispose();
+        _network = null;
+        _networkSettle.Stop();
         if (_lockKeys)
         {
             LockKeys.Stop();
@@ -116,12 +156,14 @@ public partial class IslandWindow
 
     // Bluetooth
 
-    /// <summary>Sleep and wake: devices drop and come back by themselves, which needs no alert.</summary>
-    void QuietBluetooth() => _bluetoothQuietUntil = Environment.TickCount64 + 20_000;
+    /// <summary>Sleep and wake: devices and Wi-Fi drop and come back by themselves, which needs no alert.</summary>
+    void QuietAfterWake() => _wakeQuietUntil = Environment.TickCount64 + 20_000;
+
+    bool WakeQuiet => Environment.TickCount64 < _wakeQuietUntil;
 
     void ShowBluetooth(string name, bool connected)
     {
-        if (!_s.BluetoothActivity || Environment.TickCount64 < _bluetoothQuietUntil)
+        if (!_s.BluetoothActivity || WakeQuiet)
         {
             return;
         }
@@ -219,19 +261,120 @@ public partial class IslandWindow
         });
     }
 
-    /// <summary>A click on the island while it shows a screenshot: opens the picture (in Photos, or the user's viewer).</summary>
-    bool OpenScreenshotOnClick()
+    /// <summary>
+    /// A click on the island while it shows a screenshot opens the picture (in Photos, or the user's viewer);
+    /// while it shows a download, its folder opens with the file selected (a click never runs a downloaded file).
+    /// </summary>
+    bool OpenFileOnClick()
     {
-        if (KindOnIsland != "screenshot" || _screenshotPath is not { } path || !File.Exists(path))
+        string? kind = KindOnIsland;
+        string? path = kind switch { "screenshot" => _screenshotPath, "download" => _downloadPath, _ => null };
+        if (path is null || !File.Exists(path))
         {
             return false;
         }
-        if (!_isExpanded && _activities.Current?.Kind == "screenshot")
+        if (!_isExpanded && _activities.Current?.Kind == kind)
         {
-            NextActivity(); // Done with: it doesn't stay on the island behind the viewer.
+            NextActivity(); // Done with: it doesn't stay on the island behind the window it opened.
         }
-        OpenWindowsPage(path);
+        if (kind == "download")
+        {
+            Collapse(restoreFocus: false);
+            try
+            {
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
+            }
+            catch (System.ComponentModel.Win32Exception e)
+            {
+                LogMessage?.Invoke($"Showing {path} failed: {e.Message}");
+            }
+        }
+        else
+        {
+            OpenWindowsPage(path);
+        }
         return true;
+    }
+
+    // Downloads
+
+    void ShowDownload(string path)
+    {
+        if (!_s.DownloadActivity)
+        {
+            return;
+        }
+        _downloadPath = path;
+        PushActivity(new IslandActivity
+        {
+            Kind = "download",
+            Priority = 2,
+            Title = Path.GetFileName(path),
+            Value = "Downloaded",
+            Glyph = "\uE896",
+            Tone = ActivityTone.Good,
+            Duration = TimeSpan.FromSeconds(4),
+            DismissOnOpen = true,
+        });
+    }
+
+    // Brightness
+
+    void ShowBrightness(int level)
+    {
+        if (!_s.BrightnessActivity || _isExpanded)
+        {
+            return; // The open island has its own slider.
+        }
+        PushActivity(new IslandActivity
+        {
+            Kind = "brightness",
+            Priority = 2,
+            Title = "Brightness",
+            Value = $"{level}%",
+            Glyph = "\uE706",
+            Level = level / 100.0,
+            Duration = TimeSpan.FromSeconds(1.6),
+            DismissOnOpen = true,
+        });
+    }
+
+    // Internet
+
+    /// <summary>Waits for the connection to settle (each change comes in several steps), then reads it.</summary>
+    void SettleNetwork()
+    {
+        if (!_networkSettleWired)
+        {
+            _networkSettleWired = true;
+            _networkSettle.Tick += async (_, _) =>
+            {
+                _networkSettle.Stop();
+                var (online, name) = await Task.Run(NetworkWatcher.Read); // Windows' check can take a moment.
+                ShowNetwork(online, name);
+            };
+        }
+        _networkSettle.Stop();
+        _networkSettle.Start();
+    }
+
+    void ShowNetwork(bool online, string name)
+    {
+        if (_network is null || _online.Report(online, quiet: WakeQuiet) is not { } change)
+        {
+            return;
+        }
+        PushActivity(new IslandActivity
+        {
+            Kind = "network",
+            Priority = change ? 2 : 3,
+            Title = change ? "Back online" : "No internet",
+            Value = change ? name : "",
+            Glyph = change ? "\uE774" : "\uE7BA",
+            Tone = change ? ActivityTone.Good : ActivityTone.Bad,
+            Duration = TimeSpan.FromSeconds(change ? 3 : 4),
+            DismissOnOpen = true,
+        });
     }
 
     // Caps Lock and Num Lock

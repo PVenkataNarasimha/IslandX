@@ -265,6 +265,21 @@ public sealed class IslandSettings
     /// <summary>A thumbnail on the island when a screenshot is saved to Pictures\Screenshots; a click opens it.</summary>
     public bool ScreenshotActivity { get; set; } = true;
 
+    /// <summary>A level bar on the island when the built-in screen's brightness changes (keys, Windows' slider).</summary>
+    public bool BrightnessActivity { get; set; } = true;
+
+    /// <summary>"No internet" when the connection drops, "Back online · HomeWiFi" when it returns.</summary>
+    public bool NetworkActivity { get; set; } = true;
+
+    /// <summary>"report.pdf · Downloaded" when a browser finishes a download into Downloads; a click shows it in its folder.</summary>
+    public bool DownloadActivity { get; set; } = true;
+
+    /// <summary>"Charged · 80%" when charging reaches <see cref="ChargedPercent"/>, so the charger can come out.</summary>
+    public bool ChargedActivity { get; set; } = true;
+
+    /// <summary>The charge level for <see cref="ChargedActivity"/>, 50-100.</summary>
+    public int ChargedPercent { get; set; } = 100;
+
     /// <summary>Opt-in: "Caps Lock · On" when Caps Lock or Num Lock is pressed. Only those two keys are read.</summary>
     public bool LockKeysActivity { get; set; }
 
@@ -327,6 +342,7 @@ public sealed class IslandSettings
         if (!Enum.IsDefined(UpdateChannel)) UpdateChannel = d.UpdateChannel;
         BatteryLowPercent = Math.Clamp(BatteryLowPercent, 5, 50);
         BatteryCriticalPercent = Math.Clamp(BatteryCriticalPercent, 1, BatteryLowPercent);
+        ChargedPercent = Math.Clamp(ChargedPercent, 50, 100);
         WeatherCity = (WeatherCity ?? "").Trim();
         if (WeatherCity.Length > 100) WeatherCity = WeatherCity[..100];
         FocusMinutes = Math.Clamp(FocusMinutes, 1, 180);

@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace IslandX.Services;
 
 /// <summary>
@@ -9,8 +7,6 @@ namespace IslandX.Services;
 /// </summary>
 public sealed class ScreenshotWatcher : IDisposable
 {
-    static readonly Guid FOLDERID_Screenshots = new("b7bede81-df94-4682-a7d8-57a52620b86f");
-    const uint KF_FLAG_DONT_VERIFY = 0x4000;
     static readonly string[] Pictures = [".png", ".jpg", ".jpeg"];
 
     readonly FileSystemWatcher _watcher;
@@ -23,29 +19,11 @@ public sealed class ScreenshotWatcher : IDisposable
     /// <exception cref="DirectoryNotFoundException">There is no Screenshots folder (no screenshot was ever saved).</exception>
     public ScreenshotWatcher()
     {
-        string folder = Folder() ?? throw new DirectoryNotFoundException("No Screenshots folder");
+        string folder = KnownFolders.Path(KnownFolders.Screenshots) ?? throw new DirectoryNotFoundException("No Screenshots folder");
         _watcher = new FileSystemWatcher(folder) { NotifyFilter = NotifyFilters.FileName, IncludeSubdirectories = false };
         _watcher.Created += (_, e) => OnFile(e.FullPath);
         _watcher.Renamed += (_, e) => OnFile(e.FullPath); // Written under a temporary name first.
         _watcher.EnableRaisingEvents = true;
-    }
-
-    /// <summary>The Screenshots folder when it exists (Windows makes it at the first saved screenshot).</summary>
-    public static string? Folder()
-    {
-        if (SHGetKnownFolderPath(FOLDERID_Screenshots, KF_FLAG_DONT_VERIFY, IntPtr.Zero, out IntPtr raw) != 0)
-        {
-            return null;
-        }
-        try
-        {
-            string? path = Marshal.PtrToStringUni(raw);
-            return !string.IsNullOrEmpty(path) && Directory.Exists(path) ? path : null;
-        }
-        finally
-        {
-            Marshal.FreeCoTaskMem(raw);
-        }
     }
 
     void OnFile(string path)
@@ -91,7 +69,4 @@ public sealed class ScreenshotWatcher : IDisposable
     }
 
     public void Dispose() => _watcher.Dispose();
-
-    [DllImport("shell32.dll")]
-    static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint flags, IntPtr token, out IntPtr path);
 }

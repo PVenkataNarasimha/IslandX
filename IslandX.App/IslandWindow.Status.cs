@@ -87,6 +87,20 @@ public partial class IslandWindow
                     Tone = b.AcOnline ? ActivityTone.Good : level > 0 ? ActivityTone.Bad : ActivityTone.Normal,
                 });
             }
+            if (_s.ChargedActivity && b.ReachedCharge(prev, _s.ChargedPercent))
+            {
+                PushActivity(new IslandActivity
+                {
+                    Kind = "charged",
+                    Priority = 2,
+                    Title = b.Percent >= 100 ? "Fully charged" : "Charged",
+                    Value = value,
+                    Percent = b.Percent,
+                    Charging = true,
+                    Tone = ActivityTone.Good,
+                    Duration = TimeSpan.FromSeconds(5),
+                });
+            }
             if (level > _lowWarnLevel)
             {
                 PushActivity(new IslandActivity
@@ -145,7 +159,7 @@ public partial class IslandWindow
     void StartActivity(bool crossFade, bool sameKind = false)
     {
         var a = _activities.Current!;
-        if (sameKind && a.Kind is "volume" or "calendar")
+        if (sameKind && a.Kind is "volume" or "brightness" or "calendar")
         {
             View.SetActivity(a); // Just the new level or countdown; keep the island as it is.
             _activityTimer.Stop();
