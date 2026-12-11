@@ -1776,3 +1776,75 @@ public class SiteLimitTests
         Assert.Equal(1, guard.Distractions);
     }
 }
+
+public class SummaryPlusTests
+{
+    [Theory]
+    [InlineData(3 * 3600, 3 * 3600 + 40 * 60, ", 40m less than yesterday")]
+    [InlineData(5 * 3600 + 5 * 60, 4 * 3600, ", 1h 5m more than yesterday")]
+    [InlineData(3 * 3600, 3 * 3600 + 120, ", like yesterday")]
+    [InlineData(3 * 3600, 0, "")] // No yesterday.
+    public void VersusYesterday(double today, double yesterday, string expected) =>
+        Assert.Equal(expected, DailySummary.VersusYesterday(today, yesterday));
+
+    [Fact]
+    public void Compose_ComparesWithYesterday()
+    {
+        Assert.Equal("3h 0m screen (Code), 40m less than yesterday · 2/8 water",
+            DailySummary.Compose(3 * 3600, "Code", 0, 0, 2, 8, null, 3 * 3600 + 40 * 60));
+    }
+
+    [Fact]
+    public void WeekIsDueOnSundaysOnly()
+    {
+        var sunday = new DateTime(2026, 12, 13, 19, 0, 0);
+        Assert.Equal(DayOfWeek.Sunday, sunday.DayOfWeek);
+        Assert.True(DailySummary.IsWeekDue(18, sunday, shownToday: false));
+        Assert.False(DailySummary.IsWeekDue(18, sunday, shownToday: true));
+        Assert.False(DailySummary.IsWeekDue(20, sunday, shownToday: false));
+        Assert.False(DailySummary.IsWeekDue(18, sunday.AddDays(-1), shownToday: false));
+    }
+
+    [Fact]
+    public void ComposeWeek_TotalsAverageFocusAndBusiestDay()
+    {
+        var today = new DateOnly(2026, 12, 13); // A Sunday.
+        double[] days = [0, 4 * 3600, 6 * 3600, 2 * 3600, 0, 3 * 3600, 5 * 3600]; // Mon..Sun.
+        var focus = new Dictionary<DateOnly, int> { [today] = 50, [today.AddDays(-2)] = 25, [today.AddDays(-9)] = 500 };
+        string expected = $"20h 0m screen, 4h 0m a day · 1h 15m focus · busiest {today.AddDays(-4).ToString("ddd", System.Globalization.CultureInfo.CurrentCulture)}";
+        Assert.Equal(expected, DailySummary.ComposeWeek(days, focus, today));
+        Assert.Equal("A quiet week", DailySummary.ComposeWeek(new double[7], new Dictionary<DateOnly, int>(), today));
+    }
+
+    [Fact]
+    public void TodayLog_KeepsAWeekOfFocus()
+    {
+        var log = new TodayLog();
+        var day = new DateOnly(2026, 12, 1);
+        log.AddFocusRound(day, TimeSpan.FromMinutes(25));
+        log.AddFocusRound(day, TimeSpan.FromMinutes(25));
+        log.AddFocusRound(day.AddDays(3), TimeSpan.FromMinutes(25));
+        Assert.Equal(50, log.FocusWeek[day]);
+        Assert.Equal(25, log.FocusWeek[day.AddDays(3)]);
+        log.For(day.AddDays(8));
+        Assert.False(log.FocusWeek.ContainsKey(day)); // Older than a week.
+        Assert.True(log.FocusWeek.ContainsKey(day.AddDays(3)));
+        Assert.True(new IslandSettings().WeeklySummary);
+    }
+
+    [Fact]
+    public void TodayLog_SavesAndLoadsTheWeek()
+    {
+        var log = new TodayLog();
+        var day = new DateOnly(2026, 12, 13);
+        log.AddFocusRound(day.AddDays(-1), TimeSpan.FromMinutes(25));
+        log.AddFocusRound(day, TimeSpan.FromMinutes(50));
+        log.For(day).SummaryShown = true;
+        string json = System.Text.Json.JsonSerializer.Serialize(log, IslandJson.Options);
+        var back = System.Text.Json.JsonSerializer.Deserialize<TodayLog>(json, IslandJson.Options)!;
+        Assert.Equal(25, back.FocusWeek[day.AddDays(-1)]);
+        Assert.Equal(50, back.FocusWeek[day]);
+        Assert.True(back.For(day).SummaryShown);
+        Assert.Contains("\"2026-12-13\"", json);
+    }
+}

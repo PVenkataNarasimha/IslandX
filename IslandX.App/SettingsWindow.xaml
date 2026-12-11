@@ -476,13 +476,14 @@
                                         <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE787;" /></Border>
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Style="{StaticResource FeatureName}" Text="Daily summary" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="Once a day the island sums up your day: screen time and your top app, focus rounds, water, and meetings when Calendar is on." />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="Once a day the island sums up your day: screen time and your top app against yesterday, focus, water, and meetings when Calendar is on. Click it for the breakdown." />
                                         </StackPanel>
                                     </DockPanel>
                                     <StackPanel Style="{StaticResource FeatureOptions}">
                                         <c:Row Label="Show at" Description="Hour of the day, 24-hour clock. If the PC is off then, it shows when you are back.">
                                             <c:SliderInput Minimum="12" Maximum="23" Unit="h" AutomationProperties.Name="Hour of the daily summary" Value="{c:Setting DailySummaryHour}" />
                                         </c:Row>
+                                        <CheckBox Content="On Sundays, also sum up the week" IsChecked="{c:Setting WeeklySummary}" Margin="0,4,0,4" />
                                     </StackPanel>
                                 </StackPanel>
                             </Border>

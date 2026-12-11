@@ -227,6 +227,9 @@ public sealed class IslandSettings
     /// <summary>Opt-in: once a day the island sums up the day (screen time, focus, water, meetings).</summary>
     public bool DailySummary { get; set; }
 
+    /// <summary>With the daily summary on: on Sundays a summary of the week follows it.</summary>
+    public bool WeeklySummary { get; set; } = true;
+
     /// <summary>Hour of the day (0-23, local) the daily summary appears.</summary>
     public int DailySummaryHour { get; set; } = 18;
 

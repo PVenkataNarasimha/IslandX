@@ -70,11 +70,20 @@ public partial class IslandWindow
             FlushScreenTime(); // Count the app in front up to now.
             CheckAppLimit();
         }
-        // Not while the island is hidden (a full-screen app, or hidden by hand): it waits, rather than counting as shown.
-        if (_s.DailySummary && IsVisible && !_locked && !_summaryLoading
-            && DailySummary.IsDue(_s.DailySummaryHour, now.LocalDateTime, _today.For(DateOnly.FromDateTime(now.LocalDateTime)).SummaryShown))
+        // Not while the island is hidden (a full-screen app, or hidden by hand) or open (an activity queued
+        // behind the open island is dropped after ActivityQueue.MaxWaitMs): it waits, rather than counting as shown.
+        if (_s.DailySummary && IsVisible && !_locked && !_isExpanded && !_summaryLoading)
         {
-            ShowDailySummary();
+            var log = _today.For(DateOnly.FromDateTime(now.LocalDateTime));
+            if (DailySummary.IsDue(_s.DailySummaryHour, now.LocalDateTime, log.SummaryShown))
+            {
+                ShowDailySummary();
+            }
+            else if (_s.WeeklySummary && log.SummaryShown && !ShowingActivity
+                && DailySummary.IsWeekDue(_s.DailySummaryHour, now.LocalDateTime, log.WeekSummaryShown))
+            {
+                ShowWeekSummary(); // Sundays: once the day's summary has gone and the island is free.
+            }
         }
     }
 
@@ -131,9 +140,9 @@ public partial class IslandWindow
             }
         }
         _summaryLoading = false;
-        if (_today.For(today).SummaryShown)
+        if (_today.For(today).SummaryShown || !IsVisible || _locked || _isExpanded)
         {
-            return; // Shown while the calendar was read.
+            return; // Shown while the calendar was read, or the island can't show it now: the next tick tries again.
         }
         FlushScreenTime(); // Include the app in front right now.
         bool screen = _s.ScreenTimeEnabled && _screen.Date == today;
@@ -141,17 +150,42 @@ public partial class IslandWindow
         log.SummaryShown = true;
         Save(TodayPath, _today);
         DiagnosticsLog.Set("daily-summary", new DiagResult(DiagState.Working, $"Showed the daily summary at {DateTime.Now:t}."));
+        double[] week = _week.Last7(today);
         PushActivity(new IslandActivity
         {
             Kind = "summary",
             Priority = 2,
             Title = "Your day",
             Value = DailySummary.Compose(screen ? _screen.TotalSeconds : 0, screen ? _screen.Top(1).FirstOrDefault()?.Name : null,
-                log.FocusRounds, log.FocusMinutes, _water.Today(today), _s.WaterGoal, meetings),
+                log.FocusRounds, log.FocusMinutes, _water.Today(today), _s.WaterGoal, meetings, screen ? week[^2] : 0),
             Glyph = "",
             Duration = TimeSpan.FromSeconds(12),
+            // Not DismissOnOpen: a hover preview pauses it, and it shows again when the island closes.
         });
     }
+
+    /// <summary>Sundays, after the daily summary: the week in one line.</summary>
+    void ShowWeekSummary()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        FlushScreenTime(); // Today's screen time up to now, in the week.
+        var log = _today.For(today);
+        log.WeekSummaryShown = true;
+        Save(TodayPath, _today);
+        PushActivity(new IslandActivity
+        {
+            Kind = "weeksummary",
+            Priority = 2,
+            Title = "Your week",
+            Value = DailySummary.ComposeWeek(_s.ScreenTimeEnabled ? _week.Last7(today) : new double[7], log.FocusWeek, today),
+            Glyph = "",
+            Duration = TimeSpan.FromSeconds(12),
+            // Not DismissOnOpen, like the day's summary.
+        });
+    }
+
+    /// <summary>The daily or weekly summary is on the island: a click opens its breakdown.</summary>
+    bool SummaryOnIsland => KindOnIsland is "summary" or "weeksummary";
 
     void StopWellbeing() => _wellbeingTimer.Stop();
 }
