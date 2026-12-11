@@ -572,6 +572,10 @@ public partial class IslandWindow : Window
             _registeredVisibility = _s.VisibilityHotkey;
             RegisterHotkey(HotkeyVisibilityId, _s.VisibilityHotkey);
         }
+        if (_s.CaptureSelection && _s.CaptureHotkey.Length > 0)
+        {
+            SelectedText.WarmUp();
+        }
         if (_registeredCapture != _s.CaptureHotkey)
         {
             _registeredCapture = _s.CaptureHotkey;

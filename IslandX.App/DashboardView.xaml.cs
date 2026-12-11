@@ -631,6 +631,7 @@ public partial class DashboardView : UserControl
         }
         NoteEditor.IsEnabled = NoteDeleteButton.IsEnabled = editing is not null;
         UpdateNoteFooter();
+        UpdateNoteTasks();
         if (focusEditor && editing is not null)
         {
             // After layout: a page that was just shown (the quick-note shortcut) can't take focus yet.

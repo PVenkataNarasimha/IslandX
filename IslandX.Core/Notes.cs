@@ -7,6 +7,127 @@ public sealed class Note
 
     /// <summary>Pinned notes stay at the top of the list.</summary>
     public bool Pinned { get; set; }
+
+    /// <summary>The note's "remind …" lines with the time each is due, kept so a restart neither repeats nor moves them.</summary>
+    public List<NoteReminderState> Reminders { get; set; } = [];
+}
+
+/// <summary>One "remind …" line of a note: when it is due, and whether the island showed it.</summary>
+public sealed class NoteReminderState
+{
+    public string Line { get; set; } = "";
+    public DateTime At { get; set; }
+    public bool Shown { get; set; }
+}
+
+/// <summary>A reminder written in a note: "remind 3pm call Ravi", "remind tomorrow 9:30 standup", "remind in 20 min tea".</summary>
+public sealed partial record NoteReminder(DateTime At, string Text)
+{
+    /// <summary>A reminder that was missed by more than this (IslandX wasn't running) is dropped, not shown late.</summary>
+    public static readonly TimeSpan Late = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// The reminder in <paramref name="line"/>, timed from <paramref name="now"/>: a clock time without a day is the next
+    /// time it comes round. Null for any other line, and for a done checklist item ("[x] remind …").
+    /// </summary>
+    public static NoteReminder? Parse(string? line, DateTime now)
+    {
+        var t = (line ?? "").Trim();
+        if (t.StartsWith("[x]", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        foreach (var mark in new[] { "[ ]", "•", "-", "*" })
+        {
+            if (t.StartsWith(mark, StringComparison.Ordinal))
+            {
+                t = t[mark.Length..].TrimStart();
+            }
+        }
+        var m = Pattern().Match(t);
+        if (!m.Success)
+        {
+            return null;
+        }
+        DateTime at;
+        if (m.Groups["n"].Success)
+        {
+            int n = int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
+            if (n == 0)
+            {
+                return null;
+            }
+            bool hours = m.Groups["u"].Value.StartsWith("h", StringComparison.OrdinalIgnoreCase); // "2 Hours" too.
+            at = now + (hours ? TimeSpan.FromHours(n) : TimeSpan.FromMinutes(n));
+        }
+        else
+        {
+            int hour = int.Parse(m.Groups["h"].Value, System.Globalization.CultureInfo.InvariantCulture);
+            int minute = m.Groups["m"].Success ? int.Parse(m.Groups["m"].Value, System.Globalization.CultureInfo.InvariantCulture) : 0;
+            string ap = m.Groups["ap"].Value.Replace(".", "").ToLowerInvariant();
+            if (ap.Length > 0)
+            {
+                if (hour is < 1 or > 12)
+                {
+                    return null;
+                }
+                hour = hour % 12 + (ap == "pm" ? 12 : 0);
+            }
+            if (hour > 23 || minute > 59)
+            {
+                return null;
+            }
+            string day = (m.Groups["day"].Success ? m.Groups["day"].Value : m.Groups["day2"].Value).ToLowerInvariant();
+            at = now.Date.AddHours(hour).AddMinutes(minute);
+            if (day == "tomorrow")
+            {
+                at = at.AddDays(1);
+            }
+            else if (day.Length == 0 && at <= now)
+            {
+                at = at.AddDays(1); // "remind 9am" written after 9: tomorrow's 9.
+            }
+        }
+        string text = m.Groups["text"].Value.Trim();
+        return new NoteReminder(at, text.Length > 0 ? text : "Reminder");
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"^remind(?:\s+me)?(?:\s+(?<day>today|tomorrow))?\s+(?:at\s+)?" +
+        @"(?:in\s+(?<n>\d{1,3})\s*(?<u>minutes?|mins?|m|hours?|hrs?|h)\b|(?<h>\d{1,2})(?:[:.](?<m>\d{2}))?\s*(?<ap>a\.?m\.?|p\.?m\.?)(?![a-z])|(?<h>\d{1,2})[:.](?<m>\d{2}))" +
+        @"(?:\s+(?<day2>today|tomorrow)\b)?\s*(?:(?:to|-|:|,)\s+)?(?<text>.*)$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex Pattern();
+
+    /// <summary>
+    /// Brings <paramref name="note"/>'s reminder list in line with its text: a new "remind" line is timed from now,
+    /// a line already known keeps its time, and lines that are gone are forgotten. True when anything changed.
+    /// </summary>
+    public static bool Sync(Note note, DateTime now)
+    {
+        note.Reminders ??= [];
+        var lines = (note.Text ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Distinct().ToList();
+        var kept = new List<NoteReminderState>();
+        foreach (var line in lines)
+        {
+            if (note.Reminders.FirstOrDefault(r => r.Line == line) is { } known)
+            {
+                kept.Add(known);
+            }
+            else if (Parse(line, now) is { } fresh)
+            {
+                kept.Add(new NoteReminderState { Line = line, At = fresh.At });
+            }
+        }
+        bool changed = kept.Count != note.Reminders.Count || kept.Any(k => !note.Reminders.Contains(k));
+        note.Reminders = kept;
+        return changed;
+    }
+
+    /// <summary>The note's reminders due at <paramref name="now"/> and not shown yet (the text to show, from the line).</summary>
+    public static IEnumerable<(NoteReminderState State, string Text)> Due(Note note, DateTime now) =>
+        (note.Reminders ?? []).Where(r => !r.Shown && r.At <= now)
+            .Select(r => (r, Parse(r.Line, r.At)?.Text ?? r.Line));
 }
 
 /// <summary>What a note's card shows: its first line, and checklist progress for "[ ]" / "[x]" lines.</summary>
@@ -49,6 +170,7 @@ public sealed class NotesFile
         Notes = (Notes ?? []).Where(n => n is not null).Take(MaxNotes).ToList();
         foreach (var n in Notes)
         {
+            n.Reminders = (n.Reminders ?? []).Where(r => r is not null).Take(100).ToList();
             n.Text ??= "";
             if (n.Text.Length > MaxLength)
             {
@@ -123,6 +245,56 @@ public static class NoteFormat
             return new Edit(text[..(start - mark.Length)] + sel + text[(start + length + mark.Length)..], start - mark.Length, length);
         }
         return new Edit(text[..start] + mark + sel + mark + text[(start + length)..], start + mark.Length, length);
+    }
+
+    /// <summary>The checklist items of a note, in order: the line they are on, done or not, and their text.</summary>
+    public static IReadOnlyList<(int Line, bool Done, string Text)> Tasks(string? text)
+    {
+        var tasks = new List<(int, bool, string)>();
+        var lines = (text ?? "").Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string l = lines[i].TrimStart();
+            bool open = l.StartsWith("[ ]", StringComparison.Ordinal);
+            if (open || l.StartsWith("[x]", StringComparison.OrdinalIgnoreCase))
+            {
+                tasks.Add((i, !open, l[3..].Trim()));
+            }
+        }
+        return tasks;
+    }
+
+    /// <summary>Ticks or unticks the checklist item on line <paramref name="line"/>; a plain line becomes an open item.</summary>
+    public static string ToggleTask(string? text, int line)
+    {
+        var lines = (text ?? "").Split('\n');
+        if (line < 0 || line >= lines.Length)
+        {
+            return text ?? "";
+        }
+        string l = lines[line];
+        int indent = l.Length - l.TrimStart().Length;
+        string body = l[indent..];
+        lines[line] = l[..indent] + (body.StartsWith("[ ]", StringComparison.Ordinal) ? "[x]" + body[3..]
+            : body.StartsWith("[x]", StringComparison.OrdinalIgnoreCase) ? "[ ]" + body[3..]
+            : "[ ] " + body);
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>The line number the caret at <paramref name="index"/> is on.</summary>
+    public static int LineAt(string? text, int index)
+    {
+        text ??= "";
+        index = Math.Clamp(index, 0, text.Length);
+        int line = 0;
+        for (int i = 0; i < index; i++)
+        {
+            if (text[i] == '\n')
+            {
+                line++;
+            }
+        }
+        return line;
     }
 
     /// <summary>Words in a note, ignoring the formatting marks.</summary>
