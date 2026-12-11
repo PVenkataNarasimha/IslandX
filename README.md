@@ -26,7 +26,7 @@ Standalone: no Windhawk or other modding tools.
   - **Brightness:** a level bar when the built-in screen's brightness changes, like the volume one.
   - **Charged:** "Fully charged" (or "Charged · 80%" at a level you pick), so you can unplug.
   - **Caps Lock and Num Lock:** opt-in. "Caps Lock · On" when you press them.
-- **Updates itself** from this repository's GitHub Releases (see [RELEASING.md](RELEASING.md)).
+- **Updates itself** from this repository's GitHub Releases, downloading only what changed (usually a few MB, not the whole 68 MB package; see [RELEASING.md](RELEASING.md)).
 
 ## Install
 
@@ -79,7 +79,7 @@ the calendar, the startup task and self-updates; run from a folder, those are un
 | `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, battery, system monitor, clipboard, notifications, calendar, weather, update download and install |
 | `IslandX.Tests` | xUnit tests for Core |
 | `packaging` | MSIX manifest, build script, Install/Uninstall scripts |
-| `tools/perf` | PowerShell scripts used to measure CPU and memory |
+| `tools/perf` | `perf-check.ps1` measures start time, idle CPU, memory, exit time and size against `budget.json` (CI runs it on every pull request); the other scripts measure CPU and memory of the installed app |
 | `tools/make_icon.py` | Generates `res/islandx.ico` |
 
 ## Known limitations

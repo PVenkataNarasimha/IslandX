@@ -27,6 +27,9 @@ public static class AppPackage
         return (id.Name, id.Publisher, new Version(id.Version.Major, id.Version.Minor, id.Version.Build, id.Version.Revision));
     }
 
+    /// <summary>The installed package's full name ("IslandX_0.18.1.0_x64__fqzd5k541yzg0"); null when not packaged.</summary>
+    public static string? FullName() => IsPackaged ? Windows.ApplicationModel.Package.Current.Id.FullName : null;
+
     /// <summary>The running version: the package's when installed, else the build's.</summary>
     public static Version CurrentVersion() =>
         Identity()?.Version ?? Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0, 0);

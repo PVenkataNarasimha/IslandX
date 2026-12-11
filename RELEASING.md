@@ -9,12 +9,18 @@ Publishing a release is all it takes; nobody has to download, clone or reinstall
    starts and every 6 hours (Settings > Updates: *Check automatically*), or on *Check for updates*.
 2. It picks the highest version above the installed one. The **Stable** channel ignores
    pre-releases; **Preview** includes them. It never installs a lower version.
-3. It downloads `IslandX-<version>.msix` from the release (never the source-code archive),
-   and checks:
-   - the SHA-256 against `IslandX-<version>.msix.sha256` and GitHub's own asset digest;
-   - that the package is IslandX, from the same publisher, at that version.
-4. It installs it with Windows' MSIX deployment (`PackageManager.AddPackageAsync`). Windows
-   accepts it only if it is signed by a trusted certificate with the installed app's publisher.
+3. It gets `IslandX-<version>.msix` from the release (never the source-code archive):
+   - **Usually, only what changed.** Windows' own deployment (`PackageManager.StagePackageByUriAsync`)
+     reads the package's signed block map and downloads just the 64 KB blocks the installed version
+     doesn't have, often a few MB instead of the whole package (0.18.1 to 0.19.0: about 5 MB of 68 MB).
+     Windows checks every block against the signed map and stages the package without installing it.
+     IslandX then installs exactly its own identity at the new version
+     (`IslandX_<version>_x64__<publisher id>`), so a package with another name or publisher can't be.
+   - **Otherwise the whole file.** If Windows can't do that (an error, a network problem), IslandX
+     downloads the whole package and checks the SHA-256 against `IslandX-<version>.msix.sha256` and
+     GitHub's own asset digest, and that the package is IslandX, from the same publisher, at that version.
+4. It installs it with Windows' MSIX deployment. Windows accepts it only if it is signed by a
+   trusted certificate with the installed app's publisher.
    Windows closes IslandX, replaces the package as one step, and IslandX restarts.
    If anything fails, the installed version keeps running.
 5. Settings and data are in `%LOCALAPPDATA%\IslandX`, outside the package, so they are kept.
