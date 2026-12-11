@@ -132,6 +132,9 @@
                 <ListBoxItem Tag="PageGeneral" IsSelected="True">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;" /><TextBlock Text="General" /></StackPanel>
                 </ListBoxItem>
+                <ListBoxItem Tag="PageShortcuts">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE765;" /><TextBlock Text="Shortcuts" /></StackPanel>
+                </ListBoxItem>
                 <ListBoxItem Tag="PageAppearance">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE790;" /><TextBlock Text="Appearance" /></StackPanel>
                 </ListBoxItem>
@@ -185,7 +188,7 @@
                         <!-- General -->
                         <StackPanel x:Name="PageGeneral" Style="{StaticResource Page}">
                             <TextBlock Text="General" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="Startup, your name, where the island sits and your shortcuts." />
+                            <TextBlock Style="{StaticResource Subtitle}" Text="Startup, your name and where the island sits." />
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <CheckBox Content="Start IslandX when I sign in to Windows" IsChecked="{Binding StartWithWindows}" />
@@ -231,8 +234,30 @@
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">
+                                <DockPanel>
+                                    <Button x:Name="ResetAllButton" DockPanel.Dock="Right" Content="Reset all settings" VerticalAlignment="Center" />
+                                    <StackPanel>
+                                        <TextBlock Text="Start over" Style="{StaticResource CardTitle}" />
+                                        <TextBlock Style="{StaticResource Note}" Margin="0"
+                                                   Text="Every setting back to how IslandX comes. Your notes and screen time are kept." />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Shortcuts -->
+                        <StackPanel x:Name="PageShortcuts" Style="{StaticResource Page}">
+                            <TextBlock Text="Shortcuts" Style="{StaticResource PageTitle}" />
+                            <TextBlock Style="{StaticResource Subtitle}" Text="Keys that work from any app. Click a box and press the keys you want; Backspace turns a shortcut off." />
+                            <Border x:Name="ShortcutConflictCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BA;" Foreground="{StaticResource Ix.Warning}" FontSize="16" Margin="0,1,10,0" VerticalAlignment="Top" />
+                                    <TextBlock x:Name="ShortcutConflicts" Style="{StaticResource Note}" Margin="0" TextWrapping="Wrap" />
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Keyboard shortcuts" Style="{StaticResource CardTitle}" />
+                                    <TextBlock Text="Island" Style="{StaticResource CardTitle}" />
                                     <c:Row Label="Open or close the island">
                                         <c:HotkeyBox Text="{c:Setting ToggleHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to open or close the island" />
                                     </c:Row>
@@ -243,20 +268,10 @@
                                         <c:HotkeyBox Text="{c:Setting CaptureHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to write a quick note" />
                                     </c:Row>
                                     <CheckBox Content="Start the note with the text selected in the app in front" IsChecked="{c:Setting CaptureSelection}" Margin="0,2,0,6" />
-                                    <TextBlock Style="{StaticResource Note}"
-                                               Text="Click a box and press the keys you want. Backspace turns a shortcut off." />
+                                    <StackPanel x:Name="IslandShortcutRows" />
                                 </StackPanel>
                             </Border>
-                            <Border Style="{StaticResource Card}">
-                                <DockPanel>
-                                    <Button x:Name="ResetAllButton" DockPanel.Dock="Right" Content="Reset all settings" VerticalAlignment="Center" />
-                                    <StackPanel>
-                                        <TextBlock Text="Start over" Style="{StaticResource CardTitle}" />
-                                        <TextBlock Style="{StaticResource Note}" Margin="0"
-                                                   Text="Every setting back to how IslandX comes. Your notes and screen time are kept." />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
+                            <StackPanel x:Name="ShortcutGroups" />
                         </StackPanel>
 
                         <!-- Appearance -->

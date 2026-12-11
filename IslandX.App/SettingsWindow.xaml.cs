@@ -13,7 +13,7 @@ namespace IslandX.App;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    static readonly string[] PageNames = ["PageGeneral", "PageAppearance", "PageFeatures", "PageUpdates", "PageDiagnostics", "PageAbout"];
+    static readonly string[] PageNames = ["PageGeneral", "PageShortcuts", "PageAppearance", "PageFeatures", "PageUpdates", "PageDiagnostics", "PageAbout"];
 
     // Pages that change how the island looks show the live preview above them.
     static readonly HashSet<string> PreviewPages = ["PageAppearance"];
@@ -36,6 +36,7 @@ public partial class SettingsWindow : Window
             {
                 UpdatePreview(IslandJson.Clone(vm.Settings).Normalize());
                 RenderShortcutList(); // Reset, or the file changed.
+                RenderActionShortcuts();
             }
         };
         vm.Error += message => MessageBox.Show(this, message, "IslandX", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -44,6 +45,8 @@ public partial class SettingsWindow : Window
         InitResources();
         InitUpdates(updates);
         RenderShortcutList();
+        RenderActionShortcuts();
+        vm.Changed += _ => RenderShortcutConflicts(); // Any shortcut box, the three main ones included.
         Nav.SelectionChanged += (_, _) => ShowPage();
         ShowPage();
         UpdatePreview(IslandJson.Clone(vm.Settings).Normalize());

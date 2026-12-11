@@ -105,7 +105,7 @@ public partial class App : Application
         // The tray first: applying settings can already report a shortcut conflict through it.
         _tray = new TrayIcon(_island, OpenSettings, OpenSettingsFolder, () => Shutdown());
         _island.HotkeyFailed += text => _tray.ShowMessage("Keyboard shortcut unavailable",
-            $"{text} is already used by another app. Choose another in Settings > General.",
+            $"{text} is already used by another app. Choose another in Settings > Shortcuts.",
             TrayIcon.MessageKind.Warning);
         _island.Moved += (x, y) =>
         {

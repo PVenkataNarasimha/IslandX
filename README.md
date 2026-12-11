@@ -41,9 +41,10 @@ app. Later versions install themselves (Settings > Updates).
 | Hover over the island | A small panel (music, clock, system) |
 | Click the island | The dashboard (click outside, press Esc or the X to close) |
 | Right-click the island or the tray icon | Menu: open/close, hide/show, Settings, Exit |
-| Ctrl+Alt+I | Open or close (configurable) |
+| Ctrl+Alt+I | Open or close (change it in Settings > Shortcuts) |
 | Ctrl+Alt+Shift+I | Hide or show (configurable) |
 | Ctrl+Alt+N | A new note, ready to type, starting with the text selected in the app in front; Esc closes it, and an empty one isn't kept (configurable) |
+| Your own keys (Settings > Shortcuts) | Open any dashboard page (press again to close it), play/pause, next or previous track, start or pause focus, add a glass of water, mute the microphone, show your message. None are set until you pick keys, so IslandX never takes a shortcut another app uses; Settings warns when two actions share keys |
 | Ctrl+Enter in a note | Ticks the checklist line under the cursor (`[ ]` / `[x]`), or makes the line one |
 | Click the island during a meeting countdown | That meeting's details, with a Join button |
 | Click the island while it shows a screenshot | Opens the screenshot |
