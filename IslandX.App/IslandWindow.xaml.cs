@@ -46,6 +46,9 @@ public partial class IslandWindow : Window
     (int X, int Y) _dragStart;
     (int X, int Y)? _dragOffset;
 
+    // Where the pointer was when a hover preview opened (physical pixels); see GuardPageDots.
+    POINT _previewPoint;
+
     /// <summary>Raised on a right-click on the island.</summary>
     public event Action? ContextMenuRequested;
 
@@ -113,7 +116,11 @@ public partial class IslandWindow : Window
         pill.MouseEnter += (_, _) => OnHoverEnter();
         pill.MouseLeave += (_, _) => OnHoverLeave();
         pill.PreviewMouseLeftButtonDown += (_, _) => OnPress();
-        pill.MouseMove += (_, e) => OnDragMove(e);
+        pill.MouseMove += (_, e) =>
+        {
+            OnDragMove(e);
+            ReleasePageDots();
+        };
         pill.LostMouseCapture += (_, _) => EndDrag();
         pill.MouseLeftButtonUp += OnPillClick;
         pill.MouseRightButtonUp += (_, e) =>
@@ -318,8 +325,41 @@ public partial class IslandWindow : Window
         {
             SetDashboard(true);
         }
+        GuardPageDots();
         SetExpanded(true);
         ResetIdle();
+    }
+
+    /// <summary>
+    /// The page dots sit at the top centre of the open island, right where the pointer
+    /// rests on the closed one. So when the island opens as a preview under the pointer
+    /// (a hover, or a new track), a click aimed at the island would land on a dot and
+    /// switch the page. When a click can open the island, the preview's dots therefore
+    /// let clicks through to the island until the pointer moves away from where the
+    /// preview opened; after that, a click on a dot is meant for it.
+    /// </summary>
+    void GuardPageDots()
+    {
+        bool guard = !_pinned && _s.Trigger != ExpandTrigger.Hover;
+        if (guard)
+        {
+            GetCursorPos(out _previewPoint);
+        }
+        View.PageDots.IsHitTestVisible = !guard;
+    }
+
+    void ReleasePageDots()
+    {
+        if (View.PageDots.IsHitTestVisible)
+        {
+            return;
+        }
+        GetCursorPos(out POINT p);
+        double scale = _monitor?.Scale ?? 1;
+        if (Math.Abs(p.X - _previewPoint.X) / scale + Math.Abs(p.Y - _previewPoint.Y) / scale >= 6)
+        {
+            View.PageDots.IsHitTestVisible = true;
+        }
     }
 
     void Collapse(bool restoreFocus)
