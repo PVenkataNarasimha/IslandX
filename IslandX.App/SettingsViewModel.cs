@@ -109,6 +109,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Publish();
     }
 
+    /// <summary>Keys for one action ("" turns it off). The boxes keep their text: no refresh, so the focus stays.</summary>
+    public void SetActionShortcut(string id, string hotkey)
+    {
+        Settings.Shortcuts = Shortcuts.Clean(new(Settings.Shortcuts) { [id] = hotkey });
+        Publish();
+    }
+
     /// <summary>For buttons that set a value directly (e.g. "Use the accent colour").</summary>
     public void Edit(Action<IslandSettings> edit)
     {

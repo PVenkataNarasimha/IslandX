@@ -72,6 +72,9 @@ public sealed class IslandSettings
     /// <summary>Opens the dashboard on a new note, ready to type.</summary>
     public string CaptureHotkey { get; set; } = "Ctrl+Alt+N";
 
+    /// <summary>Shortcuts for the other actions (<see cref="Core.Shortcuts.All"/>), by action id. None until the user picks keys.</summary>
+    public Dictionary<string, string> Shortcuts { get; set; } = [];
+
     /// <summary>The quick-note shortcut starts the note with the text selected in the app in front.</summary>
     public bool CaptureSelection { get; set; } = true;
 
@@ -370,6 +373,7 @@ public sealed class IslandSettings
         ToggleHotkey = NormalizeHotkey(ToggleHotkey);
         VisibilityHotkey = NormalizeHotkey(VisibilityHotkey);
         CaptureHotkey = NormalizeHotkey(CaptureHotkey);
+        Shortcuts = Core.Shortcuts.Clean(Shortcuts);
         AnimationSpeed = Values.Finite(AnimationSpeed, d.AnimationSpeed, 0.25, 4);
         Bounce = Math.Clamp(Bounce, 0, 100);
         AnimationIntensity = Math.Clamp(AnimationIntensity, 0, 100);

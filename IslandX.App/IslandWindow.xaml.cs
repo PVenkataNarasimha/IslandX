@@ -549,6 +549,10 @@ public partial class IslandWindow : Window
                 {
                     QuickCapture();
                 }
+                else
+                {
+                    RunShortcut(wParam.ToInt32());
+                }
                 break;
             case ClipboardWatcher.WM_CLIPBOARDUPDATE:
                 OnClipboardChanged();
@@ -577,6 +581,8 @@ public partial class IslandWindow : Window
         {
             return; // Called again from OnSourceInitialized.
         }
+        var actions = WantedActionShortcuts();
+        ReleaseChangedActionShortcuts(actions);
         // Only when they change, so a slider drag doesn't re-register (or re-report a conflict).
         if (_registeredToggle != _s.ToggleHotkey)
         {
@@ -597,6 +603,7 @@ public partial class IslandWindow : Window
             _registeredCapture = _s.CaptureHotkey;
             RegisterHotkey(HotkeyCaptureId, _s.CaptureHotkey);
         }
+        RegisterChangedActionShortcuts(actions);
     }
 
     void RegisterHotkey(int id, string text)
@@ -949,6 +956,7 @@ public partial class IslandWindow : Window
             UnregisterHotKey(_hwnd, HotkeyToggleId);
             UnregisterHotKey(_hwnd, HotkeyVisibilityId);
             UnregisterHotKey(_hwnd, HotkeyCaptureId);
+            UnregisterActionShortcuts();
         }
         base.OnClosed(e);
     }
