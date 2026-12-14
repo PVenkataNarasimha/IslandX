@@ -6,7 +6,6 @@
         Title="IslandX Settings"
         Width="1040" Height="760" MinWidth="820" MinHeight="540"
         WindowStartupLocation="CenterScreen"
-        ThemeMode="Dark"
         Background="{DynamicResource Ix.Base}"
         Foreground="{DynamicResource Ix.Text}"
         FontFamily="{DynamicResource Ix.Font}"
@@ -20,6 +19,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Design/Design.xaml" />
+                <ResourceDictionary Source="Design/TrafficLights.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <c:LinesConverter x:Key="Lines" />
@@ -40,9 +40,9 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
-                                    <TextBlock Text="{TemplateBinding Label}" TextWrapping="Wrap" FontSize="13.5" Foreground="{StaticResource Ix.Text}" />
+                                    <TextBlock Text="{TemplateBinding Label}" TextWrapping="Wrap" FontSize="13.5" Foreground="{DynamicResource Ix.Text}" />
                                     <TextBlock x:Name="Desc" Text="{TemplateBinding Description}" TextWrapping="Wrap"
-                                               FontSize="12" Margin="0,2,0,0" Foreground="{StaticResource Ix.TextSecondary}" />
+                                               FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource Ix.TextSecondary}" />
                                 </StackPanel>
                                 <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
                             </Grid>
@@ -99,7 +99,7 @@
                 <Setter Property="FontSize" Value="12.5" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Margin" Value="0,2,0,0" />
-                <Setter Property="Foreground" Value="{StaticResource Ix.TextSecondary}" />
+                <Setter Property="Foreground" Value="{DynamicResource Ix.TextSecondary}" />
             </Style>
             <!-- A feature's own options, indented under its name. -->
             <Style x:Key="FeatureOptions" TargetType="StackPanel">
@@ -108,645 +108,663 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="232" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-
-        <!-- Sidebar -->
-        <DockPanel Margin="14,18,10,14">
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,2,0,22">
-                <!-- The brand mark: a small island with an accent dot. -->
-                <Border Width="38" Height="16" CornerRadius="8" Background="#FF050507" VerticalAlignment="Center"
-                        BorderBrush="{StaticResource Ix.StrokeStrong}" BorderThickness="1">
-                    <Ellipse Width="5" Height="5" HorizontalAlignment="Right" Margin="0,0,6,0" Fill="{DynamicResource Ix.Accent}" />
-                </Border>
-                <StackPanel Margin="12,0,0,0">
-                    <TextBlock Text="IslandX" FontFamily="{StaticResource Ix.Display}" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock x:Name="SidebarVersion" FontSize="11" Foreground="{StaticResource Ix.TextTertiary}" />
-                </StackPanel>
+    <!-- WindowFrame: the whole window. Root is the content; TitleStrip, the macOS-style title bar, shows only
+         for themes with TrafficLights (the window then draws its own frame, see SettingsWindow.ApplyWindowStyle). -->
+    <Grid x:Name="WindowFrame">
+        <!-- Opaque, so Windows' own caption buttons (drawn under the window's content) stay hidden. -->
+        <DockPanel x:Name="TitleStrip" Height="34" VerticalAlignment="Top" Visibility="Collapsed" Background="{DynamicResource Ix.Base}">
+            <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button x:Name="TrafficClose" Style="{StaticResource Ix.TrafficLight}" Background="{StaticResource Ix.TrafficRed}"
+                        Content="&#xE8BB;" AutomationProperties.Name="Close" />
+                <Button x:Name="TrafficMinimize" Style="{StaticResource Ix.TrafficLight}" Background="{StaticResource Ix.TrafficYellow}"
+                        Content="&#xE921;" AutomationProperties.Name="Minimize" />
+                <Button x:Name="TrafficZoom" Style="{StaticResource Ix.TrafficLight}" Background="{StaticResource Ix.TrafficGreen}"
+                        Content="&#xE922;" AutomationProperties.Name="Maximize" />
             </StackPanel>
-            <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource Ix.NavItem}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Settings pages">
-                <ListBoxItem Tag="PageGeneral" IsSelected="True">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;" /><TextBlock Text="General" /></StackPanel>
-                </ListBoxItem>
-                <ListBoxItem Tag="PageShortcuts">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE765;" /><TextBlock Text="Shortcuts" /></StackPanel>
-                </ListBoxItem>
-                <ListBoxItem Tag="PageAppearance">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE790;" /><TextBlock Text="Appearance" /></StackPanel>
-                </ListBoxItem>
-                <ListBoxItem Tag="PageFeatures">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE71D;" /><TextBlock Text="Features" /></StackPanel>
-                </ListBoxItem>
-                <ListBoxItem Tag="PageUpdates">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE895;" /><TextBlock Text="Updates" /></StackPanel>
-                </ListBoxItem>
-                <ListBoxItem Tag="PageAbout">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;" /><TextBlock Text="About" /></StackPanel>
-                </ListBoxItem>
-                <!-- Opened from About > Troubleshooting; not in the list. -->
-                <ListBoxItem Tag="PageDiagnostics" Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9F9;" /><TextBlock Text="Diagnostics" /></StackPanel>
-                </ListBoxItem>
-            </ListBox>
+            <TextBlock Text="IslandX Settings" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ix.TextSecondary}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,72,0" />
         </DockPanel>
+        <Grid x:Name="Root">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="232" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-        <!-- Content: a soft panel, so pages sit on one surface next to the sidebar. -->
-        <Border Grid.Column="1" Margin="0,10,10,10" CornerRadius="16" Background="#08FFFFFF">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
+            <!-- Sidebar -->
+            <DockPanel Margin="14,18,10,14">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,2,0,22">
+                    <!-- The brand mark: a small island with an accent dot. -->
+                    <Border Width="38" Height="16" CornerRadius="8" Background="#FF050507" VerticalAlignment="Center"
+                            BorderBrush="{DynamicResource Ix.StrokeStrong}" BorderThickness="1">
+                        <Ellipse Width="5" Height="5" HorizontalAlignment="Right" Margin="0,0,6,0" Fill="{DynamicResource Ix.Accent}" />
+                    </Border>
+                    <StackPanel Margin="12,0,0,0">
+                        <TextBlock Text="IslandX" FontFamily="{StaticResource Ix.Display}" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SidebarVersion" FontSize="11" Foreground="{DynamicResource Ix.TextTertiary}" />
+                    </StackPanel>
+                </StackPanel>
+                <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource Ix.NavItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Settings pages">
+                    <ListBoxItem Tag="PageGeneral" IsSelected="True">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;" /><TextBlock Text="General" /></StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="PageShortcuts">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE765;" /><TextBlock Text="Shortcuts" /></StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="PageAppearance">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE790;" /><TextBlock Text="Appearance" /></StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="PageFeatures">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE71D;" /><TextBlock Text="Features" /></StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="PageUpdates">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE895;" /><TextBlock Text="Updates" /></StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="PageAbout">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;" /><TextBlock Text="About" /></StackPanel>
+                    </ListBoxItem>
+                    <!-- Opened from About > Troubleshooting; not in the list. -->
+                    <ListBoxItem Tag="PageDiagnostics" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9F9;" /><TextBlock Text="Diagnostics" /></StackPanel>
+                    </ListBoxItem>
+                </ListBox>
+            </DockPanel>
 
-                <!-- Live preview: only on Appearance. -->
-                <Border x:Name="PreviewArea" Margin="36,24,36,0" CornerRadius="16" Height="200" ClipToBounds="True" AutomationProperties.Name="Live preview">
-                    <Border.Background>
-                        <!-- A colorful backdrop, so the glass and the shape show. -->
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#FF1F6F66" Offset="0" />
-                            <GradientStop Color="#FF2A3A7A" Offset="0.55" />
-                            <GradientStop Color="#FF8A4A2E" Offset="1" />
-                        </LinearGradientBrush>
-                    </Border.Background>
-                    <Grid>
-                        <TextBlock Text="PREVIEW" Style="{StaticResource Ix.Eyebrow}" Foreground="#99FFFFFF" Margin="16,12" />
-                        <Viewbox StretchDirection="DownOnly" Margin="16,30,16,12">
-                            <StackPanel>
-                                <local:IslandView x:Name="PreviewCompact" HorizontalAlignment="Center" Margin="40,0,40,22" />
-                                <local:IslandView x:Name="PreviewExpanded" HorizontalAlignment="Center" Margin="40,0,40,20" />
-                            </StackPanel>
-                        </Viewbox>
-                    </Grid>
-                </Border>
+            <!-- Content: a soft panel, so pages sit on one surface next to the sidebar. -->
+            <Border Grid.Column="1" Margin="0,10,10,10" CornerRadius="16" Background="#08FFFFFF">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
 
-                <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
-                    <Grid>
-                        <!-- General -->
-                        <StackPanel x:Name="PageGeneral" Style="{StaticResource Page}">
-                            <TextBlock Text="General" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="Startup, your name and where the island sits." />
-                            <Border Style="{StaticResource Card}">
+                    <!-- Live preview: only on Appearance. -->
+                    <Border x:Name="PreviewArea" Margin="36,24,36,0" CornerRadius="16" Height="200" ClipToBounds="True" AutomationProperties.Name="Live preview">
+                        <Border.Background>
+                            <!-- A colorful backdrop, so the glass and the shape show. -->
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#FF1F6F66" Offset="0" />
+                                <GradientStop Color="#FF2A3A7A" Offset="0.55" />
+                                <GradientStop Color="#FF8A4A2E" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Grid>
+                            <TextBlock Text="PREVIEW" Style="{StaticResource Ix.Eyebrow}" Foreground="#99FFFFFF" Margin="16,12" />
+                            <Viewbox StretchDirection="DownOnly" Margin="16,30,16,12">
                                 <StackPanel>
-                                    <CheckBox Content="Start IslandX when I sign in to Windows" IsChecked="{Binding StartWithWindows}" />
-                                    <TextBlock x:Name="StartupNote" Style="{StaticResource Note}" />
+                                    <local:IslandView x:Name="PreviewCompact" HorizontalAlignment="Center" Margin="40,0,40,22" />
+                                    <local:IslandView x:Name="PreviewExpanded" HorizontalAlignment="Center" Margin="40,0,40,20" />
                                 </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <c:Row Label="Your name" Description="For the greeting when IslandX starts and when you unlock the PC. Optional; stays on this PC.">
-                                        <TextBox Text="{c:Setting GreetingName}" MaxWidth="320" HorizontalAlignment="Left" MinWidth="220" MaxLength="30" AutomationProperties.Name="Your name" />
-                                    </c:Row>
-                                    <c:Row Label="Greeting">
-                                        <CheckBox Content="Say good morning" IsChecked="{c:Setting GreetingEnabled}" />
-                                    </c:Row>
-                                    <c:Row Label="Clock">
-                                        <ComboBox ItemsSource="{Binding ClockFormats}" DisplayMemberPath="Label" SelectedValuePath="Value" HorizontalAlignment="Left" MinWidth="220"
-                                                  SelectedValue="{c:Setting ClockFormat}" AutomationProperties.Name="Clock format" />
-                                    </c:Row>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Screen" Style="{StaticResource CardTitle}" />
-                                    <c:Row Label="Show the island on">
-                                        <DockPanel HorizontalAlignment="Left">
-                                            <Button x:Name="RefreshMonitorsButton" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,7"
-                                                    ToolTip="Refresh the list of displays" AutomationProperties.Name="Refresh the list of displays">
-                                                <TextBlock FontFamily="{StaticResource Ix.Icons}" Text="&#xE72C;" />
-                                            </Button>
-                                            <ComboBox ItemsSource="{Binding Monitors}" DisplayMemberPath="Label" SelectedValuePath="Value" MinWidth="260"
-                                                      SelectedValue="{c:Setting Monitor}" AutomationProperties.Name="Display" />
-                                        </DockPanel>
-                                    </c:Row>
-                                    <c:Row Label="Games and full screen" Description="The island steps aside so it never covers a game, video or presentation.">
-                                        <CheckBox Content="Hide in full screen" IsChecked="{c:Setting HideInFullscreen}" />
-                                    </c:Row>
-                                    <c:Row Label="Always hide for these apps" Description="One program per line, e.g. valorant.exe.">
-                                        <TextBox AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="64" MaxHeight="140"
-                                                 VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
-                                                 Text="{c:Setting ExcludedApps, Converter={StaticResource Lines}}"
-                                                 AutomationProperties.Name="Apps that hide the island" />
-                                    </c:Row>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <DockPanel>
-                                    <Button x:Name="ResetAllButton" DockPanel.Dock="Right" Content="Reset all settings" VerticalAlignment="Center" />
+                            </Viewbox>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <Grid>
+                            <!-- General -->
+                            <StackPanel x:Name="PageGeneral" Style="{StaticResource Page}">
+                                <TextBlock Text="General" Style="{StaticResource PageTitle}" />
+                                <TextBlock Style="{StaticResource Subtitle}" Text="Startup, your name and where the island sits." />
+                                <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <TextBlock Text="Start over" Style="{StaticResource CardTitle}" />
-                                        <TextBlock Style="{StaticResource Note}" Margin="0"
-                                                   Text="Every setting back to how IslandX comes. Your notes and screen time are kept." />
+                                        <CheckBox Content="Start IslandX when I sign in to Windows" IsChecked="{Binding StartWithWindows}" />
+                                        <TextBlock x:Name="StartupNote" Style="{StaticResource Note}" />
                                     </StackPanel>
-                                </DockPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- Shortcuts -->
-                        <StackPanel x:Name="PageShortcuts" Style="{StaticResource Page}">
-                            <TextBlock Text="Shortcuts" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="Keys that work from any app. Click a box and press the keys you want; Backspace turns a shortcut off." />
-                            <Border x:Name="ShortcutConflictCard" Style="{StaticResource Card}" Visibility="Collapsed">
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BA;" Foreground="{StaticResource Ix.Warning}" FontSize="16" Margin="0,1,10,0" VerticalAlignment="Top" />
-                                    <TextBlock x:Name="ShortcutConflicts" Style="{StaticResource Note}" Margin="0" TextWrapping="Wrap" />
-                                </DockPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Island" Style="{StaticResource CardTitle}" />
-                                    <c:Row Label="Open or close the island">
-                                        <c:HotkeyBox Text="{c:Setting ToggleHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to open or close the island" />
-                                    </c:Row>
-                                    <c:Row Label="Hide or show the island">
-                                        <c:HotkeyBox Text="{c:Setting VisibilityHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to hide or show the island" />
-                                    </c:Row>
-                                    <c:Row Label="Quick note" Description="Opens a new note, ready to type. Esc closes it; an empty note isn't kept.">
-                                        <c:HotkeyBox Text="{c:Setting CaptureHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to write a quick note" />
-                                    </c:Row>
-                                    <CheckBox Content="Start the note with the text selected in the app in front" IsChecked="{c:Setting CaptureSelection}" Margin="0,2,0,6" />
-                                    <StackPanel x:Name="IslandShortcutRows" />
-                                </StackPanel>
-                            </Border>
-                            <StackPanel x:Name="ShortcutGroups" />
-                        </StackPanel>
-
-                        <!-- Appearance -->
-                        <StackPanel x:Name="PageAppearance" Style="{StaticResource Page}">
-                            <TextBlock Text="Appearance" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}">
-                                <Run Text="Pick a look and a shape. Now:" /> <Run Text="{Binding CurrentThemeName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Ix.Text}" />
-                            </TextBlock>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Theme" Style="{StaticResource CardTitle}" />
-                                    <ItemsControl ItemsSource="{Binding Presets}" Focusable="False">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <UniformGrid Columns="4" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Click="OnPresetClick" Height="112" Margin="0,0,10,10" Padding="6"
-                                                        Background="{StaticResource Ix.Surface}" HorizontalContentAlignment="Stretch"
-                                                        VerticalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
-                                                    <DockPanel>
-                                                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Name}" Margin="4,7,0,0" FontSize="13" FontWeight="SemiBold" />
-                                                        <Border CornerRadius="10">
-                                                            <Border.Background>
-                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                    <GradientStop Color="#FF1F6F66" Offset="0" />
-                                                                    <GradientStop Color="#FF8A4A2E" Offset="1" />
-                                                                </LinearGradientBrush>
-                                                            </Border.Background>
-                                                            <Viewbox Margin="8">
-                                                                <local:IslandView Loaded="OnPresetPreviewLoaded" Margin="24" IsHitTestVisible="False" />
-                                                            </Viewbox>
-                                                        </Border>
-                                                    </DockPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <c:Row Label="Your name" Description="For the greeting when IslandX starts and when you unlock the PC. Optional; stays on this PC.">
+                                            <TextBox Text="{c:Setting GreetingName}" MaxWidth="320" HorizontalAlignment="Left" MinWidth="220" MaxLength="30" AutomationProperties.Name="Your name" />
+                                        </c:Row>
+                                        <c:Row Label="Greeting">
+                                            <CheckBox Content="Say good morning" IsChecked="{c:Setting GreetingEnabled}" />
+                                        </c:Row>
+                                        <c:Row Label="Clock">
+                                            <ComboBox ItemsSource="{Binding ClockFormats}" DisplayMemberPath="Label" SelectedValuePath="Value" HorizontalAlignment="Left" MinWidth="220"
+                                                      SelectedValue="{c:Setting ClockFormat}" AutomationProperties.Name="Clock format" />
+                                        </c:Row>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Screen" Style="{StaticResource CardTitle}" />
+                                        <c:Row Label="Show the island on">
+                                            <DockPanel HorizontalAlignment="Left">
+                                                <Button x:Name="RefreshMonitorsButton" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,7"
+                                                        ToolTip="Refresh the list of displays" AutomationProperties.Name="Refresh the list of displays">
+                                                    <TextBlock FontFamily="{StaticResource Ix.Icons}" Text="&#xE72C;" />
                                                 </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <c:Row Label="Shape" Description="Notch grows out of the top edge. Island floats just below it. Line is a slim bar until something happens.">
-                                        <ComboBox ItemsSource="{Binding Shapes}" DisplayMemberPath="Label" SelectedValuePath="Value" HorizontalAlignment="Left" MinWidth="220"
-                                                  SelectedValue="{c:Setting Shape}" AutomationProperties.Name="Shape" />
-                                    </c:Row>
-                                    <c:Row Label="Edge light" Description="A soft light runs once around the island when something happens.">
-                                        <CheckBox Content="Light up the outline" IsChecked="{c:Setting EdgeLight}" />
-                                    </c:Row>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- Features: one switch each, with a line on what it does. -->
-                        <StackPanel x:Name="PageFeatures" Style="{StaticResource Page}">
-                            <TextBlock Text="Features" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="Turn on what you want on your island. Everything stays on this PC." />
-
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting MusicEnabled}" AutomationProperties.Name="Music" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE8D6;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Music" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="What's playing in Spotify, your browser or any player, with controls." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel Style="{StaticResource FeatureOptions}">
-                                        <CheckBox Content="Open the island for a moment when a new song starts" IsChecked="{c:Setting MusicShowOnTrackChange}" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting NotificationsEnabled}" AutomationProperties.Name="Notifications" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xEA8F;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Notifications" />
-                                            <TextBlock x:Name="PackageNote" Style="{StaticResource FeatureText}" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel Style="{StaticResource FeatureOptions}">
-                                        <TextBlock x:Name="NotificationProblemText" Style="{StaticResource Note}" Margin="0,0,0,6" Foreground="{StaticResource Ix.Warning}" Visibility="Collapsed" />
-                                        <WrapPanel>
-                                            <Button x:Name="NotificationPrivacyButton" Content="Windows permission" Margin="0,0,8,0" />
-                                            <Button x:Name="UnmuteAllButton" Content="Unmute all apps" />
-                                        </WrapPanel>
-                                        <TextBlock Style="{StaticResource Note}"
-                                                   Text="Quiet them for a while from the Alerts page. Nothing is written to disk." />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting CalendarEnabled}" AutomationProperties.Name="Calendar" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE787;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Calendar" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="Your events by day, week or month, from the accounts in Windows." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel Style="{StaticResource FeatureOptions}">
-                                        <CheckBox Content="Remind me on the island 10 minutes before an event" IsChecked="{c:Setting CalendarReminders}" />
-                                        <Button x:Name="CalendarPrivacyButton" Content="Windows permission" HorizontalAlignment="Left" Margin="0,8,0,0" />
-                                        <TextBlock x:Name="CalendarPackageNote" Style="{StaticResource Note}" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting ClipboardHistoryEnabled}" AutomationProperties.Name="Clipboard history" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE77F;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Clipboard history" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="Your last 25 copies of text, pictures and files, in memory only. Pinned text and files are saved so they last after a restart. Private copies (passwords) are skipped." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel Style="{StaticResource FeatureOptions}">
-                                        <CheckBox Content="Show &quot;Copied&quot; on the island when I copy something" IsChecked="{c:Setting CopiedActivity}" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting WeatherEnabled}" AutomationProperties.Name="Weather" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE753;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Weather" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="Uses the internet: only your city is sent, to Open-Meteo (free, no account)." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel Style="{StaticResource FeatureOptions}">
-                                        <c:Row Label="City">
-                                            <TextBox Text="{c:Setting WeatherCity}" MinWidth="220" HorizontalAlignment="Left" AutomationProperties.Name="City" />
+                                                <ComboBox ItemsSource="{Binding Monitors}" DisplayMemberPath="Label" SelectedValuePath="Value" MinWidth="260"
+                                                          SelectedValue="{c:Setting Monitor}" AutomationProperties.Name="Display" />
+                                            </DockPanel>
                                         </c:Row>
-                                        <c:Row Label="Units">
-                                            <ComboBox ItemsSource="{Binding TemperatureUnits}" DisplayMemberPath="Label" SelectedValuePath="Value" HorizontalAlignment="Left" MinWidth="220"
-                                                      SelectedValue="{c:Setting TemperatureUnit}" AutomationProperties.Name="Temperature units" />
+                                        <c:Row Label="Games and full screen" Description="The island steps aside so it never covers a game, video or presentation.">
+                                            <CheckBox Content="Hide in full screen" IsChecked="{c:Setting HideInFullscreen}" />
                                         </c:Row>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting FocusOnIsland}" AutomationProperties.Name="Focus timer on the island" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE916;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Focus timer" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="A running timer counts down on the closed island, with a pause button." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel Style="{StaticResource FeatureOptions}">
-                                        <c:Row Label="Focus">
-                                            <c:SliderInput Minimum="5" Maximum="120" Unit="min" AutomationProperties.Name="Focus length" Value="{c:Setting FocusMinutes}" />
-                                        </c:Row>
-                                        <c:Row Label="Break">
-                                            <c:SliderInput Minimum="1" Maximum="30" Unit="min" AutomationProperties.Name="Break length" Value="{c:Setting BreakMinutes}" />
-                                        </c:Row>
-                                        <CheckBox Content="Hold back IslandX notifications during a focus round" IsChecked="{c:Setting NotificationsQuietDuringFocus}" Margin="0,4,0,4" />
-                                        <c:Row Label="Distracting apps" Description="One program per line, e.g. discord.exe. When one comes to the front during a focus round, the island nudges you back, and the round's end says how often.">
+                                        <c:Row Label="Always hide for these apps" Description="One program per line, e.g. valorant.exe.">
                                             <TextBox AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="64" MaxHeight="140"
                                                      VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
-                                                     Text="{c:Setting DistractingApps, Converter={StaticResource Lines}}"
-                                                     AutomationProperties.Name="Distracting apps" />
-                                        </c:Row>
-                                        <c:Row Label="Distracting websites" Description="One per line, e.g. YouTube or instagram.com. They count like the apps above while their tab is in front in a browser (Chrome, Edge, Firefox, Brave, Opera, Vivaldi), going by the tab's title. Uses Screen time.">
-                                            <TextBox AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="48" MaxHeight="120"
-                                                     VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
-                                                     Text="{c:Setting DistractingSites, Converter={StaticResource Lines}}"
-                                                     AutomationProperties.Name="Distracting websites" />
-                                        </c:Row>
-                                        <c:Row Label="Daily limit" Description="Time a day these apps and websites get together, at any time of day; 0 is no limit. Once it's used up, the island says so while one is in front, every 5 minutes. Uses Screen time.">
-                                            <c:SliderInput Minimum="0" Maximum="240" Step="15" Unit="min" AutomationProperties.Name="Daily limit for distracting apps" Value="{c:Setting DistractingLimitMinutes}" />
+                                                     Text="{c:Setting ExcludedApps, Converter={StaticResource Lines}}"
+                                                     AutomationProperties.Name="Apps that hide the island" />
                                         </c:Row>
                                     </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BreakReminders}" AutomationProperties.Name="Break reminders" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE890;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Break reminders" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="After unbroken time at the screen, the island reminds you to rest your eyes or stretch. Time away from the keyboard starts the count over." />
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <DockPanel>
+                                        <Button x:Name="ResetAllButton" DockPanel.Dock="Right" Content="Reset all settings" VerticalAlignment="Center" />
+                                        <StackPanel>
+                                            <TextBlock Text="Start over" Style="{StaticResource CardTitle}" />
+                                            <TextBlock Style="{StaticResource Note}" Margin="0"
+                                                       Text="Every setting back to how IslandX comes. Your notes and screen time are kept." />
                                         </StackPanel>
                                     </DockPanel>
-                                    <StackPanel Style="{StaticResource FeatureOptions}">
-                                        <c:Row Label="Eye break every" Description="The 20-20-20 rule: every 20 minutes, look 20 feet away for 20 seconds. 0 turns it off.">
-                                            <c:SliderInput Minimum="0" Maximum="120" Step="5" Unit="min" AutomationProperties.Name="Minutes between eye breaks" Value="{c:Setting EyeBreakMinutes}" />
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Shortcuts -->
+                            <StackPanel x:Name="PageShortcuts" Style="{StaticResource Page}">
+                                <TextBlock Text="Shortcuts" Style="{StaticResource PageTitle}" />
+                                <TextBlock Style="{StaticResource Subtitle}" Text="Keys that work from any app. Click a box and press the keys you want; Backspace turns a shortcut off." />
+                                <Border x:Name="ShortcutConflictCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BA;" Foreground="{DynamicResource Ix.Warning}" FontSize="16" Margin="0,1,10,0" VerticalAlignment="Top" />
+                                        <TextBlock x:Name="ShortcutConflicts" Style="{StaticResource Note}" Margin="0" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Island" Style="{StaticResource CardTitle}" />
+                                        <c:Row Label="Open or close the island">
+                                            <c:HotkeyBox Text="{c:Setting ToggleHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to open or close the island" />
                                         </c:Row>
-                                        <c:Row Label="Stretch every" Description="0 turns it off.">
-                                            <c:SliderInput Minimum="0" Maximum="240" Step="15" Unit="min" AutomationProperties.Name="Minutes between stretch reminders" Value="{c:Setting StretchBreakMinutes}" />
+                                        <c:Row Label="Hide or show the island">
+                                            <c:HotkeyBox Text="{c:Setting VisibilityHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to hide or show the island" />
+                                        </c:Row>
+                                        <c:Row Label="Quick note" Description="Opens a new note, ready to type. Esc closes it; an empty note isn't kept.">
+                                            <c:HotkeyBox Text="{c:Setting CaptureHotkey}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Shortcut to write a quick note" />
+                                        </c:Row>
+                                        <CheckBox Content="Start the note with the text selected in the app in front" IsChecked="{c:Setting CaptureSelection}" Margin="0,2,0,6" />
+                                        <StackPanel x:Name="IslandShortcutRows" />
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel x:Name="ShortcutGroups" />
+                            </StackPanel>
+
+                            <!-- Appearance -->
+                            <StackPanel x:Name="PageAppearance" Style="{StaticResource Page}">
+                                <TextBlock Text="Appearance" Style="{StaticResource PageTitle}" />
+                                <TextBlock Style="{StaticResource Subtitle}">
+                                    <Run Text="Pick a look and a shape. Now:" /> <Run Text="{Binding CurrentThemeName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Ix.Text}" />
+                                </TextBlock>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Theme" Style="{StaticResource CardTitle}" />
+                                        <ItemsControl ItemsSource="{Binding Presets}" Focusable="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="4" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Click="OnPresetClick" Height="112" Margin="0,0,10,10" Padding="6"
+                                                            Background="{DynamicResource Ix.Surface}" HorizontalContentAlignment="Stretch"
+                                                            VerticalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Name}" Margin="4,7,0,0" FontSize="13" FontWeight="SemiBold" />
+                                                            <Border CornerRadius="10">
+                                                                <Border.Background>
+                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                        <GradientStop Color="#FF1F6F66" Offset="0" />
+                                                                        <GradientStop Color="#FF8A4A2E" Offset="1" />
+                                                                    </LinearGradientBrush>
+                                                                </Border.Background>
+                                                                <Viewbox Margin="8">
+                                                                    <local:IslandView Loaded="OnPresetPreviewLoaded" Margin="24" IsHitTestVisible="False" />
+                                                                </Viewbox>
+                                                            </Border>
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <c:Row Label="Shape" Description="Notch grows out of the top edge. Island floats just below it. Line is a slim bar until something happens.">
+                                            <ComboBox ItemsSource="{Binding Shapes}" DisplayMemberPath="Label" SelectedValuePath="Value" HorizontalAlignment="Left" MinWidth="220"
+                                                      SelectedValue="{c:Setting Shape}" AutomationProperties.Name="Shape" />
+                                        </c:Row>
+                                        <c:Row Label="Edge light" Description="A soft light runs once around the island when something happens.">
+                                            <CheckBox Content="Light up the outline" IsChecked="{c:Setting EdgeLight}" />
                                         </c:Row>
                                     </StackPanel>
-                                </StackPanel>
-                            </Border>
+                                </Border>
+                            </StackPanel>
 
-                            <Border Style="{StaticResource Card}">
-                                <DockPanel Style="{StaticResource Feature}">
-                                    <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting MorningBriefing}" AutomationProperties.Name="Morning briefing" />
-                                    <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE706;" /></Border>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Style="{StaticResource FeatureName}" Text="Morning briefing" />
-                                        <TextBlock Style="{StaticResource FeatureText}" Text="The first time you unlock the PC in the morning, the island shows the day ahead: your meetings and the first one's time (with Calendar on) and the weather (with Weather on)." />
+                            <!-- Features: one switch each, with a line on what it does. -->
+                            <StackPanel x:Name="PageFeatures" Style="{StaticResource Page}">
+                                <TextBlock Text="Features" Style="{StaticResource PageTitle}" />
+                                <TextBlock Style="{StaticResource Subtitle}" Text="Turn on what you want on your island. Everything stays on this PC." />
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting MusicEnabled}" AutomationProperties.Name="Music" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE8D6;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Music" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="What's playing in Spotify, your browser or any player, with controls." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <CheckBox Content="Open the island for a moment when a new song starts" IsChecked="{c:Setting MusicShowOnTrackChange}" />
+                                        </StackPanel>
                                     </StackPanel>
-                                </DockPanel>
-                            </Border>
+                                </Border>
 
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting DailySummary}" AutomationProperties.Name="Daily summary" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE787;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Daily summary" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="Once a day the island sums up your day: screen time and your top app against yesterday, focus, water, and meetings when Calendar is on. Click it for the breakdown." />
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting NotificationsEnabled}" AutomationProperties.Name="Notifications" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xEA8F;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Notifications" />
+                                                <TextBlock x:Name="PackageNote" Style="{StaticResource FeatureText}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <TextBlock x:Name="NotificationProblemText" Style="{StaticResource Note}" Margin="0,0,0,6" Foreground="{DynamicResource Ix.Warning}" Visibility="Collapsed" />
+                                            <WrapPanel>
+                                                <Button x:Name="NotificationPrivacyButton" Content="Windows permission" Margin="0,0,8,0" />
+                                                <Button x:Name="UnmuteAllButton" Content="Unmute all apps" />
+                                            </WrapPanel>
+                                            <TextBlock Style="{StaticResource Note}"
+                                                       Text="Quiet them for a while from the Alerts page. Nothing is written to disk." />
                                         </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel Style="{StaticResource FeatureOptions}">
-                                        <c:Row Label="Show at" Description="Hour of the day, 24-hour clock. If the PC is off then, it shows when you are back.">
-                                            <c:SliderInput Minimum="12" Maximum="23" Unit="h" AutomationProperties.Name="Hour of the daily summary" Value="{c:Setting DailySummaryHour}" />
-                                        </c:Row>
-                                        <CheckBox Content="On Sundays, also sum up the week" IsChecked="{c:Setting WeeklySummary}" Margin="0,4,0,4" />
                                     </StackPanel>
-                                </StackPanel>
-                            </Border>
+                                </Border>
 
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting ScreenTimeEnabled}" AutomationProperties.Name="Screen time" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE823;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Screen time" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="How long each app is in front, today and this week. Counted on this PC only." />
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting CalendarEnabled}" AutomationProperties.Name="Calendar" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE787;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Calendar" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="Your events by day, week or month, from the accounts in Windows." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <CheckBox Content="Remind me on the island 10 minutes before an event" IsChecked="{c:Setting CalendarReminders}" />
+                                            <Button x:Name="CalendarPrivacyButton" Content="Windows permission" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                                            <TextBlock x:Name="CalendarPackageNote" Style="{StaticResource Note}" />
                                         </StackPanel>
-                                    </DockPanel>
-                                </StackPanel>
-                            </Border>
+                                    </StackPanel>
+                                </Border>
 
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting VolumeActivity}" AutomationProperties.Name="Volume level" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE767;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Volume level" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="A level bar on the island when you change the volume." />
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting ClipboardHistoryEnabled}" AutomationProperties.Name="Clipboard history" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE77F;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Clipboard history" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="Your last 25 copies of text, pictures and files, in memory only. Pinned text and files are saved so they last after a restart. Private copies (passwords) are skipped." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <CheckBox Content="Show &quot;Copied&quot; on the island when I copy something" IsChecked="{c:Setting CopiedActivity}" />
                                         </StackPanel>
-                                    </DockPanel>
-                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BrightnessActivity}" AutomationProperties.Name="Brightness level" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting WeatherEnabled}" AutomationProperties.Name="Weather" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE753;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Weather" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="Uses the internet: only your city is sent, to Open-Meteo (free, no account)." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <c:Row Label="City">
+                                                <TextBox Text="{c:Setting WeatherCity}" MinWidth="220" HorizontalAlignment="Left" AutomationProperties.Name="City" />
+                                            </c:Row>
+                                            <c:Row Label="Units">
+                                                <ComboBox ItemsSource="{Binding TemperatureUnits}" DisplayMemberPath="Label" SelectedValuePath="Value" HorizontalAlignment="Left" MinWidth="220"
+                                                          SelectedValue="{c:Setting TemperatureUnit}" AutomationProperties.Name="Temperature units" />
+                                            </c:Row>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting FocusOnIsland}" AutomationProperties.Name="Focus timer on the island" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE916;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Focus timer" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="A running timer counts down on the closed island, with a pause button." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <c:Row Label="Focus">
+                                                <c:SliderInput Minimum="5" Maximum="120" Unit="min" AutomationProperties.Name="Focus length" Value="{c:Setting FocusMinutes}" />
+                                            </c:Row>
+                                            <c:Row Label="Break">
+                                                <c:SliderInput Minimum="1" Maximum="30" Unit="min" AutomationProperties.Name="Break length" Value="{c:Setting BreakMinutes}" />
+                                            </c:Row>
+                                            <CheckBox Content="Hold back IslandX notifications during a focus round" IsChecked="{c:Setting NotificationsQuietDuringFocus}" Margin="0,4,0,4" />
+                                            <c:Row Label="Distracting apps" Description="One program per line, e.g. discord.exe. When one comes to the front during a focus round, the island nudges you back, and the round's end says how often.">
+                                                <TextBox AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="64" MaxHeight="140"
+                                                         VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
+                                                         Text="{c:Setting DistractingApps, Converter={StaticResource Lines}}"
+                                                         AutomationProperties.Name="Distracting apps" />
+                                            </c:Row>
+                                            <c:Row Label="Distracting websites" Description="One per line, e.g. YouTube or instagram.com. They count like the apps above while their tab is in front in a browser (Chrome, Edge, Firefox, Brave, Opera, Vivaldi), going by the tab's title. Uses Screen time.">
+                                                <TextBox AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="48" MaxHeight="120"
+                                                         VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas"
+                                                         Text="{c:Setting DistractingSites, Converter={StaticResource Lines}}"
+                                                         AutomationProperties.Name="Distracting websites" />
+                                            </c:Row>
+                                            <c:Row Label="Daily limit" Description="Time a day these apps and websites get together, at any time of day; 0 is no limit. Once it's used up, the island says so while one is in front, every 5 minutes. Uses Screen time.">
+                                                <c:SliderInput Minimum="0" Maximum="240" Step="15" Unit="min" AutomationProperties.Name="Daily limit for distracting apps" Value="{c:Setting DistractingLimitMinutes}" />
+                                            </c:Row>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BreakReminders}" AutomationProperties.Name="Break reminders" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE890;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Break reminders" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="After unbroken time at the screen, the island reminds you to rest your eyes or stretch. Time away from the keyboard starts the count over." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <c:Row Label="Eye break every" Description="The 20-20-20 rule: every 20 minutes, look 20 feet away for 20 seconds. 0 turns it off.">
+                                                <c:SliderInput Minimum="0" Maximum="120" Step="5" Unit="min" AutomationProperties.Name="Minutes between eye breaks" Value="{c:Setting EyeBreakMinutes}" />
+                                            </c:Row>
+                                            <c:Row Label="Stretch every" Description="0 turns it off.">
+                                                <c:SliderInput Minimum="0" Maximum="240" Step="15" Unit="min" AutomationProperties.Name="Minutes between stretch reminders" Value="{c:Setting StretchBreakMinutes}" />
+                                            </c:Row>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <DockPanel Style="{StaticResource Feature}">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting MorningBriefing}" AutomationProperties.Name="Morning briefing" />
                                         <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE706;" /></Border>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Brightness level" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="A level bar when the built-in screen's brightness changes. External monitors don't report it." />
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Morning briefing" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="The first time you unlock the PC in the morning, the island shows the day ahead: your meetings and the first one's time (with Calendar on) and the weather (with Weather on)." />
                                         </StackPanel>
                                     </DockPanel>
-                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BatteryActivities}" AutomationProperties.Name="Battery alerts" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE83F;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Battery alerts" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="When the charger is plugged in or out, and when the battery runs low." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel Style="{StaticResource FeatureOptions}">
-                                        <CheckBox Content="Also when charging reaches the level below, so you can unplug" IsChecked="{c:Setting ChargedActivity}" />
-                                        <c:Row Label="Charged at" Description="Keeping a battery below 100% helps it last; many laptops can stop charging at 80%.">
-                                            <c:SliderInput Minimum="50" Maximum="100" Unit="%" AutomationProperties.Name="Charge level for the charged alert" Value="{c:Setting ChargedPercent}" />
-                                        </c:Row>
-                                    </StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BluetoothActivity}" AutomationProperties.Name="Bluetooth devices" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE702;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Bluetooth devices" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="When a paired device, such as headphones, connects or disconnects." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting SensorActivity}" AutomationProperties.Name="Camera and microphone" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE714;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Camera and microphone" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="When an app starts or stops using them, with its name. Nothing is recorded." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting CallTimer}" AutomationProperties.Name="Call timer" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE717;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Call timer" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="While an app uses the microphone, such as a Teams or Zoom call: how long it has run, and whether you're muted. Click the island to mute or unmute." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting ScreenshotActivity}" AutomationProperties.Name="Screenshots" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE722;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Screenshots" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="A thumbnail when a screenshot is saved to Pictures\Screenshots. Click the island to open it." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting DownloadActivity}" AutomationProperties.Name="Downloads" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE896;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Downloads" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="When a browser finishes a download. Click the island to show it in its folder." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting NetworkActivity}" AutomationProperties.Name="Internet connection" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE774;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Internet connection" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="When the internet drops and when it's back, with the network's name." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
-                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting LockKeysActivity}" AutomationProperties.Name="Caps Lock and Num Lock" />
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE765;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Caps Lock and Num Lock" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="When you press them. Only these two keys are looked at." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </StackPanel>
-                            </Border>
+                                </Border>
 
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel Style="{StaticResource Feature}">
-                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE9E9;" /></Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource FeatureName}" Text="Controls shortcuts" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="The buttons on the Controls page that open a Windows tool. Tick to show, arrows to reorder." />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel x:Name="ShortcutList" Style="{StaticResource FeatureOptions}" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- Updates -->
-                        <StackPanel x:Name="PageUpdates" Style="{StaticResource Page}">
-                            <TextBlock Text="Updates" Style="{StaticResource PageTitle}" />
-                            <TextBlock x:Name="UpdateSource" Style="{StaticResource Subtitle}" />
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <DockPanel>
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button x:Name="UpdateCheckButton" Content="Check for updates" />
-                                            <Button x:Name="UpdateDownloadButton" Content="Download" Margin="8,0,0,0" Visibility="Collapsed" />
-                                            <Button x:Name="UpdateInstallButton" Content="Install and restart" Style="{StaticResource Ix.AccentButton}" Margin="8,0,0,0" Visibility="Collapsed" />
-                                        </StackPanel>
-                                        <StackPanel>
-                                            <TextBlock x:Name="UpdateHeadline" FontFamily="{StaticResource Ix.Display}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                            <TextBlock x:Name="UpdateDetail" Style="{StaticResource Note}" Margin="0,4,0,0" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <ProgressBar x:Name="UpdateProgress" Height="4" Margin="0,14,0,0" Maximum="1" Visibility="Collapsed"
-                                                 AutomationProperties.Name="Download progress" />
-                                    <TextBlock x:Name="UpdateMessage" Style="{StaticResource Note}" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
-                                    <UniformGrid Columns="3" Margin="0,16,0,0">
-                                        <StackPanel>
-                                            <TextBlock Text="INSTALLED" Style="{StaticResource Ix.Eyebrow}" />
-                                            <TextBlock x:Name="UpdateInstalled" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,0" />
-                                        </StackPanel>
-                                        <StackPanel>
-                                            <TextBlock Text="LATEST" Style="{StaticResource Ix.Eyebrow}" />
-                                            <TextBlock x:Name="UpdateLatest" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,0" />
-                                        </StackPanel>
-                                        <StackPanel>
-                                            <TextBlock Text="LAST CHECKED" Style="{StaticResource Ix.Eyebrow}" />
-                                            <TextBlock x:Name="UpdateLastCheck" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,0" />
-                                        </StackPanel>
-                                    </UniformGrid>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <CheckBox x:Name="UpdateAutoCheck" Content="Check for updates by itself" IsChecked="{c:Setting UpdatesAutoCheck}" />
-                                    <CheckBox Content="Download them in the background" IsChecked="{c:Setting UpdatesAutoDownload}" Margin="0,12,0,0" />
-                                    <CheckBox Content="Install them by itself (IslandX restarts while you're not using it)" IsChecked="{c:Setting UpdatesAutoInstall}" Margin="0,12,0,0" />
-                                </StackPanel>
-                            </Border>
-                            <Border x:Name="UpdateNotesCard" Style="{StaticResource Card}" Visibility="Collapsed">
-                                <StackPanel>
-                                    <DockPanel>
-                                        <Button x:Name="UpdateReleasePage" DockPanel.Dock="Right" Content="View on GitHub" />
-                                        <TextBlock x:Name="UpdateNotesTitle" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <TextBlock x:Name="UpdateNotes" TextWrapping="Wrap" FontSize="13" Margin="0,8,0,0" Foreground="{StaticResource Ix.TextSecondary}" />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="History" Style="{StaticResource CardTitle}" />
-                                    <StackPanel x:Name="UpdateHistoryList" />
-                                    <TextBlock Style="{StaticResource Note}"
-                                               Text="Every update is checked before it installs, and your settings and data are kept." />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- Diagnostics (from About > Troubleshooting) -->
-                        <StackPanel x:Name="PageDiagnostics" Style="{StaticResource Page}">
-                            <DockPanel>
-                                <Button x:Name="TestAllButton" DockPanel.Dock="Right" Content="Test all" Style="{StaticResource Ix.AccentButton}" VerticalAlignment="Top" Margin="0,6,0,0" />
-                                <TextBlock Text="Troubleshooting" Style="{StaticResource PageTitle}" />
-                            </DockPanel>
-                            <TextBlock Style="{StaticResource Subtitle}"
-                                       Text="What works on this PC, checked for real. Working appears only after a test (or real use) succeeded." />
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Resources" Style="{StaticResource CardTitle}" />
-                                    <UniformGrid x:Name="DiagnosticsResources" Columns="4" />
-                                    <TextBlock Style="{StaticResource Note}" Text="Measured every 2 seconds while this page is open." />
-                                </StackPanel>
-                            </Border>
-                            <StackPanel x:Name="DiagnosticsList" />
-                        </StackPanel>
-
-                        <!-- About -->
-                        <StackPanel x:Name="PageAbout" Style="{StaticResource Page}">
-                            <TextBlock Text="About" Style="{StaticResource PageTitle}" />
-                            <TextBlock Style="{StaticResource Subtitle}" Text="A Dynamic Island for Windows 11. Free, with no account and no telemetry." />
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock x:Name="VersionText" Style="{StaticResource CardTitle}" />
-                                    <TextBlock x:Name="AboutBuild" Style="{StaticResource Note}" Margin="0" />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="Privacy" Style="{StaticResource CardTitle}" />
-                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Ix.TextSecondary}" FontSize="13"
-                                               Text="Everything stays on this PC: settings, notes and screen time are files in your local app data folder. IslandX only goes online to check for updates (GitHub) and, if you turn it on, for the weather (Open-Meteo). Music and notifications are only shown, never stored." />
-                                    <WrapPanel Margin="0,14,0,0">
-                                        <Button x:Name="OpenFolderButton" Content="Open data folder" Margin="0,0,8,8" />
-                                        <Button x:Name="ClearScreenTimeButton" Content="Delete screen time" Margin="0,0,8,8" />
-                                        <Button x:Name="DeleteNotesButton" Content="Delete all notes" Margin="0,0,8,8" />
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}">
-                                <DockPanel>
-                                    <Button x:Name="OpenDiagnosticsButton" DockPanel.Dock="Right" Content="Open troubleshooting" VerticalAlignment="Center" />
+                                <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <TextBlock Text="Something not working?" Style="{StaticResource CardTitle}" />
-                                        <TextBlock Style="{StaticResource Note}" Margin="0" Text="Test each feature on this PC and see what Windows allows." />
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting DailySummary}" AutomationProperties.Name="Daily summary" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE787;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Daily summary" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="Once a day the island sums up your day: screen time and your top app against yesterday, focus, water, and meetings when Calendar is on. Click it for the breakdown." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <c:Row Label="Show at" Description="Hour of the day, 24-hour clock. If the PC is off then, it shows when you are back.">
+                                                <c:SliderInput Minimum="12" Maximum="23" Unit="h" AutomationProperties.Name="Hour of the daily summary" Value="{c:Setting DailySummaryHour}" />
+                                            </c:Row>
+                                            <CheckBox Content="On Sundays, also sum up the week" IsChecked="{c:Setting WeeklySummary}" Margin="0,4,0,4" />
+                                        </StackPanel>
                                     </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting ScreenTimeEnabled}" AutomationProperties.Name="Screen time" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE823;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Screen time" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="How long each app is in front, today and this week. Counted on this PC only." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting VolumeActivity}" AutomationProperties.Name="Volume level" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE767;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Volume level" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="A level bar on the island when you change the volume." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BrightnessActivity}" AutomationProperties.Name="Brightness level" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE706;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Brightness level" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="A level bar when the built-in screen's brightness changes. External monitors don't report it." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BatteryActivities}" AutomationProperties.Name="Battery alerts" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE83F;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Battery alerts" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="When the charger is plugged in or out, and when the battery runs low." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <CheckBox Content="Also when charging reaches the level below, so you can unplug" IsChecked="{c:Setting ChargedActivity}" />
+                                            <c:Row Label="Charged at" Description="Keeping a battery below 100% helps it last; many laptops can stop charging at 80%.">
+                                                <c:SliderInput Minimum="50" Maximum="100" Unit="%" AutomationProperties.Name="Charge level for the charged alert" Value="{c:Setting ChargedPercent}" />
+                                            </c:Row>
+                                        </StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting BluetoothActivity}" AutomationProperties.Name="Bluetooth devices" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE702;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Bluetooth devices" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="When a paired device, such as headphones, connects or disconnects." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting SensorActivity}" AutomationProperties.Name="Camera and microphone" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE714;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Camera and microphone" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="When an app starts or stops using them, with its name. Nothing is recorded." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting CallTimer}" AutomationProperties.Name="Call timer" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE717;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Call timer" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="While an app uses the microphone, such as a Teams or Zoom call: how long it has run, and whether you're muted. Click the island to mute or unmute." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting ScreenshotActivity}" AutomationProperties.Name="Screenshots" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE722;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Screenshots" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="A thumbnail when a screenshot is saved to Pictures\Screenshots. Click the island to open it." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting DownloadActivity}" AutomationProperties.Name="Downloads" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE896;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Downloads" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="When a browser finishes a download. Click the island to show it in its folder." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting NetworkActivity}" AutomationProperties.Name="Internet connection" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE774;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Internet connection" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="When the internet drops and when it's back, with the network's name." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting LockKeysActivity}" AutomationProperties.Name="Caps Lock and Num Lock" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE765;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Caps Lock and Num Lock" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="When you press them. Only these two keys are looked at." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE9E9;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Controls shortcuts" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="The buttons on the Controls page that open a Windows tool. Tick to show, arrows to reorder." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel x:Name="ShortcutList" Style="{StaticResource FeatureOptions}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Updates -->
+                            <StackPanel x:Name="PageUpdates" Style="{StaticResource Page}">
+                                <TextBlock Text="Updates" Style="{StaticResource PageTitle}" />
+                                <TextBlock x:Name="UpdateSource" Style="{StaticResource Subtitle}" />
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button x:Name="UpdateCheckButton" Content="Check for updates" />
+                                                <Button x:Name="UpdateDownloadButton" Content="Download" Margin="8,0,0,0" Visibility="Collapsed" />
+                                                <Button x:Name="UpdateInstallButton" Content="Install and restart" Style="{StaticResource Ix.AccentButton}" Margin="8,0,0,0" Visibility="Collapsed" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock x:Name="UpdateHeadline" FontFamily="{StaticResource Ix.Display}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="UpdateDetail" Style="{StaticResource Note}" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <ProgressBar x:Name="UpdateProgress" Height="4" Margin="0,14,0,0" Maximum="1" Visibility="Collapsed"
+                                                     AutomationProperties.Name="Download progress" />
+                                        <TextBlock x:Name="UpdateMessage" Style="{StaticResource Note}" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+                                        <UniformGrid Columns="3" Margin="0,16,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="INSTALLED" Style="{StaticResource Ix.Eyebrow}" />
+                                                <TextBlock x:Name="UpdateInstalled" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="LATEST" Style="{StaticResource Ix.Eyebrow}" />
+                                                <TextBlock x:Name="UpdateLatest" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="LAST CHECKED" Style="{StaticResource Ix.Eyebrow}" />
+                                                <TextBlock x:Name="UpdateLastCheck" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                        </UniformGrid>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <CheckBox x:Name="UpdateAutoCheck" Content="Check for updates by itself" IsChecked="{c:Setting UpdatesAutoCheck}" />
+                                        <CheckBox Content="Download them in the background" IsChecked="{c:Setting UpdatesAutoDownload}" Margin="0,12,0,0" />
+                                        <CheckBox Content="Install them by itself (IslandX restarts while you're not using it)" IsChecked="{c:Setting UpdatesAutoInstall}" Margin="0,12,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border x:Name="UpdateNotesCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Button x:Name="UpdateReleasePage" DockPanel.Dock="Right" Content="View on GitHub" />
+                                            <TextBlock x:Name="UpdateNotesTitle" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <TextBlock x:Name="UpdateNotes" TextWrapping="Wrap" FontSize="13" Margin="0,8,0,0" Foreground="{DynamicResource Ix.TextSecondary}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="History" Style="{StaticResource CardTitle}" />
+                                        <StackPanel x:Name="UpdateHistoryList" />
+                                        <TextBlock Style="{StaticResource Note}"
+                                                   Text="Every update is checked before it installs, and your settings and data are kept." />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Diagnostics (from About > Troubleshooting) -->
+                            <StackPanel x:Name="PageDiagnostics" Style="{StaticResource Page}">
+                                <DockPanel>
+                                    <Button x:Name="TestAllButton" DockPanel.Dock="Right" Content="Test all" Style="{StaticResource Ix.AccentButton}" VerticalAlignment="Top" Margin="0,6,0,0" />
+                                    <TextBlock Text="Troubleshooting" Style="{StaticResource PageTitle}" />
                                 </DockPanel>
-                            </Border>
-                        </StackPanel>
-                    </Grid>
-                </ScrollViewer>
-            </Grid>
-        </Border>
+                                <TextBlock Style="{StaticResource Subtitle}"
+                                           Text="What works on this PC, checked for real. Working appears only after a test (or real use) succeeded." />
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Resources" Style="{StaticResource CardTitle}" />
+                                        <UniformGrid x:Name="DiagnosticsResources" Columns="4" />
+                                        <TextBlock Style="{StaticResource Note}" Text="Measured every 2 seconds while this page is open." />
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel x:Name="DiagnosticsList" />
+                            </StackPanel>
+
+                            <!-- About -->
+                            <StackPanel x:Name="PageAbout" Style="{StaticResource Page}">
+                                <TextBlock Text="About" Style="{StaticResource PageTitle}" />
+                                <TextBlock Style="{StaticResource Subtitle}" Text="A Dynamic Island for Windows 11. Free, with no account and no telemetry." />
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock x:Name="VersionText" Style="{StaticResource CardTitle}" />
+                                        <TextBlock x:Name="AboutBuild" Style="{StaticResource Note}" Margin="0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Privacy" Style="{StaticResource CardTitle}" />
+                                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Ix.TextSecondary}" FontSize="13"
+                                                   Text="Everything stays on this PC: settings, notes and screen time are files in your local app data folder. IslandX only goes online to check for updates (GitHub) and, if you turn it on, for the weather (Open-Meteo). Music and notifications are only shown, never stored." />
+                                        <WrapPanel Margin="0,14,0,0">
+                                            <Button x:Name="OpenFolderButton" Content="Open data folder" Margin="0,0,8,8" />
+                                            <Button x:Name="ClearScreenTimeButton" Content="Delete screen time" Margin="0,0,8,8" />
+                                            <Button x:Name="DeleteNotesButton" Content="Delete all notes" Margin="0,0,8,8" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <DockPanel>
+                                        <Button x:Name="OpenDiagnosticsButton" DockPanel.Dock="Right" Content="Open troubleshooting" VerticalAlignment="Center" />
+                                        <StackPanel>
+                                            <TextBlock Text="Something not working?" Style="{StaticResource CardTitle}" />
+                                            <TextBlock Style="{StaticResource Note}" Margin="0" Text="Test each feature on this PC and see what Windows allows." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

@@ -1,13 +1,41 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using IslandX.Core;
 
 namespace IslandX.App;
 
-/// <summary>Run-time parts of the design system (Design/Design.xaml): the theme's accent, and the window backdrop.</summary>
+/// <summary>Run-time parts of the design system (Design/Design.xaml): the theme's accent and palette, and the window backdrop.</summary>
 public static class DesignSystem
 {
+    static ResourceDictionary? _light;
+
+    /// <summary>The light palette (Design/Light.xaml), loaded once.</summary>
+    static ResourceDictionary Light => _light ??= new ResourceDictionary { Source = new Uri("pack://application:,,,/IslandX;component/Design/Light.xaml") };
+
+    /// <summary>
+    /// Colors from the island theme: its accent, and the light palette for light themes
+    /// (laid over the dark one in Design.xaml; removing the keys brings the dark one back).
+    /// </summary>
+    public static void ApplyTheme(ResourceDictionary resources, IslandTheme theme)
+    {
+        ApplyAccent(resources, theme.AccentColor);
+        bool light = theme.IsLight();
+        foreach (object key in Light.Keys)
+        {
+            if (light)
+            {
+                resources[key] = Light[key];
+            }
+            else
+            {
+                resources.Remove(key);
+            }
+        }
+    }
+
     /// <summary>Outlines on cards and buttons, or none (the minimal default). Keyboard focus is always outlined.</summary>
     public static void ApplyOutlines(ResourceDictionary resources, bool on) =>
         resources["Ix.Outline"] = new Thickness(on ? 1 : 0);
@@ -44,16 +72,24 @@ public static class DesignSystem
         return b;
     }
 
+    /// <summary>A dark or light title bar (and Mica tone). Does nothing before the window has a handle.</summary>
+    public static void ApplyTitleBar(Window window, bool light)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        int dark = light ? 0 : 1;
+        if (hwnd != IntPtr.Zero)
+        {
+            DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+        }
+    }
+
     /// <summary>
-    /// Dark title bar and, on Windows 11 22H2 or later, the Mica backdrop (the desktop
-    /// color, softly blurred, behind the window). Elsewhere the window keeps its solid
-    /// background. Call from SourceInitialized.
+    /// On Windows 11 22H2 or later, the Mica backdrop (the desktop color, softly blurred,
+    /// behind the window). Elsewhere the window keeps its solid background. Call from SourceInitialized.
     /// </summary>
     public static void ApplyBackdrop(Window window)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
-        int dark = 1;
-        DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
         if (Environment.OSVersion.Version.Build < 22621)
         {
             return; // DWMWA_SYSTEMBACKDROP_TYPE needs 22H2.
@@ -69,8 +105,8 @@ public static class DesignSystem
         {
             target.BackgroundColor = Colors.Transparent;
         }
-        // A faint tint over Mica keeps text contrast on bright wallpapers.
-        window.Background = new SolidColorBrush(Color.FromArgb(0xB8, 0x12, 0x12, 0x16));
+        // A faint tint over Mica keeps text contrast on bright wallpapers; light or dark with the theme.
+        window.SetResourceReference(Control.BackgroundProperty, "Ix.Backdrop");
     }
 
     const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_SYSTEMBACKDROP_TYPE = 38, DWMSBT_MAINWINDOW = 2;

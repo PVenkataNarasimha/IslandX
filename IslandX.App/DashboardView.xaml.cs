@@ -237,6 +237,7 @@ public partial class DashboardView : UserControl
         Resources["AccentBrush"] = _accent;
         Resources["AccentSoftBrush"] = Tint(IslandView.ParseColor(t.AccentColor) with { A = 255 }, 0.2);
         FontFamily = new FontFamily($"{t.FontFamily}, Segoe UI");
+        CloseButton.Style = (Style)FindResource(t.TrafficLights ? "TrafficClose" : "HeaderButton");
         foreach (Border bar in ScreenBars.Children.Cast<Border>().Concat(ScreenHourBars.Children.Cast<Border>()))
         {
             bar.Background = _track;
