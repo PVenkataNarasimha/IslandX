@@ -769,6 +769,20 @@
                             </StackPanel>
                             <StackPanel x:Name="NoteTools" Orientation="Horizontal" />
                         </DockPanel>
+                        <!-- The reminder that was clicked on the island: snooze it, or mark it done. -->
+                        <Border x:Name="NoteReminderBar" DockPanel.Dock="Top" Background="{DynamicResource TileHoverBrush}" CornerRadius="14"
+                                Padding="10,4,4,4" Margin="0,0,0,6" Visibility="Collapsed">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button x:Name="NoteSnoozeButton" Style="{StaticResource PillButton}" Height="24" Padding="10,0" FontSize="11.5" Content="Snooze 10 min" />
+                                    <Button x:Name="NoteDoneButton" Style="{StaticResource PillButton}" Height="24" Padding="10,0" FontSize="11.5" Content="Done" />
+                                </StackPanel>
+                                <TextBlock FontFamily="{StaticResource Icons}" FontSize="13" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"
+                                           Margin="0,0,8,0" Text="&#xE823;" />
+                                <TextBlock x:Name="NoteReminderText" Style="{StaticResource Body}" FontSize="12.5" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Border>
                         <DockPanel DockPanel.Dock="Bottom">
                             <Button x:Name="NoteDeleteButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="24" Height="24"
                                     Content="&#xE74D;" AutomationProperties.Name="Delete note" />

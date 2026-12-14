@@ -20,15 +20,29 @@ public sealed class NoteReminderState
     public bool Shown { get; set; }
 }
 
-/// <summary>A reminder written in a note: "remind 3pm call Ravi", "remind tomorrow 9:30 standup", "remind in 20 min tea".</summary>
-public sealed partial record NoteReminder(DateTime At, string Text)
+/// <summary>
+/// A reminder written in a note: "remind 3pm call Ravi", "remind tomorrow 9:30 standup", "remind in 20 min tea",
+/// or one that repeats: "remind every day 9am stand-up", "remind every monday 10am report", "remind weekdays 6pm leave".
+/// </summary>
+/// <param name="RepeatDays">The days of the week a repeating reminder comes back on, one bit per day
+/// (1 &lt;&lt; (int)DayOfWeek.Monday for Monday); 0 for a reminder that shows once.</param>
+public sealed partial record NoteReminder(DateTime At, string Text, int RepeatDays = 0)
 {
     /// <summary>A reminder that was missed by more than this (IslandX wasn't running) is dropped, not shown late.</summary>
     public static readonly TimeSpan Late = TimeSpan.FromHours(1);
 
+    /// <summary>How long Snooze puts a reminder off for.</summary>
+    public static readonly TimeSpan SnoozeTime = TimeSpan.FromMinutes(10);
+
+    const int EveryDay = 0b111_1111, Weekdays = 0b011_1110, Weekends = 0b100_0001;
+
+    /// <summary>True when the reminder comes back on its days instead of showing once.</summary>
+    public bool Repeats => RepeatDays != 0;
+
     /// <summary>
     /// The reminder in <paramref name="line"/>, timed from <paramref name="now"/>: a clock time without a day is the next
-    /// time it comes round. Null for any other line, and for a done checklist item ("[x] remind …").
+    /// time it comes round, and a repeating one is its next time after now. Null for any other line, and for a done
+    /// checklist item ("[x] remind …").
     /// </summary>
     public static NoteReminder? Parse(string? line, DateTime now)
     {
@@ -50,6 +64,11 @@ public sealed partial record NoteReminder(DateTime At, string Text)
             return null;
         }
         DateTime at;
+        int repeat = m.Groups["every"].Success ? RepeatDaysOf(m.Groups["every"].Value) : 0;
+        if (m.Groups["every"].Success && (repeat == 0 || m.Groups["n"].Success))
+        {
+            return null; // "every" with no day it knows, or with "in 20 min": not a reminder it can keep.
+        }
         if (m.Groups["n"].Success)
         {
             int n = int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
@@ -79,7 +98,11 @@ public sealed partial record NoteReminder(DateTime At, string Text)
             }
             string day = (m.Groups["day"].Success ? m.Groups["day"].Value : m.Groups["day2"].Value).ToLowerInvariant();
             at = now.Date.AddHours(hour).AddMinutes(minute);
-            if (day == "tomorrow")
+            if (repeat != 0)
+            {
+                at = NextOn(repeat, new TimeSpan(hour, minute, 0), now);
+            }
+            else if (day == "tomorrow")
             {
                 at = at.AddDays(1);
             }
@@ -89,13 +112,123 @@ public sealed partial record NoteReminder(DateTime At, string Text)
             }
         }
         string text = m.Groups["text"].Value.Trim();
-        return new NoteReminder(at, text.Length > 0 ? text : "Reminder");
+        return new NoteReminder(at, text.Length > 0 ? text : "Reminder", repeat);
     }
 
+    /// <summary>
+    /// The first <paramref name="time"/> of day on one of <paramref name="days"/> that comes after <paramref name="after"/>.
+    /// It counts calendar days on the wall clock, so a daily 9:00 stays at 9:00 when the clocks change.
+    /// A time the clocks skip (2:30 on the night they go forward) is due as soon as the clock passes it.
+    /// </summary>
+    public static DateTime NextOn(int days, TimeSpan time, DateTime after)
+    {
+        for (int i = 0; i <= 7; i++)
+        {
+            var date = after.Date.AddDays(i);
+            var at = date + time;
+            if ((days & (1 << (int)date.DayOfWeek)) != 0 && at > after)
+            {
+                return at;
+            }
+        }
+        throw new ArgumentOutOfRangeException(nameof(days), "No day of the week is set.");
+    }
+
+    /// <summary>
+    /// The days in "every …": "day", "daily", "weekday(s)", "weekend(s)", or day names in full or short
+    /// ("monday", "mon", "tues", "thurs"), several joined by commas, "and", "&amp;" or "/". 0 when none is known.
+    /// </summary>
+    static int RepeatDaysOf(string every)
+    {
+        var w = every.ToLowerInvariant();
+        if (w is "day" or "days" or "daily")
+        {
+            return EveryDay;
+        }
+        if (w.StartsWith("weekday", StringComparison.Ordinal))
+        {
+            return Weekdays;
+        }
+        if (w.StartsWith("weekend", StringComparison.Ordinal))
+        {
+            return Weekends;
+        }
+        int days = 0;
+        foreach (var name in w.Split([' ', ',', '&', '/'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            int i = Array.IndexOf(DayNames, name.Length >= 3 ? name[..3] : name);
+            days |= i >= 0 ? 1 << i : 0; // "and" is not a day.
+        }
+        return days;
+    }
+
+    /// <summary>Short day names in DayOfWeek order (Sunday first).</summary>
+    static readonly string[] DayNames = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+    /// <summary>
+    /// The island has shown <paramref name="reminder"/> (or it was missed): a repeating one moves on to its next time
+    /// after <paramref name="now"/>, any other is done with.
+    /// </summary>
+    public static void Advance(NoteReminderState reminder, DateTime now)
+    {
+        if (Parse(reminder.Line, now) is { Repeats: true } next)
+        {
+            reminder.At = next.At;
+            reminder.Shown = false;
+        }
+        else
+        {
+            reminder.Shown = true;
+        }
+    }
+
+    /// <summary>
+    /// Snooze: the reminder on <paramref name="line"/> of <paramref name="note"/> shows again <see cref="SnoozeTime"/>
+    /// after <paramref name="now"/>. A repeating one then carries on from its usual time. False when the line is gone.
+    /// </summary>
+    public static bool Snooze(Note note, string line, DateTime now)
+    {
+        if ((note.Reminders ?? []).FirstOrDefault(r => r.Line == line) is not { } reminder)
+        {
+            return false;
+        }
+        reminder.At = now + SnoozeTime;
+        reminder.Shown = false;
+        return true;
+    }
+
+    /// <summary>
+    /// Done: ticks the reminder's line like a checklist item ("[x] remind 3pm call Ravi"), so it stays readable and
+    /// never fires again. Unticking it makes it a new reminder, timed from then. The text is unchanged when the line is gone.
+    /// </summary>
+    public static string MarkDone(string? text, string line)
+    {
+        var lines = (text ?? "").Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (lines[i].Trim() != line)
+            {
+                continue;
+            }
+            string l = lines[i];
+            int indent = l.Length - l.TrimStart().Length;
+            string body = l[indent..];
+            lines[i] = l[..indent] + (body.StartsWith("[ ]", StringComparison.Ordinal) ? "[x]" + body[3..] : "[x] " + body);
+            return string.Join("\n", lines);
+        }
+        return text ?? "";
+    }
+
+    /// <summary>A day of the week, in full or short, one or many: "mon", "tues", "thursday", "fridays".</summary>
+    const string DayName = @"(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?s?";
+
+    /// <summary>"every day", "everyday", "daily", "every weekday", "weekdays", "every mon, wed and fri".</summary>
+    const string Every = @"(?:every\s*(?<every>(?:day|weekday|weekend)s?|" + DayName + @"(?:\s*(?:,|&|/|\band\b)\s*" + DayName + @")*)|(?<every>daily|weekdays|weekends))(?![a-z])";
+
     [System.Text.RegularExpressions.GeneratedRegex(
-        @"^remind(?:\s+me)?(?:\s+(?<day>today|tomorrow))?\s+(?:at\s+)?" +
+        @"^remind(?:\s+me)?(?:\s+(?:(?<day>today|tomorrow)|" + Every + @"))?\s+(?:at\s+)?" +
         @"(?:in\s+(?<n>\d{1,3})\s*(?<u>minutes?|mins?|m|hours?|hrs?|h)\b|(?<h>\d{1,2})(?:[:.](?<m>\d{2}))?\s*(?<ap>a\.?m\.?|p\.?m\.?)(?![a-z])|(?<h>\d{1,2})[:.](?<m>\d{2}))" +
-        @"(?:\s+(?<day2>today|tomorrow)\b)?\s*(?:(?:to|-|:|,)\s+)?(?<text>.*)$",
+        @"(?:\s+(?:(?<day2>today|tomorrow)\b|" + Every + @"))?\s*(?:(?:to|-|:|,)\s+)?(?<text>.*)$",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex Pattern();
 

@@ -172,6 +172,7 @@ public partial class IslandWindow
             d.SetNotes(SortedNotes(), null, DateTimeOffset.Now);
             ScheduleNotesSave();
         };
+        d.NoteReminderSnoozed += SnoozeNoteReminder;
         d.NotePinToggled += note =>
         {
             note.Pinned = !note.Pinned;
