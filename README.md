@@ -6,6 +6,11 @@ Standalone: no Windhawk or other modding tools.
 - **Island**: a floating pill at the top of the screen; hover or click to open it.
 - **Dashboard**: music, Control Center, calendar, notifications, focus timer, screen time,
   clipboard, notes, system monitor.
+- **Clipboard history**: opt-in. Your last 25 copies of text, pictures (shown as thumbnails) and
+  files (by name). Click one to put it back on the clipboard. Pin up to 10 to keep them at the top
+  and past the limit. History stays in memory only; pinned text and file paths are saved on this
+  PC so pins last after a restart (pinned pictures are not saved). Pictures are kept smaller
+  (1600 px at most) and compressed, and only the last 5 besides pinned ones.
 - **Control Center**: switches that act directly (Wi-Fi with a network list, Bluetooth,
   IslandX Focus, display mode and refresh rate, power mode: Best power efficiency,
   Balanced or Best performance), sliders for volume, microphone and brightness, and

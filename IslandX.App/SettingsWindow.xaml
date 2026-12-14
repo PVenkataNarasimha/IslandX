@@ -395,7 +395,7 @@
                                         <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE77F;" /></Border>
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Style="{StaticResource FeatureName}" Text="Clipboard history" />
-                                            <TextBlock Style="{StaticResource FeatureText}" Text="Your last 25 copies of text, in memory only. Private copies (passwords) are skipped." />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="Your last 25 copies of text, pictures and files, in memory only. Pinned text and files are saved so they last after a restart. Private copies (passwords) are skipped." />
                                         </StackPanel>
                                     </DockPanel>
                                     <StackPanel Style="{StaticResource FeatureOptions}">
