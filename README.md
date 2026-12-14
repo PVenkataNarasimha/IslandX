@@ -6,12 +6,18 @@ Standalone: no Windhawk or other modding tools.
 - **Island**: a floating pill at the top of the screen; hover or click to open it.
 - **Dashboard**: music, Control Center, calendar, notifications, focus timer, screen time,
   clipboard, notes, system monitor.
+- **Clipboard history**: opt-in. Your last 25 copies of text, pictures (shown as thumbnails) and
+  files (by name). Click one to put it back on the clipboard. Pin up to 10 to keep them at the top
+  and past the limit. History stays in memory only; pinned text and file paths are saved on this
+  PC so pins last after a restart (pinned pictures are not saved). Pictures are kept smaller
+  (1600 px at most) and compressed, and only the last 5 besides pinned ones.
 - **Control Center**: switches that act directly (Wi-Fi with a network list, Bluetooth,
-  IslandX Focus, display mode and refresh rate), sliders for volume, microphone and
-  brightness, and shortcuts to Windows pages for what Windows gives apps no switch for.
+  IslandX Focus, display mode and refresh rate, power mode: Best power efficiency,
+  Balanced or Best performance), sliders for volume, microphone and brightness, and
+  shortcuts to Windows pages for what Windows gives apps no switch for (Night light among them).
 - **Productivity on the island**:
   - **Meetings:** a countdown to your next meeting ("In 4 min · Teams"). Click the island for its Join button (Teams, Zoom, Meet, Webex).
-  - **Quick notes:** Ctrl+Alt+N opens a new note from any app, starting with the text selected there. A line such as `remind 3pm call Ravi` or `remind in 20 min tea` reminds you on the island, and `[ ]` lines become checkboxes.
+  - **Quick notes:** Ctrl+Alt+N opens a new note from any app, starting with the text selected there. A line such as `remind 3pm call Ravi` or `remind in 20 min tea` reminds you on the island, and `[ ]` lines become checkboxes. Reminders can repeat: `remind every day 9am stand-up`, `remind every monday 10am report`, `remind weekdays 6pm leave` or `remind every mon, wed and fri 7am gym`. Click a reminder on the island to open its note with **Snooze** (10 minutes) and **Done**; Done ticks the line (`[x] remind 3pm call Ravi`) so it won't remind you again. Done on a repeating reminder puts it away until its next day; tick or delete the line to stop it.
   - **Focus rounds:** pop-ups are held back while a focus round runs, and the island nudges you back if a distracting app or website you listed comes to the front.
   - **Daily limit:** opt-in. The distracting apps and websites share a time budget for the day; once it's used up, the island says so while one of them is in front. A website is recognized by its name in the browser's window title (`YouTube`, or `youtube.com`).
   - **Morning briefing:** opt-in. The first time you unlock the PC in the morning: today's meetings, the first one's time, and the weather.
@@ -20,13 +26,14 @@ Standalone: no Windhawk or other modding tools.
 - **Device alerts on the island**:
   - **Bluetooth:** "Headphones · Connected" when a paired device connects or disconnects.
   - **Camera and microphone:** "Camera on · Zoom" when an app starts or stops using them (green for the camera, orange for the microphone).
+  - **Call timer:** while an app uses the microphone (a Teams, Zoom or Meet call), the island shows the app, how long the call has run and whether you're muted; click the island to mute or unmute. "Call ended · 42:10" follows. A call already running when IslandX starts isn't timed.
   - **Screenshots:** a thumbnail when a screenshot is saved to Pictures\Screenshots; click the island to open it.
   - **Downloads:** "report.pdf · Downloaded" when a browser finishes a download; click the island to show it in its folder.
   - **Internet:** "No internet" when the connection drops, "Back online · HomeWiFi" when it returns.
   - **Brightness:** a level bar when the built-in screen's brightness changes, like the volume one.
   - **Charged:** "Fully charged" (or "Charged · 80%" at a level you pick), so you can unplug.
   - **Caps Lock and Num Lock:** opt-in. "Caps Lock · On" when you press them.
-- **Updates itself** from this repository's GitHub Releases (see [RELEASING.md](RELEASING.md)).
+- **Updates itself** from this repository's GitHub Releases, downloading only what changed (usually a few MB, not the whole 68 MB package; see [RELEASING.md](RELEASING.md)).
 
 ## Install
 
@@ -49,6 +56,7 @@ app. Later versions install themselves (Settings > Updates).
 | Click the island during a meeting countdown | That meeting's details, with a Join button |
 | Click the island while it shows a screenshot | Opens the screenshot |
 | Click the island while it shows a download | Opens its folder with the file selected |
+| Click the island during a call | Mutes or unmutes the microphone |
 | Click the island during the daily or weekly summary | The Screen time page: apps, hours of the day and the week |
 | Start IslandX again | Opens the Settings window of the running instance |
 
@@ -76,16 +84,18 @@ the calendar, the startup task and self-updates; run from a folder, those are un
 |---|---|
 | `IslandX.App` | WPF app: island, dashboard, settings window, tray icon, updater |
 | `IslandX.Core` | Settings, themes, update logic, animation and other logic with no Windows dependency (unit-tested) |
-| `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, battery, system monitor, clipboard, notifications, calendar, weather, update download and install |
+| `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, power mode, battery, system monitor, clipboard, notifications, calendar, weather, update download and install |
 | `IslandX.Tests` | xUnit tests for Core |
 | `packaging` | MSIX manifest, build script, Install/Uninstall scripts |
-| `tools/perf` | PowerShell scripts used to measure CPU and memory |
+| `tools/perf` | `perf-check.ps1` measures start time, idle CPU, memory, exit time and size against `budget.json` (CI runs it on every pull request); the other scripts measure CPU and memory of the installed app |
 | `tools/make_icon.py` | Generates `res/islandx.ico` |
 
 ## Known limitations
 
 - Windows gives apps no supported way to switch Airplane mode, Night light, Battery saver,
-  VPN, hotspot, Do not disturb, or the default audio device. IslandX opens the right Windows
+  VPN, hotspot, Do not disturb, or the default audio device. (Night light's state sits in an
+  undocumented registry blob that other tools rewrite, but its format and place change between
+  Windows builds, so IslandX doesn't touch it.) IslandX opens the right Windows
   page for these instead of showing a switch that would pretend.
 - Connecting a paired Bluetooth device is left to Windows' Bluetooth page (no public API).
 - On Windows 11 24H2 and later, the Wi-Fi network list needs location access for apps.

@@ -1,0 +1,10 @@
+{
+  "About": "Limits for tools/perf/perf-check.ps1, about twice what IslandX 0.19 measures (start 1.3-2.6 s, idle CPU 60-450 ms a minute, 58 MB private memory, 25 threads, exit about 1 s, 27 MB of files), so a slow CI machine passes but a real regression doesn't. Raise one only with a reason in the pull request.",
+  "StartMs": 4000,
+  "IdleCpuMsPerMinute": 1000,
+  "PrivateMB": 120,
+  "WorkingSetMB": 250,
+  "Threads": 40,
+  "ExitMs": 5000,
+  "AppFilesMB": 40
+}

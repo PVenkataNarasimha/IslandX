@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using IslandX.Core;
 using IslandX.Services;
 using Windows.Devices.Radios;
 
@@ -39,6 +40,11 @@ public partial class IslandWindow
     IReadOnlyList<RefreshRates>? _rates;
     string? _displayBusy, _displayNote;
 
+    // Power mode
+    PowerModeReading? _power;
+    PowerMode? _powerBusy;
+    string? _powerNote;
+
     void InitControls()
     {
         var d = View.Dashboard;
@@ -75,6 +81,7 @@ public partial class IslandWindow
         d.WiFiDisconnectRequested += DisconnectWiFi;
         d.ProjectionChosen += SetProjection;
         d.RefreshRateChosen += SetRefreshRate;
+        d.PowerModeChosen += SetPowerMode;
         d.SettingsLinkClicked += OpenWindowsPage;
     }
 
@@ -142,9 +149,11 @@ public partial class IslandWindow
         UpdateTiles();
         var findBrightness = Task.Run(Brightness.FindAll);
         var findProjection = Task.Run(DisplayControl.CurrentProjection);
+        var findPower = Task.Run(PowerModeControl.Read);
         var radios = _controlsRadiosShown ? await RadioSwitches.OpenAsync() : null;
         var found = await findBrightness;
         var projection = await findProjection;
+        var power = await findPower;
 
         if (!_controlsOpen || generation != _controlsGeneration)
         {
@@ -153,6 +162,7 @@ public partial class IslandWindow
             return;
         }
         _projection = projection;
+        SetPowerReading(power);
         _radiosLoading = false;
         if (radios is not null)
         {
@@ -179,6 +189,8 @@ public partial class IslandWindow
         _wifi = null;
         _wifiList = null;
         _wifiBusy = _wifiNote = _wifiSsid = _wifiProblem = null;
+        _power = null;
+        _powerBusy = null;
         if (_brightness is { } list)
         {
             _brightnessRetired.AddRange(list); // Disposed once the worker is done with them.
@@ -231,6 +243,13 @@ public partial class IslandWindow
             Projection.Extend => "Extend",
             Projection.SecondScreenOnly => "Second screen",
             _ => "Modes, refresh",
+        });
+        d.SetTile("power", TileState.Off, _power switch
+        {
+            null => "…",
+            { Mode: { } mode } => PowerModeOverlays.ShortName(mode),
+            { Available: true } => "Custom", // A mode Windows 11 doesn't list (an OEM's own).
+            _ => "In Settings",
         });
         d.SetControlsNote(_radioNote);
     }
@@ -457,6 +476,10 @@ public partial class IslandWindow
                 _displayNote = null;
                 LoadDisplay();
                 break;
+            case QuickDetail.Power:
+                _powerNote = null;
+                LoadPower();
+                break;
         }
     }
 
@@ -522,6 +545,57 @@ public partial class IslandWindow
         _displayBusy = null;
         _displayNote = ok ? null : $"Windows refused {hz} Hz for this display.";
         LoadDisplay();
+    }
+
+    // Power mode
+
+    void ShowPowerDetail() => View.Dashboard.ShowPower(new PowerDetailView(_power, _powerNote, _powerBusy));
+
+    /// <summary>Keeps a reading; a failed one (not just a PC without power modes) is logged.</summary>
+    void SetPowerReading(PowerModeReading reading)
+    {
+        if (reading.Failed && reading.Unavailable != _power?.Unavailable)
+        {
+            LogMessage?.Invoke($"Power mode: {reading.Unavailable}");
+        }
+        _power = reading;
+    }
+
+    async void LoadPower()
+    {
+        ShowPowerDetail();
+        var reading = await Task.Run(PowerModeControl.Read);
+        if (!_controlsOpen)
+        {
+            return;
+        }
+        SetPowerReading(reading);
+        UpdateTiles();
+        ShowPowerDetail();
+    }
+
+    async void SetPowerMode(PowerMode mode)
+    {
+        if (_powerBusy is not null || _power is not { Available: true })
+        {
+            return;
+        }
+        int generation = _controlsGeneration;
+        _powerBusy = mode;
+        _powerNote = null;
+        ShowPowerDetail();
+        string? error = await Task.Run(() => PowerModeControl.Set(mode));
+        if (generation != _controlsGeneration || !_controlsOpen)
+        {
+            return;
+        }
+        _powerBusy = null;
+        if (error is not null)
+        {
+            _powerNote = error;
+            LogMessage?.Invoke($"Power mode: setting {PowerModeOverlays.Name(mode)} failed: {error}");
+        }
+        LoadPower(); // The panel and tile show what Windows reports afterwards.
     }
 
     /// <summary>Applies pending brightness values one at a time on a worker; then disposes retired displays.</summary>

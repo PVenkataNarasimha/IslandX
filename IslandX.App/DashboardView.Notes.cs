@@ -13,6 +13,13 @@ public partial class DashboardView
     /// <summary>The note's pin was toggled.</summary>
     public event Action<Note>? NotePinToggled;
 
+    /// <summary>Snooze was clicked for the reminder on this line of the note.</summary>
+    public event Action<Note, string>? NoteReminderSnoozed;
+
+    /// <summary>The line of the reminder in the bar above the note, while it shows.</summary>
+    string? _reminderLine;
+    bool _reminderRepeats;
+
     void InitNoteTools()
     {
         (string Label, string Name, Func<NoteFormat.Edit> Apply)[] tools =
@@ -84,6 +91,22 @@ public partial class DashboardView
             UpdateNoteFooter();
             UpdateNoteTasks();
         };
+        NoteSnoozeButton.Click += (_, _) =>
+        {
+            if (_editing is not null && _reminderLine is { } line)
+            {
+                NoteReminderSnoozed?.Invoke(_editing, line);
+            }
+            HideNoteReminder();
+        };
+        NoteDoneButton.Click += (_, _) =>
+        {
+            if (_editing is not null && _reminderLine is { } line && !_reminderRepeats)
+            {
+                NoteEditor.Text = NoteReminder.MarkDone(NoteEditor.Text, line); // Raises NoteEdited, which saves.
+            }
+            HideNoteReminder(); // A repeating one is just put away: it comes back on its next day.
+        };
         NoteEditor.SelectionChanged += (_, _) => UpdateNoteFooter();
         NoteEditor.PreviewKeyDown += (_, e) =>
         {
@@ -94,6 +117,27 @@ public partial class DashboardView
                 e.Handled = true;
             }
         };
+    }
+
+    /// <summary>
+    /// Shows the reminder on <paramref name="line"/> of the note in the editor above its text, with Snooze and Done.
+    /// It goes when either is clicked or another note is opened.
+    /// </summary>
+    public void ShowNoteReminder(string line, NoteReminder reminder)
+    {
+        _reminderLine = line;
+        _reminderRepeats = reminder.Repeats;
+        NoteReminderText.Text = reminder.Text;
+        NoteReminderBar.ToolTip = line;
+        NoteDoneButton.ToolTip = reminder.Repeats ? "Put it away until its next day. Tick or delete the line to stop it repeating." : "Tick the line: it won't remind you again";
+        NoteSnoozeButton.ToolTip = $"Remind me again at {DateTime.Now.Add(NoteReminder.SnoozeTime).ToString("t", CultureInfo.CurrentCulture)}";
+        NoteReminderBar.Visibility = Visibility.Visible;
+    }
+
+    void HideNoteReminder()
+    {
+        _reminderLine = null;
+        NoteReminderBar.Visibility = Visibility.Collapsed;
     }
 
     void ToggleTask(int line)
@@ -138,14 +182,17 @@ public partial class DashboardView
 
     NoteFormat.Edit Wrap(string mark) => NoteFormat.Wrap(NoteEditor.Text, NoteEditor.SelectionStart, NoteEditor.SelectionLength, mark);
 
-    /// <summary>When the "remind …" line under the caret is due, as IslandX scheduled it.</summary>
-    DateTime? CaretReminder()
+    /// <summary>When the "remind …" line under the caret is next due, as IslandX scheduled it, and whether it repeats.</summary>
+    (DateTime At, bool Repeats)? CaretReminder()
     {
         var lines = NoteEditor.Text.Split('\n');
         int i = NoteFormat.LineAt(NoteEditor.Text, NoteEditor.CaretIndex);
         string line = i < lines.Length ? lines[i].Trim() : "";
-        return _editing?.Reminders.FirstOrDefault(r => r.Line == line) is { } known ? known.At
-            : NoteReminder.Parse(line, DateTime.Now)?.At;
+        if (NoteReminder.Parse(line, DateTime.Now) is not { } parsed)
+        {
+            return null;
+        }
+        return (_editing?.Reminders.FirstOrDefault(r => r.Line == line) is { } known ? known.At : parsed.At, parsed.Repeats);
     }
 
     static string When(DateTime at)
@@ -159,9 +206,9 @@ public partial class DashboardView
     {
         int words = NoteFormat.Words(NoteEditor.Text);
         NoteHint.Text = _editing is null ? "" : $"{words} word{(words == 1 ? "" : "s")} · Edited {Ago(DateTimeOffset.Now - _editing.Updated)}";
-        if (_editing is not null && CaretReminder() is { } at)
+        if (_editing is not null && CaretReminder() is { } reminder)
         {
-            NoteHint.Text = $"Reminder {When(at)} · Ctrl+Enter ticks a checklist line";
+            NoteHint.Text = $"Reminder {When(reminder.At)}{(reminder.Repeats ? ", then repeats" : "")} · Ctrl+Enter ticks a checklist line";
         }
         NotePinButton.Content = _editing?.Pinned == true ? "" : "";
         NotePinButton.ToolTip = _editing?.Pinned == true ? "Unpin" : "Pin to the top";

@@ -265,6 +265,9 @@ public sealed class IslandSettings
     /// <summary>"Camera on · Zoom" when an app starts or stops using the camera or a microphone.</summary>
     public bool SensorActivity { get; set; } = true;
 
+    /// <summary>While an app records from a microphone (a call): its name and a timer on the island; a click mutes the microphone.</summary>
+    public bool CallTimer { get; set; } = true;
+
     /// <summary>A thumbnail on the island when a screenshot is saved to Pictures\Screenshots; a click opens it.</summary>
     public bool ScreenshotActivity { get; set; } = true;
 
