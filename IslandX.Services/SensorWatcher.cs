@@ -57,6 +57,15 @@ public sealed class SensorWatcher : IDisposable
         }
     }
 
+    /// <summary>The apps using the camera or a microphone now, as last reported.</summary>
+    public IReadOnlyList<string> InUse(Sensor sensor)
+    {
+        lock (_lock)
+        {
+            return _inUse.TryGetValue(sensor, out var uses) ? [.. uses.Select(u => u.App)] : [];
+        }
+    }
+
     void Update(Sensor sensor, IEnumerable<int> processIds)
     {
         var now = processIds.Distinct().Select(pid => new SensorUse(sensor, AppPath(pid))).Where(u => u.App.Length > 0).ToHashSet();

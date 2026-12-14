@@ -42,7 +42,7 @@ public partial class IslandWindow
             w.Changed += (name, connected) => Dispatcher.BeginInvoke(() => ShowBluetooth(name, connected));
             return w;
         });
-        _sensors = Watch(_sensors, _s.SensorActivity, "Camera and microphone", () =>
+        _sensors = Watch(_sensors, _s.SensorActivity || _s.CallTimer, "Camera and microphone", () =>
         {
             var w = SensorWatcher.Start();
             w.Changed += (started, stopped) => Dispatcher.BeginInvoke(() => ShowSensors(started, stopped));
@@ -95,6 +95,10 @@ public partial class IslandWindow
             SettleNetwork(); // The first reading is the starting point.
         }
         UpdateLockKeys();
+        if (!_s.CallTimer || _sensors is null)
+        {
+            StopCalls();
+        }
     }
 
     T? Watch<T>(T? current, bool on, string what, Func<T> start) where T : class, IDisposable
@@ -125,6 +129,10 @@ public partial class IslandWindow
         _sensors?.Dispose();
         _sensors = null;
         ApplyAlerts();
+        if (_sensors is not null)
+        {
+            _calls.StopAllExcept(_sensors.InUse(Sensor.Microphone), DateTimeOffset.Now); // The new watcher reports no stops for them.
+        }
     });
 
     void StopAlerts()
@@ -184,6 +192,7 @@ public partial class IslandWindow
 
     void ShowSensors(IReadOnlyList<SensorUse> started, IReadOnlyList<SensorUse> stopped)
     {
+        TrackCalls(started, stopped);
         foreach (var use in stopped)
         {
             ShowSensor(use, on: false);
@@ -196,9 +205,9 @@ public partial class IslandWindow
 
     void ShowSensor(SensorUse use, bool on)
     {
-        if (!_s.SensorActivity)
+        if (!_s.SensorActivity || (use.Sensor == Sensor.Microphone && _s.CallTimer))
         {
-            return;
+            return; // With the call timer on, the timer and "Call ended" say it for the microphone.
         }
         bool camera = use.Sensor == Sensor.Camera;
         PushActivity(new IslandActivity

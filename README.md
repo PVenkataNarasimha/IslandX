@@ -20,6 +20,7 @@ Standalone: no Windhawk or other modding tools.
 - **Device alerts on the island**:
   - **Bluetooth:** "Headphones · Connected" when a paired device connects or disconnects.
   - **Camera and microphone:** "Camera on · Zoom" when an app starts or stops using them (green for the camera, orange for the microphone).
+  - **Call timer:** while an app uses the microphone (a Teams, Zoom or Meet call), the island shows the app, how long the call has run and whether you're muted; click the island to mute or unmute. "Call ended · 42:10" follows. A call already running when IslandX starts isn't timed.
   - **Screenshots:** a thumbnail when a screenshot is saved to Pictures\Screenshots; click the island to open it.
   - **Downloads:** "report.pdf · Downloaded" when a browser finishes a download; click the island to show it in its folder.
   - **Internet:** "No internet" when the connection drops, "Back online · HomeWiFi" when it returns.
@@ -49,6 +50,7 @@ app. Later versions install themselves (Settings > Updates).
 | Click the island during a meeting countdown | That meeting's details, with a Join button |
 | Click the island while it shows a screenshot | Opens the screenshot |
 | Click the island while it shows a download | Opens its folder with the file selected |
+| Click the island during a call | Mutes or unmutes the microphone |
 | Click the island during the daily or weekly summary | The Screen time page: apps, hours of the day and the week |
 | Start IslandX again | Opens the Settings window of the running instance |
 
