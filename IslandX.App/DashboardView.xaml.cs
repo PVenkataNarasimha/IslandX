@@ -163,6 +163,7 @@ public partial class DashboardView : UserControl
         InitHome();
         InitTimers();
         InitNoteTools();
+        InitReminderForm();
         InitPages();
         ShowPage(DashPage.Home);
     }
@@ -674,6 +675,7 @@ public partial class DashboardView : UserControl
             item.MouseLeftButtonUp += (_, e) =>
             {
                 e.Handled = true;
+                CloseReminderForm();
                 SetNotes(notes, note, DateTimeOffset.Now);
             };
             NoteList.Children.Add(item);
@@ -687,11 +689,22 @@ public partial class DashboardView : UserControl
             NoteEditor.Text = editing?.Text ?? "";
             _loadingNote = false;
         }
+        else if (editing is not null && NoteEditor.Text != editing.Text)
+        {
+            // The open note changed from outside the editor (a line added by the New reminder form):
+            // show it, or the next keystroke would save the old text over it.
+            int caret = NoteEditor.CaretIndex;
+            _loadingNote = true;
+            NoteEditor.Text = editing.Text;
+            _loadingNote = false;
+            NoteEditor.CaretIndex = Math.Min(caret, NoteEditor.Text.Length);
+        }
         NoteEditor.IsEnabled = NoteDeleteButton.IsEnabled = editing is not null;
         UpdateNoteFooter();
         UpdateNoteTasks();
         if (focusEditor && editing is not null)
         {
+            CloseReminderForm(); // A new note (or the quick-note shortcut) wants the editor.
             // After layout: a page that was just shown (the quick-note shortcut) can't take focus yet.
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {

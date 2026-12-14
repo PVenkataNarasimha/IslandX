@@ -90,6 +90,10 @@ public partial class IslandWindow
         {
             return;
         }
+        if (n.App == "IslandX" && n.Title == ReminderNotification.Title)
+        {
+            return; // IslandX's own reminder: the island shows it already.
+        }
         // Quiet; or full screen, presentation or locked, when Windows holds its own banners back too.
         bool banner = !NotificationsQuietNow && NotificationWatcher.WindowsAcceptsNotifications();
         if (_s.NotificationHistory)
