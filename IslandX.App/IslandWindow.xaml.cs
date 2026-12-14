@@ -303,10 +303,15 @@ public partial class IslandWindow : Window
             }
             var meeting = CountdownShown; // Read before opening: opening pauses the activity.
             bool summary = SummaryOnIsland;
+            string? reminder = ReminderOnIsland;
             Expand(pinned: true, dashboard: true); // Opens it, or turns a hover preview into the dashboard.
             if (meeting is not null)
             {
                 View.Dashboard.ShowEvent(meeting);
+            }
+            else if (reminder is not null)
+            {
+                OpenNoteReminder(reminder);
             }
             else if (summary)
             {

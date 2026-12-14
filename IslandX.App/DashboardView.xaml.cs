@@ -624,6 +624,7 @@ public partial class DashboardView : UserControl
 
         if (!ReferenceEquals(editing, _editing))
         {
+            HideNoteReminder(); // It belonged to the note that was open.
             _editing = editing;
             _loadingNote = true;
             NoteEditor.Text = editing?.Text ?? "";

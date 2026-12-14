@@ -140,6 +140,9 @@ public sealed class ActivityQueue
         _waiting.RemoveAll(w => w.Activity.DismissOnOpen);
     }
 
+    /// <summary>Takes the waiting activity of <paramref name="kind"/> away (one dealt with while the island was open).</summary>
+    public void Drop(string kind) => _waiting.RemoveAll(w => w.Activity.Kind == kind);
+
     public void Clear()
     {
         _waiting.Clear();
