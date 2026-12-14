@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Shell;
 using IslandX.Core;
 using IslandX.Services;
 
@@ -22,13 +23,25 @@ public partial class SettingsWindow : Window
 
     public SettingsWindow(SettingsViewModel vm, IslandWindow island, UpdateController updates, string settingsFolder)
     {
+        // Before InitializeComponent: WPF loads the Fluent controls' light or dark resources with the
+        // window's resources; set later, before the window is shown, the change isn't picked up.
+        _light = vm.Settings.Theme.IsLight();
+        SetThemeMode(_light.Value);
         InitializeComponent();
         _vm = vm;
         DataContext = vm;
 
         // Every control bound with {c:Setting ...} reports its edits here.
         AddHandler(Binding.SourceUpdatedEvent, new EventHandler<DataTransferEventArgs>(OnSourceUpdated));
-        SourceInitialized += (_, _) => DesignSystem.ApplyBackdrop(this);
+        SourceInitialized += (_, _) =>
+        {
+            DesignSystem.ApplyBackdrop(this);
+            DesignSystem.ApplyTitleBar(this, _light == true);
+        };
+        TrafficClose.Click += (_, _) => SystemCommands.CloseWindow(this);
+        TrafficMinimize.Click += (_, _) => SystemCommands.MinimizeWindow(this);
+        TrafficZoom.Click += (_, _) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        StateChanged += (_, _) => FitFrame();
         vm.Changed += UpdatePreview;
         vm.PropertyChanged += (_, e) =>
         {
@@ -149,7 +162,8 @@ public partial class SettingsWindow : Window
 
     void UpdatePreview(IslandSettings settings)
     {
-        DesignSystem.ApplyAccent(Resources, settings.Theme.AccentColor);
+        DesignSystem.ApplyTheme(Resources, settings.Theme);
+        ApplyWindowStyle(settings.Theme);
         DesignSystem.ApplyOutlines(Resources, settings.Outlines);
         RenderMuted();
         PreviewCompact.SetShape(settings.Shape, settings.IdleLayout);
@@ -179,6 +193,52 @@ public partial class SettingsWindow : Window
     }
 
     // Themes
+
+    bool? _light;
+    bool _trafficLights;
+
+    /// <summary>
+    /// The window follows the island theme: a light or dark title bar and controls, and for
+    /// macOS themes its own title bar with traffic-light buttons in place of Windows' caption.
+    /// </summary>
+    void ApplyWindowStyle(IslandTheme theme)
+    {
+        bool light = theme.IsLight();
+        if (_light != light)
+        {
+            _light = light;
+            SetThemeMode(light);
+            DesignSystem.ApplyTitleBar(this, light);
+        }
+        if (_trafficLights == theme.TrafficLights)
+        {
+            return;
+        }
+        _trafficLights = theme.TrafficLights;
+        // Without Windows' caption: the top strip drags the window, the frame still resizes and snaps.
+        WindowChrome.SetWindowChrome(this, _trafficLights ? new WindowChrome
+        {
+            CaptionHeight = TitleStrip.Height,
+            ResizeBorderThickness = SystemParameters.WindowResizeBorderThickness,
+            GlassFrameThickness = new Thickness(-1),
+            UseAeroCaptionButtons = false,
+        } : null);
+        if (!_trafficLights && IsInitialized && new System.Windows.Interop.WindowInteropHelper(this).Handle != IntPtr.Zero)
+        {
+            DesignSystem.ApplyBackdrop(this); // Taking WindowChrome away also takes the frame out of the client area: Mica again.
+        }
+        TitleStrip.Visibility = _trafficLights ? Visibility.Visible : Visibility.Collapsed;
+        Root.Margin = new Thickness(0, _trafficLights ? TitleStrip.Height : 0, 0, 0);
+        FitFrame();
+    }
+
+#pragma warning disable WPF0001 // ThemeMode is marked experimental; it styles the Fluent controls (lists, text boxes, sliders).
+    void SetThemeMode(bool light) => ThemeMode = light ? ThemeMode.Light : ThemeMode.Dark;
+#pragma warning restore WPF0001
+
+    /// <summary>A maximized window without Windows' caption reaches past the screen by its frame width: keep the content on screen.</summary>
+    void FitFrame() =>
+        WindowFrame.Margin = _trafficLights && WindowState == WindowState.Maximized ? SystemParameters.WindowResizeBorderThickness : default;
 
     void OnPresetClick(object sender, RoutedEventArgs e) =>
         _vm.ApplyTheme((IslandTheme)((FrameworkElement)sender).DataContext);

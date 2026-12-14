@@ -66,7 +66,7 @@ public partial class SettingsWindow
         };
         UpdateMessage.Text = u.Message ?? "";
         UpdateMessage.Visibility = u.Message is null ? Visibility.Collapsed : Visibility.Visible;
-        UpdateMessage.Foreground = (System.Windows.Media.Brush)FindResource(u.Stage == UpdateStage.Failed ? "Ix.Warning" : "Ix.TextSecondary");
+        UpdateMessage.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, u.Stage == UpdateStage.Failed ? "Ix.Warning" : "Ix.TextSecondary");
         UpdateProgress.Visibility = u.Stage == UpdateStage.Downloading ? Visibility.Visible : Visibility.Collapsed;
         UpdateProgress.Value = u.Progress;
         UpdateCheckButton.IsEnabled = u.CanCheck;
@@ -117,7 +117,7 @@ public partial class SettingsWindow
             _ => "",
         };
         SidebarVersion.Text = $"Version {Releases.Text(u.Installed)}{note}";
-        SidebarVersion.Foreground = (System.Windows.Media.Brush)FindResource(note.Length > 0 ? "Ix.Info" : "Ix.TextTertiary");
+        SidebarVersion.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, note.Length > 0 ? "Ix.Info" : "Ix.TextTertiary");
     }
 
     static string When(DateTimeOffset at)

@@ -143,7 +143,7 @@ public class ThemeTests
     public void Presets_AreAllValid_AndDistinct()
     {
         var presets = ThemePresets.All();
-        Assert.Equal(8, presets.Count);
+        Assert.Equal(10, presets.Count);
         Assert.Contains(presets, p => p.Name == "Glossy" && p.GlossLight > 0 && p.BackgroundOpacity == 100); // Lit, not see-through.
         Assert.All(presets.Where(p => p.Name != "Glossy"), p => Assert.Equal(0, p.GlossLight));
         Assert.Contains(presets, p => p.Name == "Liquid Glass" && p.BackgroundOpacity < 100); // The see-through one.
@@ -157,6 +157,27 @@ public class ThemeTests
             Assert.Equal(before, JsonSerializer.Serialize(IslandJson.Clone(p).Normalize(), IslandJson.Options));
         }
     }
+
+    [Fact]
+    public void MacThemes_HaveTrafficLights_AndOneIsLight()
+    {
+        var dark = ThemePresets.Find("macOS Dark")!;
+        var light = ThemePresets.Find("macOS Light")!;
+        Assert.True(dark.TrafficLights && light.TrafficLights);
+        Assert.False(dark.IsLight());
+        Assert.True(light.IsLight());
+        Assert.All(ThemePresets.All().Where(p => !p.Name.StartsWith("macOS")), p => Assert.False(p.TrafficLights));
+        // Old themes keep Windows buttons.
+        Assert.False(JsonSerializer.Deserialize<IslandTheme>("{\"Name\":\"Mine\"}", IslandJson.Options)!.TrafficLights);
+    }
+
+    [Theory]
+    [InlineData("#FF000000", false)]
+    [InlineData("#FFEDEFF4", true)]
+    [InlineData("#80FFFFFF", true)] // Alpha ignored.
+    [InlineData("not a color", false)] // Falls back to the dark default.
+    public void IsLight_ReadsBackgroundBrightness(string color, bool light) =>
+        Assert.Equal(light, new IslandTheme { BackgroundColor = color }.IsLight());
 
     [Fact]
     public void Library_SavesListsAndDeletes()

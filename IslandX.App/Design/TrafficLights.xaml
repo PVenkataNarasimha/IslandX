@@ -1,0 +1,39 @@
+<!--
+    macOS-style window buttons (themes with TrafficLights): a colored dot whose symbol shows
+    while the pointer is over the group, like on a Mac. Set the dot's color as Background and
+    its Segoe Fluent Icons symbol as Content. Used by the Settings window and the dashboard.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Ix.TrafficRed" Color="#FFFF5F57" />
+    <SolidColorBrush x:Key="Ix.TrafficYellow" Color="#FFFEBC2E" />
+    <SolidColorBrush x:Key="Ix.TrafficGreen" Color="#FF28C840" />
+
+    <Style x:Key="Ix.TrafficLight" TargetType="Button">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Cursor" Value="Arrow" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Ellipse x:Name="Dot" Width="12" Height="12" Fill="{TemplateBinding Background}"
+                                 Stroke="#26000000" StrokeThickness="0.5" />
+                        <TextBlock x:Name="Glyph" Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="6.5" Foreground="#B3000000" Opacity="0"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Panel}}" Value="True">
+                            <Setter TargetName="Glyph" Property="Opacity" Value="1" />
+                        </DataTrigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Dot" Property="Opacity" Value="0.7" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

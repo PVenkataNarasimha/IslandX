@@ -71,6 +71,26 @@ public sealed class IslandTheme
     /// <summary>1 = normal; scales every text size on the island.</summary>
     public double FontScale { get; set; } = 1.0;
 
+    // Windows
+
+    /// <summary>
+    /// macOS-style window buttons: red, yellow and green dots at the top left of the Settings
+    /// window, and a red dot for the dashboard's close button. Off for themes saved before it existed.
+    /// </summary>
+    public bool TrafficLights { get; set; }
+
+    /// <summary>
+    /// True when the background is light (Silver, macOS Light): the Settings window then
+    /// uses its light palette, so one theme drives every IslandX window.
+    /// </summary>
+    public bool IsLight()
+    {
+        string hex = Values.Valid(BackgroundColor, new IslandTheme().BackgroundColor)[1..];
+        int rgb = Convert.ToInt32(hex[^6..], 16);
+        double luminance = (0.2126 * (rgb >> 16 & 0xFF) + 0.7152 * (rgb >> 8 & 0xFF) + 0.0722 * (rgb & 0xFF)) / 255;
+        return luminance > 0.5;
+    }
+
     /// <summary>Transparent room the window needs around the pill for the shadow, glow and spring overshoot.</summary>
     public double EffectMargin()
     {
