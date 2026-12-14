@@ -55,10 +55,12 @@ public partial class IslandWindow
 
     static string NotesPath => Path.Combine(SettingsStore.DefaultDirectory, "notes.json");
     static string ScreenTimePath => Path.Combine(SettingsStore.DefaultDirectory, "screentime.json");
+    static string ClipPinsPath => Path.Combine(SettingsStore.DefaultDirectory, "clipboard-pins.json");
 
     void InitDashboard()
     {
         _notes = Load<NotesFile>(NotesPath)?.Normalize() ?? new NotesFile();
+        _clips.RestorePins(Load<ClipPinsFile>(ClipPinsPath)); // Dropped again below if history is off.
         InitNoteReminders();
         _screen = Load<ScreenTimeDay>(ScreenTimePath) is { } day && day.Date == DateOnly.FromDateTime(DateTime.Now) ? day : new ScreenTimeDay();
         _screen.Apps ??= [];
@@ -135,25 +137,27 @@ public partial class IslandWindow
         d.ClipboardTurnOn += () => SettingsEdit?.Invoke(s => s.ClipboardHistoryEnabled = true);
         d.ClipboardClear += () =>
         {
-            _clips.Clear();
+            _clips.ClearUnpinned(); // Like Windows' own history: pins stay until unpinned.
             RefreshDashboard();
         };
         d.ClipboardDelete += item =>
         {
             _clips.Remove(item);
+            if (item.Pinned)
+            {
+                SaveClipPins();
+            }
             RefreshDashboard();
         };
-        d.ClipboardCopy += item =>
+        d.ClipboardPin += item =>
         {
-            try
+            if (item.Pinned ? _clips.Unpin(item) : _clips.Pin(item))
             {
-                Clipboard.SetText(item.Text); // Comes back through WM_CLIPBOARDUPDATE and moves to the top.
+                SaveClipPins();
             }
-            catch (ExternalException e)
-            {
-                LogMessage?.Invoke($"Copying from clipboard history failed: {e.Message}");
-            }
+            RefreshDashboard();
         };
+        d.ClipboardCopy += CopyFromHistory;
 
         d.NoteNew += () => NewNote();
         d.NoteEdited += (note, text) =>
@@ -262,7 +266,7 @@ public partial class IslandWindow
         RefreshCalendar(now);
         RefreshDashboardMusic();
         d.SetFocus(_focus, now);
-        d.SetClipboard(_clips.Items, _s.ClipboardHistoryEnabled, now);
+        d.SetClipboard(_clips.Items, _clips.CanPin, _s.ClipboardHistoryEnabled, now);
         d.SetNotes(SortedNotes(), null, now);
         RefreshNotificationsPage();
     }
@@ -563,7 +567,7 @@ public partial class IslandWindow
     [DllImport("user32.dll")]
     static extern bool DestroyIcon(IntPtr icon);
 
-    // Clipboard history (opt-in, memory only)
+    // Clipboard history (opt-in, memory only; pinned text and file paths in clipboard-pins.json)
 
     void UpdateClipboardListener()
     {
@@ -583,7 +587,7 @@ public partial class IslandWindow
         }
         if (!_s.ClipboardHistoryEnabled)
         {
-            _clips.Clear(); // Turning history off forgets everything.
+            ForgetClipboard(); // Turning history off forgets everything, pins too.
         }
     }
 
@@ -594,16 +598,108 @@ public partial class IslandWindow
             return;
         }
         ShowCopied();
-        if (_s.ClipboardHistoryEnabled && _clips.Add(ClipboardWatcher.ReadText(_hwnd), DateTimeOffset.Now) && _dashboard)
+        if (!_s.ClipboardHistoryEnabled || ClipboardWatcher.Read(_hwnd) is not { } copy)
         {
-            View.Dashboard.SetClipboard(_clips.Items, true, DateTimeOffset.Now);
+            return;
+        }
+        var now = DateTimeOffset.Now;
+        if (copy.Picture is { } pixels)
+        {
+            AddClipPicture(pixels, now);
+        }
+        else if (copy.Files is { } files ? _clips.AddFiles(files, now) : _clips.Add(copy.Text, now))
+        {
+            ShowClipboardChange();
         }
     }
 
-    /// <summary>For Settings > Privacy.</summary>
-    public void ClearClipboardHistory()
+    void ShowClipboardChange()
+    {
+        if (_dashboard)
+        {
+            View.Dashboard.SetClipboard(_clips.Items, _clips.CanPin, true, DateTimeOffset.Now);
+        }
+    }
+
+    /// <summary>
+    /// Made smaller and compressed off the UI thread (a large screenshot takes a moment);
+    /// a picture already kept is found by its pixels and just moves to the top.
+    /// </summary>
+    async void AddClipPicture(BgraPixels pixels, DateTimeOffset copied)
+    {
+        try
+        {
+            var (shrunk, hash, opaque) = await Task.Run(() => ClipPictures.Shrink(pixels));
+            var picture = _clips.FindPicture(hash) ?? await Task.Run(() => ClipPictures.Compress(shrunk, hash, opaque));
+            if (_s.ClipboardHistoryEnabled && _clips.AddPicture(picture, copied))
+            {
+                ShowClipboardChange();
+            }
+        }
+        catch (Exception e) when (e is NotSupportedException or InvalidOperationException or ArgumentException or IOException or OutOfMemoryException)
+        {
+            LogMessage?.Invoke($"A copied picture couldn't be kept in clipboard history: {e.Message}");
+        }
+    }
+
+    /// <summary>Puts an item back on the clipboard. It comes back through WM_CLIPBOARDUPDATE and moves to the top.</summary>
+    void CopyFromHistory(ClipboardItem item)
+    {
+        try
+        {
+            switch (item.Kind)
+            {
+                case ClipKind.Files:
+                    var list = new System.Collections.Specialized.StringCollection();
+                    list.AddRange([.. item.Files]);
+                    Clipboard.SetFileDropList(list);
+                    break;
+                case ClipKind.Picture:
+                    Clipboard.SetImage(ClipPictures.Decode(item.Picture!.Data));
+                    break;
+                default:
+                    Clipboard.SetText(item.Text);
+                    break;
+            }
+        }
+        catch (Exception e) when (e is ExternalException or ArgumentException or NotSupportedException or IOException or FileFormatException)
+        {
+            LogMessage?.Invoke($"Copying from clipboard history failed: {e.Message}");
+        }
+    }
+
+    /// <summary>Pinned text and file lists go to clipboard-pins.json; with nothing pinned the file is deleted.</summary>
+    void SaveClipPins()
+    {
+        var pins = _clips.SavePins();
+        if (pins.Pins.Count > 0)
+        {
+            Save(ClipPinsPath, pins);
+            return;
+        }
+        try
+        {
+            File.Delete(ClipPinsPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            LogMessage?.Invoke($"Deleting {Path.GetFileName(ClipPinsPath)} failed: {e.Message}");
+        }
+    }
+
+    void ForgetClipboard()
     {
         _clips.Clear();
+        if (File.Exists(ClipPinsPath))
+        {
+            SaveClipPins(); // Nothing pinned now: deletes the file.
+        }
+    }
+
+    /// <summary>For Settings > Privacy: everything, pins too.</summary>
+    public void ClearClipboardHistory()
+    {
+        ForgetClipboard();
         RefreshDashboard();
     }
 

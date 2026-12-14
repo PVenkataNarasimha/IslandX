@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using IslandX.Core;
 
 namespace IslandX.Services;
 
@@ -12,7 +13,7 @@ namespace IslandX.Services;
 public static class ClipboardWatcher
 {
     public const int WM_CLIPBOARDUPDATE = 0x031D;
-    const uint CF_UNICODETEXT = 13;
+    const uint CF_UNICODETEXT = 13, CF_DIB = 8, CF_HDROP = 15;
 
     static readonly uint Exclude = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
     static readonly uint ViewerIgnore = RegisterClipboardFormat("Clipboard Viewer Ignore");
@@ -22,10 +23,17 @@ public static class ClipboardWatcher
 
     public static void Stop(IntPtr hwnd) => RemoveClipboardFormatListener(hwnd);
 
-    /// <summary>The copied text, or null when there is none, it is private, or the clipboard is busy.</summary>
-    public static string? ReadText(IntPtr hwnd)
+    /// <summary>
+    /// What was copied, for clipboard history: files first, then text, then a picture (an app that
+    /// copies text and a picture of it, such as Excel, gives text, as before pictures were kept).
+    /// Null when there is nothing of these, the copy is private, or the clipboard is busy.
+    /// </summary>
+    public static ClipboardCopy? Read(IntPtr hwnd)
     {
-        if (!IsClipboardFormatAvailable(CF_UNICODETEXT)
+        bool files = IsClipboardFormatAvailable(CF_HDROP);
+        bool text = IsClipboardFormatAvailable(CF_UNICODETEXT);
+        bool picture = IsClipboardFormatAvailable(CF_DIB);
+        if (!(files || text || picture)
             || IsClipboardFormatAvailable(Exclude)
             || IsClipboardFormatAvailable(ViewerIgnore))
         {
@@ -41,28 +49,93 @@ public static class ClipboardWatcher
             {
                 return null;
             }
-            IntPtr data = GetClipboardData(CF_UNICODETEXT);
-            IntPtr text = data == IntPtr.Zero ? IntPtr.Zero : GlobalLock(data);
-            if (text == IntPtr.Zero)
+            if (files && ReadFiles() is { Count: > 0 } paths)
             {
-                return null;
+                return new ClipboardCopy(null, paths, null);
             }
-            try
+            if (text && ReadText() is { } s && !string.IsNullOrWhiteSpace(s))
             {
-                // Bounded by the allocation size: the data isn't guaranteed to end with a zero.
-                int chars = (int)Math.Min((long)GlobalSize(data) / 2, 1_000_000);
-                string s = Marshal.PtrToStringUni(text, chars);
-                int end = s.IndexOf('\0');
-                return end >= 0 ? s[..end] : s;
+                return new ClipboardCopy(s, null, null);
             }
-            finally
-            {
-                GlobalUnlock(data);
-            }
+            return picture && ReadDib() is { } pixels ? new ClipboardCopy(null, null, pixels) : null;
         }
         finally
         {
             CloseClipboard();
+        }
+    }
+
+    static string? ReadText()
+    {
+        IntPtr data = GetClipboardData(CF_UNICODETEXT);
+        IntPtr text = data == IntPtr.Zero ? IntPtr.Zero : GlobalLock(data);
+        if (text == IntPtr.Zero)
+        {
+            return null;
+        }
+        try
+        {
+            // Bounded by the allocation size: the data isn't guaranteed to end with a zero.
+            int chars = (int)Math.Min((long)GlobalSize(data) / 2, 1_000_000);
+            string s = Marshal.PtrToStringUni(text, chars);
+            int end = s.IndexOf('\0');
+            return end >= 0 ? s[..end] : s;
+        }
+        finally
+        {
+            GlobalUnlock(data);
+        }
+    }
+
+    /// <summary>The paths of copied files (Explorer's copy), at most <see cref="ClipboardHistory.MaxFiles"/>.</summary>
+    static List<string>? ReadFiles()
+    {
+        IntPtr drop = GetClipboardData(CF_HDROP);
+        if (drop == IntPtr.Zero)
+        {
+            return null;
+        }
+        uint count = Math.Min(DragQueryFile(drop, uint.MaxValue, null, 0), ClipboardHistory.MaxFiles);
+        var paths = new List<string>((int)count);
+        for (uint i = 0; i < count; i++)
+        {
+            uint length = DragQueryFile(drop, i, null, 0);
+            if (length == 0 || length > 32_767)
+            {
+                continue;
+            }
+            var buffer = new char[length + 1];
+            if (DragQueryFile(drop, i, buffer, (uint)buffer.Length) > 0)
+            {
+                paths.Add(new string(buffer, 0, (int)length));
+            }
+        }
+        return paths;
+    }
+
+    /// <summary>A copied picture's pixels, or null for a kind IslandX doesn't read (see <see cref="ClipboardDib"/>).</summary>
+    static BgraPixels? ReadDib()
+    {
+        IntPtr data = GetClipboardData(CF_DIB);
+        long size = data == IntPtr.Zero ? 0 : (long)GlobalSize(data);
+        if (size < 40 || size > ClipboardDib.MaxPixels * 4 + 4096)
+        {
+            return null;
+        }
+        IntPtr p = GlobalLock(data);
+        if (p == IntPtr.Zero)
+        {
+            return null;
+        }
+        try
+        {
+            var bytes = new byte[size];
+            Marshal.Copy(p, bytes, 0, bytes.Length);
+            return ClipboardDib.ToBgra(bytes);
+        }
+        finally
+        {
+            GlobalUnlock(data);
         }
     }
 
@@ -138,4 +211,10 @@ public static class ClipboardWatcher
 
     [DllImport("kernel32.dll")]
     static extern UIntPtr GlobalSize(IntPtr mem);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    static extern uint DragQueryFile(IntPtr drop, uint index, [Out] char[]? file, uint length);
 }
+
+/// <summary>A copy read for clipboard history: one of <see cref="Text"/>, <see cref="Files"/> or <see cref="Picture"/>.</summary>
+public sealed record ClipboardCopy(string? Text, IReadOnlyList<string>? Files, BgraPixels? Picture);

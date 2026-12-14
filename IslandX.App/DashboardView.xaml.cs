@@ -59,7 +59,7 @@ public partial class DashboardView : UserControl
     public event Action? FocusPlayPause, FocusReset, FocusSkip;
     public event Action<FocusMode>? FocusModeChosen;
     public event Action? ClipboardTurnOn, ClipboardClear;
-    public event Action<ClipboardItem>? ClipboardCopy, ClipboardDelete;
+    public event Action<ClipboardItem>? ClipboardCopy, ClipboardDelete, ClipboardPin;
     public event Action? NoteNew;
     public event Action<Note>? NoteDelete;
 
@@ -510,20 +510,21 @@ public partial class DashboardView : UserControl
 
     // Clipboard
 
-    public void SetClipboard(IReadOnlyList<ClipboardItem> items, bool enabled, DateTimeOffset now)
+    /// <summary>The page lists every item, pinned first; the Home tile shows the two copied last.</summary>
+    public void SetClipboard(IReadOnlyList<ClipboardItem> items, bool canPin, bool enabled, DateTimeOffset now)
     {
         ClipTileOff.Visibility = ClipPageOff.Visibility = Vis(!enabled);
         ClipTileList.Visibility = Vis(enabled);
-        ClipClearButton.Visibility = Vis(enabled && items.Count > 0);
+        ClipClearButton.Visibility = Vis(enabled && items.Any(i => !i.Pinned));
 
         ClipTileList.Children.Clear();
-        foreach (var item in items.Take(2))
+        foreach (var item in items.OrderByDescending(i => i.Copied).Take(2))
         {
-            ClipTileList.Children.Add(ClipRow(item, now, compact: true));
+            ClipTileList.Children.Add(ClipRow(item, now, compact: true, canPin));
         }
         if (enabled && items.Count == 0)
         {
-            ClipTileList.Children.Add(new TextBlock { Style = (Style)Resources["Small"], Text = "Copy some text to see it here." });
+            ClipTileList.Children.Add(new TextBlock { Style = (Style)Resources["Small"], Text = "Copy text, a picture or files to see them here." });
         }
 
         ClipPageList.Children.Clear();
@@ -531,40 +532,59 @@ public partial class DashboardView : UserControl
         {
             foreach (var item in items)
             {
-                ClipPageList.Children.Add(ClipRow(item, now, compact: false));
+                ClipPageList.Children.Add(ClipRow(item, now, compact: false, canPin));
             }
             if (items.Count == 0)
             {
-                var empty = EmptyState("\uE77F", "Nothing copied yet", "Copy some text in any app and it shows up here. Click it later to copy it again.");
+                var empty = EmptyState("\uE77F", "Nothing copied yet", "Copy text, a picture or files in any app and it shows up here. Click it later to copy it again; pin it to keep it.");
                 empty.Margin = new Thickness(0, 70, 0, 0);
                 ClipPageList.Children.Add(empty);
             }
         }
     }
 
-    FrameworkElement ClipRow(ClipboardItem item, DateTimeOffset now, bool compact)
+    FrameworkElement ClipRow(ClipboardItem item, DateTimeOffset now, bool compact, bool canPin)
     {
         var row = new DockPanel { Margin = new Thickness(0, compact ? 2 : 1, 0, compact ? 2 : 1), LastChildFill = true, Background = Brushes.Transparent };
-        var copy = new Button { Content = "", Style = (Style)Resources["IconButton"], Width = 24, Height = 24, FontSize = 11, ToolTip = "Copy again" };
+        var copy = new Button { Content = "\uE8C8", Style = (Style)Resources["IconButton"], Width = 24, Height = 24, FontSize = 11, ToolTip = "Copy again" };
         AutomationProperties.SetName(copy, "Copy again");
         Inner(copy, () => ClipboardCopy?.Invoke(item));
         DockPanel.SetDock(copy, Dock.Right);
         row.Children.Add(copy);
         if (!compact)
         {
-            var delete = new Button { Content = "", Style = (Style)Resources["IconButton"], Width = 24, Height = 24, FontSize = 10, ToolTip = "Remove" };
+            var delete = new Button { Content = "\uE711", Style = (Style)Resources["IconButton"], Width = 24, Height = 24, FontSize = 10, ToolTip = "Remove" };
             AutomationProperties.SetName(delete, "Remove from history");
             Inner(delete, () => ClipboardDelete?.Invoke(item));
             DockPanel.SetDock(delete, Dock.Right);
             row.Children.Add(delete);
+
+            string pinText = item.Pinned ? "Unpin" : canPin ? "Pin: keep it at the top" : $"Up to {ClipboardHistory.MaxPinned} items can be pinned: unpin one first";
+            var pin = new Button
+            {
+                Content = item.Pinned ? "\uE77A" : "\uE718",
+                Style = (Style)Resources["IconButton"], Width = 24, Height = 24, FontSize = 11,
+                ToolTip = pinText,
+                IsEnabled = item.Pinned || canPin,
+            };
+            ToolTipService.SetShowOnDisabled(pin, true);
+            AutomationProperties.SetName(pin, item.Pinned ? "Unpin" : "Pin");
+            Inner(pin, () => ClipboardPin?.Invoke(item));
+            DockPanel.SetDock(pin, Dock.Right);
+            row.Children.Add(pin);
         }
         var age = new TextBlock { Text = ClipboardHistory.Ago(now - item.Copied), Style = (Style)Resources["Small"], Margin = new Thickness(6, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(age, Dock.Right);
         row.Children.Add(age);
-        var icon = new TextBlock { Text = "", FontFamily = (FontFamily)Resources["Icons"], FontSize = 11, Foreground = _secondary, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(icon, Dock.Left);
-        row.Children.Add(icon);
-        row.Children.Add(new TextBlock { Text = ClipboardHistory.Preview(item.Text), Style = (Style)Resources["Body"], FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+        var lead = ClipLead(item, compact);
+        DockPanel.SetDock(lead, Dock.Left);
+        row.Children.Add(lead);
+        var label = new TextBlock { Text = item.Label, Style = (Style)Resources["Body"], FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        if (item.Kind == ClipKind.Files)
+        {
+            label.ToolTip = string.Join("\n", item.Files.Take(10)) + (item.Files.Count > 10 ? $"\n+ {item.Files.Count - 10} more" : "");
+        }
+        row.Children.Add(label);
         if (!compact)
         {
             row.Cursor = Cursors.Hand;
@@ -575,6 +595,42 @@ public partial class DashboardView : UserControl
             };
         }
         return row;
+    }
+
+    /// <summary>What sits before the label: a small picture, or an icon for text and files, with a pin mark on pinned items.</summary>
+    FrameworkElement ClipLead(ClipboardItem item, bool compact)
+    {
+        FrameworkElement lead;
+        if (item.Kind == ClipKind.Picture && ClipPictures.Thumbnail(item.Picture!) is { } thumbnail)
+        {
+            double height = compact ? 18 : 32;
+            lead = new Border
+            {
+                CornerRadius = new CornerRadius(4),
+                Width = Math.Min(height * 2, Math.Max(height, height * thumbnail.PixelWidth / Math.Max(1, thumbnail.PixelHeight))),
+                Height = height,
+                Margin = new Thickness(0, 1, 7, 1),
+                Background = new ImageBrush(thumbnail) { Stretch = Stretch.UniformToFill },
+            };
+        }
+        else
+        {
+            string glyph = item.Kind switch
+            {
+                ClipKind.Files => item.Files.Count == 1 ? "\uE7C3" : "\uE8B7",
+                ClipKind.Picture => "\uE91B",
+                _ => "\uE8A5",
+            };
+            lead = new TextBlock { Text = glyph, FontFamily = (FontFamily)Resources["Icons"], FontSize = 11, Foreground = _secondary, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+        }
+        if (!item.Pinned)
+        {
+            return lead;
+        }
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        panel.Children.Add(new TextBlock { Text = "\uE840", FontFamily = (FontFamily)Resources["Icons"], FontSize = 10, Foreground = _text, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Pinned" });
+        panel.Children.Add(lead);
+        return panel;
     }
 
     // Notes
