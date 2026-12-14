@@ -143,7 +143,7 @@ public class ThemeTests
     public void Presets_AreAllValid_AndDistinct()
     {
         var presets = ThemePresets.All();
-        Assert.Equal(10, presets.Count);
+        Assert.Equal(11, presets.Count);
         Assert.Contains(presets, p => p.Name == "Glossy" && p.GlossLight > 0 && p.BackgroundOpacity == 100); // Lit, not see-through.
         Assert.All(presets.Where(p => p.Name != "Glossy"), p => Assert.Equal(0, p.GlossLight));
         Assert.Contains(presets, p => p.Name == "Liquid Glass" && p.BackgroundOpacity < 100); // The see-through one.
