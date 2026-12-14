@@ -20,8 +20,12 @@ public sealed class NoteReminderState
     public bool Shown { get; set; }
 }
 
+/// <summary>How often a reminder made with the New reminder form comes back.</summary>
+public enum ReminderRepeat { Once, Daily, Weekdays, Weekly }
+
 /// <summary>
 /// A reminder written in a note: "remind 3pm call Ravi", "remind tomorrow 9:30 standup", "remind in 20 min tea",
+/// on a date: "remind 25 Dec 9am cake", "remind 9am on dec 25 2027 cake",
 /// or one that repeats: "remind every day 9am stand-up", "remind every monday 10am report", "remind weekdays 6pm leave".
 /// </summary>
 /// <param name="RepeatDays">The days of the week a repeating reminder comes back on, one bit per day
@@ -69,6 +73,11 @@ public sealed partial record NoteReminder(DateTime At, string Text, int RepeatDa
         {
             return null; // "every" with no day it knows, or with "in 20 min": not a reminder it can keep.
         }
+        bool dated = m.Groups["mon"].Success;
+        if (dated && (m.Groups["every"].Success || m.Groups["n"].Success || m.Groups["day"].Success || m.Groups["day2"].Success))
+        {
+            return null; // A date with "every", "in 20 min", "today" or "tomorrow": two answers to "when".
+        }
         if (m.Groups["n"].Success)
         {
             int n = int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
@@ -98,7 +107,15 @@ public sealed partial record NoteReminder(DateTime At, string Text, int RepeatDa
             }
             string day = (m.Groups["day"].Success ? m.Groups["day"].Value : m.Groups["day2"].Value).ToLowerInvariant();
             at = now.Date.AddHours(hour).AddMinutes(minute);
-            if (repeat != 0)
+            if (dated)
+            {
+                if (DateOf(m, now) is not { } date)
+                {
+                    return null; // 31 Feb, or a year out of range.
+                }
+                at = date.AddHours(hour).AddMinutes(minute);
+            }
+            else if (repeat != 0)
             {
                 at = NextOn(repeat, new TimeSpan(hour, minute, 0), now);
             }
@@ -114,6 +131,84 @@ public sealed partial record NoteReminder(DateTime At, string Text, int RepeatDa
         string text = m.Groups["text"].Value.Trim();
         return new NoteReminder(at, text.Length > 0 ? text : "Reminder", repeat);
     }
+
+    /// <summary>
+    /// The day in a dated reminder ("25 dec", "dec 25th 2027"). Without a year it is the next such day: this year's,
+    /// or next year's once this year's has gone. Null for a day the month doesn't have.
+    /// </summary>
+    static DateTime? DateOf(System.Text.RegularExpressions.Match m, DateTime now)
+    {
+        int month = Array.IndexOf(MonthNames, m.Groups["mon"].Value[..3].ToLowerInvariant()) + 1;
+        int day = int.Parse(m.Groups["dd"].Value, System.Globalization.CultureInfo.InvariantCulture);
+        bool hasYear = m.Groups["yy"].Success;
+        int year = hasYear ? int.Parse(m.Groups["yy"].Value, System.Globalization.CultureInfo.InvariantCulture) : now.Year;
+        DateTime? Make(int y) => y is >= 1 and <= 9998 && day >= 1 && day <= DateTime.DaysInMonth(y, month) ? new DateTime(y, month, day) : null;
+        var date = Make(year);
+        for (int next = year + 1; !hasYear && (date is null || date < now.Date) && next <= year + 8; next++)
+        {
+            date = Make(next); // Gone this year (or 29 Feb in another year): the next one.
+        }
+        return date;
+    }
+
+    /// <summary>Short month names, January first.</summary>
+    static readonly string[] MonthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+    /// <summary>
+    /// The note line for a reminder made with the New reminder form, in the same words people type:
+    /// "remind 25 Dec 2026 9:30am call Ravi", "remind every day 9am stand-up", "remind weekdays 6pm leave",
+    /// "remind every wednesday 7am gym" (weekly: on <paramref name="at"/>'s day). <see cref="Parse"/> reads it back
+    /// to the same time and text: text that would read as part of the time goes after a " - ".
+    /// </summary>
+    public static string Line(DateTime at, string text, ReminderRepeat repeat)
+    {
+        string what = string.Join(" ", (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (what.Length == 0)
+        {
+            what = "Reminder";
+        }
+        int h12 = at.Hour % 12 == 0 ? 12 : at.Hour % 12;
+        string time = (at.Minute == 0 ? $"{h12}" : $"{h12}:{at.Minute:00}") + (at.Hour < 12 ? "am" : "pm");
+        string when = repeat switch
+        {
+            ReminderRepeat.Daily => "every day",
+            ReminderRepeat.Weekdays => "weekdays",
+            ReminderRepeat.Weekly => "every " + at.DayOfWeek.ToString().ToLowerInvariant(),
+            _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{at.Day} {char.ToUpperInvariant(MonthNames[at.Month - 1][0])}{MonthNames[at.Month - 1][1..]} {at.Year}"),
+        };
+        string line = $"remind {when} {time} {what}";
+        return Parse(line, at.AddMinutes(-1))?.Text == what ? line : $"remind {when} {time} - {what}";
+    }
+
+    /// <summary>A time of day as people type it: "9", "9am", "9:30 pm", "21:30", "9.30". False for anything else.</summary>
+    public static bool TryParseTime(string? text, out TimeSpan time)
+    {
+        time = default;
+        var m = TimePattern().Match((text ?? "").Trim());
+        if (!m.Success)
+        {
+            return false;
+        }
+        int hour = int.Parse(m.Groups["h"].Value, System.Globalization.CultureInfo.InvariantCulture);
+        int minute = m.Groups["m"].Success ? int.Parse(m.Groups["m"].Value, System.Globalization.CultureInfo.InvariantCulture) : 0;
+        if (m.Groups["ap"].Success)
+        {
+            if (hour is < 1 or > 12)
+            {
+                return false;
+            }
+            hour = hour % 12 + (char.ToLowerInvariant(m.Groups["ap"].Value[0]) == 'p' ? 12 : 0);
+        }
+        if (hour > 23 || minute > 59)
+        {
+            return false;
+        }
+        time = new TimeSpan(hour, minute, 0);
+        return true;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?<h>\d{1,2})(?:[:.](?<m>\d{2}))?\s*(?<ap>a\.?m\.?|p\.?m\.?)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex TimePattern();
 
     /// <summary>
     /// The first <paramref name="time"/> of day on one of <paramref name="days"/> that comes after <paramref name="after"/>.
@@ -222,13 +317,19 @@ public sealed partial record NoteReminder(DateTime At, string Text, int RepeatDa
     /// <summary>A day of the week, in full or short, one or many: "mon", "tues", "thursday", "fridays".</summary>
     const string DayName = @"(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?s?";
 
+    /// <summary>A month, in full or short: "dec", "Dec.", "december", "sept".</summary>
+    const string Month = @"(?<mon>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?(?![a-z])";
+
+    /// <summary>A day of the year: "25 dec", "25th december 2027", "dec 25", "Dec 25, 2027".</summary>
+    const string Date = @"(?:(?<dd>\d{1,2})(?:st|nd|rd|th)?\s+" + Month + @"|" + Month + @"\s+(?<dd>\d{1,2})(?:st|nd|rd|th)?(?![\d:.]))(?:,?\s+(?<yy>\d{4})(?![\d:.]))?";
+
     /// <summary>"every day", "everyday", "daily", "every weekday", "weekdays", "every mon, wed and fri".</summary>
     const string Every = @"(?:every\s*(?<every>(?:day|weekday|weekend)s?|" + DayName + @"(?:\s*(?:,|&|/|\band\b)\s*" + DayName + @")*)|(?<every>daily|weekdays|weekends))(?![a-z])";
 
     [System.Text.RegularExpressions.GeneratedRegex(
-        @"^remind(?:\s+me)?(?:\s+(?:(?<day>today|tomorrow)|" + Every + @"))?\s+(?:at\s+)?" +
+        @"^remind(?:\s+me)?(?:\s+(?:(?<day>today|tomorrow)|" + Every + @"|(?:on\s+)?" + Date + @"))?\s+(?:at\s+)?" +
         @"(?:in\s+(?<n>\d{1,3})\s*(?<u>minutes?|mins?|m|hours?|hrs?|h)\b|(?<h>\d{1,2})(?:[:.](?<m>\d{2}))?\s*(?<ap>a\.?m\.?|p\.?m\.?)(?![a-z])|(?<h>\d{1,2})[:.](?<m>\d{2}))" +
-        @"(?:\s+(?:(?<day2>today|tomorrow)\b|" + Every + @"))?\s*(?:(?:to|-|:|,)\s+)?(?<text>.*)$",
+        @"(?:\s+(?:(?<day2>today|tomorrow)\b|" + Every + @"|on\s+" + Date + @"))?\s*(?:(?:to|-|:|,)\s+)?(?<text>.*)$",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex Pattern();
 

@@ -198,7 +198,8 @@ public partial class DashboardView
     static string When(DateTime at)
     {
         var today = DateTime.Today;
-        string day = at.Date == today ? "today" : at.Date == today.AddDays(1) ? "tomorrow" : at.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+        string day = at.Date == today ? "today" : at.Date == today.AddDays(1) ? "tomorrow"
+            : at.ToString(at.Year == today.Year ? "ddd d MMM" : "ddd d MMM yyyy", CultureInfo.CurrentCulture);
         return $"{day} at {at.ToString("t", CultureInfo.CurrentCulture)}";
     }
 

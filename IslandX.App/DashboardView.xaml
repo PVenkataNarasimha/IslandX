@@ -765,14 +765,21 @@
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource Panel}" Padding="6,8">
                     <DockPanel>
-                        <Button x:Name="NoteNewButton" DockPanel.Dock="Top" Style="{StaticResource PillButton}" Height="26" Margin="2,0,2,6"
+                        <Button x:Name="NoteNewButton" DockPanel.Dock="Top" Style="{StaticResource PillButton}" Height="26" Margin="2,0,2,4"
                                 HorizontalAlignment="Stretch" Content="New note" />
+                        <Button x:Name="ReminderNewButton" DockPanel.Dock="Top" Style="{StaticResource PillButton}" Height="26" Margin="2,0,2,6"
+                                HorizontalAlignment="Stretch" AutomationProperties.Name="New reminder" ToolTip="Pick a date and time to be reminded">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="{StaticResource Icons}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" Text="&#xE823;" />
+                                <TextBlock Text="New reminder" />
+                            </StackPanel>
+                        </Button>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                             <StackPanel x:Name="NoteList" />
                         </ScrollViewer>
                     </DockPanel>
                 </Border>
-                <Border Grid.Column="1" Style="{StaticResource Panel}" Padding="10,8">
+                <Border x:Name="NoteEditorPanel" Grid.Column="1" Style="{StaticResource Panel}" Padding="10,8">
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -809,6 +816,56 @@
                         <TextBox x:Name="NoteEditor" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" BorderThickness="0"
                                  Background="Transparent" Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}"
                                  FontSize="13" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Note text" />
+                    </DockPanel>
+                </Border>
+                <!-- New reminder: a date, a time and what to remind about. It becomes a "remind …" line in the Reminders note. -->
+                <Border x:Name="ReminderForm" Grid.Column="1" Style="{StaticResource Panel}" Padding="10,8" Visibility="Collapsed">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Button x:Name="ReminderCancel" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="11"
+                                    Content="&#xE72B;" AutomationProperties.Name="Back to notes" ToolTip="Back to notes" />
+                            <TextBlock Style="{StaticResource Body}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
+                                       Text="New reminder" />
+                        </DockPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="212" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <!-- The date: a month at a time. -->
+                            <StackPanel x:Name="ReminderCalendar" Margin="0,0,12,0">
+                                <DockPanel Margin="0,0,0,2">
+                                    <Button x:Name="ReminderPrevMonth" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Width="22" Height="22" FontSize="10"
+                                            Content="&#xE76B;" AutomationProperties.Name="Previous month" />
+                                    <Button x:Name="ReminderNextMonth" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="22" Height="22" FontSize="10"
+                                            Content="&#xE76C;" AutomationProperties.Name="Next month" />
+                                    <TextBlock x:Name="ReminderMonth" Style="{StaticResource Body}" FontSize="12" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <UniformGrid x:Name="ReminderWeekdays" Columns="7" />
+                                <UniformGrid x:Name="ReminderDays" Columns="7" />
+                            </StackPanel>
+                            <DockPanel Grid.Column="1">
+                                <StackPanel DockPanel.Dock="Top">
+                                    <TextBlock Style="{StaticResource Label}" Text="REMIND ME TO" Margin="2,0,0,4" />
+                                    <TextBox x:Name="ReminderText" Style="{StaticResource Field}" Padding="10,6" FontSize="12.5" MaxLength="200"
+                                             AutomationProperties.Name="What to remind you about" />
+                                    <TextBlock Style="{StaticResource Label}" Text="TIME" Margin="2,8,0,4" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox x:Name="ReminderTime" Style="{StaticResource Field}" Padding="10,5" FontSize="12.5" Width="84"
+                                                 AutomationProperties.Name="Time, such as 9:30 am or 18:00" ToolTip="Such as 9:30 am or 18:00" />
+                                        <StackPanel x:Name="ReminderTimeChips" Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Label}" Text="REPEAT" Margin="2,8,0,4" />
+                                    <WrapPanel x:Name="ReminderRepeats" />
+                                </StackPanel>
+                                <DockPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom">
+                                    <Button x:Name="ReminderAdd" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Height="28" Margin="8,0,0,0"
+                                            VerticalAlignment="Bottom" Background="{DynamicResource TextBrush}" Foreground="{DynamicResource BackBrush}" Content="Add reminder" />
+                                    <TextBlock x:Name="ReminderSummary" Style="{StaticResource Small}" TextWrapping="Wrap" VerticalAlignment="Bottom" Margin="2,0,0,0" />
+                                </DockPanel>
+                            </DockPanel>
+                        </Grid>
                     </DockPanel>
                 </Border>
             </Grid>

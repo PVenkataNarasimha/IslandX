@@ -19,13 +19,15 @@ public partial class App : Application
     const string MutexName = @"Local\IslandX.SingleInstance";
 
     // A second start signals one of these: the running instance opens its
-    // settings, or exits ("IslandX.exe --exit", also for the uninstaller).
+    // settings, exits ("IslandX.exe --exit", also for the uninstaller), or opens the reminder
+    // whose Windows notification was clicked (Windows starts "IslandX.exe islandx:reminder").
     const string ShowSettingsEventName = @"Local\IslandX.ShowSettings";
     const string ExitEventName = @"Local\IslandX.Exit";
+    const string OpenReminderEventName = @"Local\IslandX.OpenReminder";
 
     Mutex? _mutex;
-    EventWaitHandle? _showSettingsEvent, _exitEvent;
-    RegisteredWaitHandle? _showSettingsWait, _exitWait;
+    EventWaitHandle? _showSettingsEvent, _exitEvent, _openReminderEvent;
+    RegisteredWaitHandle? _showSettingsWait, _exitWait, _openReminderWait;
     IslandWindow? _island;
     TrayIcon? _tray;
     SettingsStore? _store;
@@ -60,6 +62,12 @@ public partial class App : Application
                     exitEvent.Set();
                     exitEvent.Dispose();
                 }
+            }
+            else if (e.Args.Any(a => a.StartsWith(Services.ReminderNotification.Link, StringComparison.OrdinalIgnoreCase))
+                && EventWaitHandle.TryOpenExisting(OpenReminderEventName, out var reminder))
+            {
+                reminder.Set();
+                reminder.Dispose();
             }
             else if (EventWaitHandle.TryOpenExisting(ShowSettingsEventName, out var other))
             {
@@ -143,6 +151,9 @@ public partial class App : Application
         _showSettingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSettingsEventName);
         _showSettingsWait = ThreadPool.RegisterWaitForSingleObject(_showSettingsEvent,
             (_, _) => Dispatcher.BeginInvoke(OpenSettings), null, Timeout.Infinite, executeOnlyOnce: false);
+        _openReminderEvent = new EventWaitHandle(false, EventResetMode.AutoReset, OpenReminderEventName);
+        _openReminderWait = ThreadPool.RegisterWaitForSingleObject(_openReminderEvent,
+            (_, _) => Dispatcher.BeginInvoke(() => _island?.OpenLastReminder()), null, Timeout.Infinite, executeOnlyOnce: false);
         _exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ExitEventName);
         _exitWait = ThreadPool.RegisterWaitForSingleObject(_exitEvent,
             (_, _) => Dispatcher.BeginInvoke(() => Shutdown()), null, Timeout.Infinite, executeOnlyOnce: true);
@@ -158,6 +169,8 @@ public partial class App : Application
         _showSettingsEvent?.Dispose();
         _exitWait?.Unregister(null);
         _exitEvent?.Dispose();
+        _openReminderWait?.Unregister(null);
+        _openReminderEvent?.Dispose();
         _watcher?.Dispose();
         _reloadTimer.Stop();
         _settingsWindow?.Close();

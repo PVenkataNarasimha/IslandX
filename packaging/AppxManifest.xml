@@ -31,6 +31,12 @@
         <desktop:Extension Category="windows.startupTask" Executable="IslandX.exe" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="IslandXStartup" Enabled="false" DisplayName="IslandX" />
         </desktop:Extension>
+        <!-- A click on a reminder's Windows notification opens "islandx:reminder": IslandX opens that reminder's note. -->
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="islandx">
+            <uap:DisplayName>IslandX</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
       </Extensions>
     </Application>
   </Applications>

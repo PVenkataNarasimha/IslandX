@@ -1,11 +1,13 @@
 using System.Windows.Threading;
 using IslandX.Core;
+using IslandX.Services;
 
 namespace IslandX.App;
 
 /// <summary>
-/// Reminders written in notes ("remind 3pm call Ravi"): each shows on the island once, when it is due, and a
-/// repeating one ("remind every day 9am stand-up") again on its next day. A click on the reminder opens its note
+/// Reminders written in notes ("remind 3pm call Ravi"), or made with the New reminder form (which writes such a
+/// line in the Reminders note): each shows on the island once, when it is due, and as a Windows notification;
+/// a repeating one ("remind every day 9am stand-up") again on its next day. A click on the reminder opens its note
 /// with Snooze and Done. One timer every 15 seconds, only while a reminder is waiting.
 /// </summary>
 public partial class IslandWindow
@@ -59,7 +61,14 @@ public partial class IslandWindow
         var due = _notes.Notes.SelectMany(n => NoteReminder.Due(n, now)).OrderBy(d => d.State.At).ToList();
         foreach (var (state, text) in due)
         {
+            var at = state.At;
             NoteReminder.Advance(state, now);
+            _lastReminderLine = state.Line;
+            if (ReminderNotification.Show(text, at) is { } refused && !_reminderToastRefused)
+            {
+                _reminderToastRefused = true; // Logged once: it is the same reason every time.
+                LogMessage?.Invoke($"Reminder notification: {refused}");
+            }
             PushActivity(new IslandActivity
             {
                 Kind = ReminderKind + state.Line, // Each its own: two due together both show.
@@ -83,6 +92,50 @@ public partial class IslandWindow
     }
 
     const string ReminderKind = "notereminder ";
+
+    bool _reminderToastRefused;
+
+    /// <summary>The line of the reminder shown last, for a click on its Windows notification.</summary>
+    string? _lastReminderLine;
+
+    /// <summary>
+    /// A click on a reminder's Windows notification (relayed by the IslandX that Windows started for it):
+    /// the dashboard opens on the note of the last reminder, as a click on the island would.
+    /// </summary>
+    public void OpenLastReminder()
+    {
+        if (!IsVisible || !_s.DashboardEnabled || _lastReminderLine is not { } line)
+        {
+            return;
+        }
+        Expand(pinned: true, dashboard: true);
+        OpenNoteReminder(line);
+    }
+
+    /// <summary>The first line of the note the New reminder form adds its reminders to.</summary>
+    const string RemindersNoteTitle = "# Reminders";
+
+    /// <summary>
+    /// A reminder from the New reminder form: its line goes at the end of the Reminders note (made the first
+    /// time), which then opens, so the reminder can be read, changed or deleted like any other line.
+    /// </summary>
+    void AddReminderLine(string line)
+    {
+        var note = _notes.Notes.FirstOrDefault(n => n.Text.TrimStart().Split('\n')[0].Trim() == RemindersNoteTitle);
+        if (note is null || note.Text.Length + line.Length + 1 > NotesFile.MaxLength)
+        {
+            NewNote($"{RemindersNoteTitle}\n{line}"); // None yet (or that one is full): syncs, saves and opens a new one.
+            return;
+        }
+        note.Text = $"{note.Text.TrimEnd()}\n{line}";
+        note.Updated = DateTimeOffset.Now;
+        if (NoteReminder.Sync(note, DateTime.Now))
+        {
+            UpdateNoteReminderTimer();
+        }
+        View.Dashboard.SetNotes(SortedNotes(), note, DateTimeOffset.Now);
+        ScheduleNotesSave();
+    }
 
     /// <summary>The line of the note reminder on the island (or that was, when a hover preview opened), if any.</summary>
     string? ReminderOnIsland => KindOnIsland is { } kind && kind.StartsWith(ReminderKind, StringComparison.Ordinal) ? kind[ReminderKind.Length..] : null;
