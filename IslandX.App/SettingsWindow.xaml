@@ -576,6 +576,14 @@
                                         </StackPanel>
                                     </DockPanel>
                                     <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting CallTimer}" AutomationProperties.Name="Call timer" />
+                                        <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE717;" /></Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource FeatureName}" Text="Call timer" />
+                                            <TextBlock Style="{StaticResource FeatureText}" Text="While an app uses the microphone, such as a Teams or Zoom call: how long it has run, and whether you're muted. Click the island to mute or unmute." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Feature}" Margin="0,12,0,4">
                                         <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting ScreenshotActivity}" AutomationProperties.Name="Screenshots" />
                                         <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE722;" /></Border>
                                         <StackPanel VerticalAlignment="Center">

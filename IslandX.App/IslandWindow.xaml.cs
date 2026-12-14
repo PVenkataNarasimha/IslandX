@@ -297,7 +297,7 @@ public partial class IslandWindow : Window
         }
         if (!_isExpanded || !_pinned)
         {
-            if (OpenFileOnClick())
+            if (OpenFileOnClick() || MuteCallOnClick())
             {
                 return;
             }
