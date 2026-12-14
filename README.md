@@ -7,8 +7,9 @@ Standalone: no Windhawk or other modding tools.
 - **Dashboard**: music, Control Center, calendar, notifications, focus timer, screen time,
   clipboard, notes, system monitor.
 - **Control Center**: switches that act directly (Wi-Fi with a network list, Bluetooth,
-  IslandX Focus, display mode and refresh rate), sliders for volume, microphone and
-  brightness, and shortcuts to Windows pages for what Windows gives apps no switch for.
+  IslandX Focus, display mode and refresh rate, power mode: Best power efficiency,
+  Balanced or Best performance), sliders for volume, microphone and brightness, and
+  shortcuts to Windows pages for what Windows gives apps no switch for (Night light among them).
 - **Productivity on the island**:
   - **Meetings:** a countdown to your next meeting ("In 4 min · Teams"). Click the island for its Join button (Teams, Zoom, Meet, Webex).
   - **Quick notes:** Ctrl+Alt+N opens a new note from any app, starting with the text selected there. A line such as `remind 3pm call Ravi` or `remind in 20 min tea` reminds you on the island, and `[ ]` lines become checkboxes.
@@ -78,7 +79,7 @@ the calendar, the startup task and self-updates; run from a folder, those are un
 |---|---|
 | `IslandX.App` | WPF app: island, dashboard, settings window, tray icon, updater |
 | `IslandX.Core` | Settings, themes, update logic, animation and other logic with no Windows dependency (unit-tested) |
-| `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, battery, system monitor, clipboard, notifications, calendar, weather, update download and install |
+| `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, power mode, battery, system monitor, clipboard, notifications, calendar, weather, update download and install |
 | `IslandX.Tests` | xUnit tests for Core |
 | `packaging` | MSIX manifest, build script, Install/Uninstall scripts |
 | `tools/perf` | PowerShell scripts used to measure CPU and memory |
@@ -87,7 +88,9 @@ the calendar, the startup task and self-updates; run from a folder, those are un
 ## Known limitations
 
 - Windows gives apps no supported way to switch Airplane mode, Night light, Battery saver,
-  VPN, hotspot, Do not disturb, or the default audio device. IslandX opens the right Windows
+  VPN, hotspot, Do not disturb, or the default audio device. (Night light's state sits in an
+  undocumented registry blob that other tools rewrite, but its format and place change between
+  Windows builds, so IslandX doesn't touch it.) IslandX opens the right Windows
   page for these instead of showing a switch that would pretend.
 - Connecting a paired Bluetooth device is left to Windows' Bluetooth page (no public API).
 - On Windows 11 24H2 and later, the Wi-Fi network list needs location access for apps.

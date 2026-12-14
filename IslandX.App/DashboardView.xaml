@@ -826,7 +826,7 @@
                 </Border>
                 <Border Grid.Column="1" Style="{StaticResource Panel}">
                     <Grid>
-                        <!-- Quick tiles act directly (Wi-Fi, Bluetooth, IslandX Focus, display); the chevron opens details. -->
+                        <!-- Quick tiles act directly (Wi-Fi, Bluetooth, IslandX Focus, display, power mode); the chevron opens details. -->
                         <DockPanel x:Name="QuickMain">
                             <UniformGrid x:Name="QuickTiles" DockPanel.Dock="Top" Columns="3" />
                             <TextBlock x:Name="RadioNote" DockPanel.Dock="Top" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="2,0,0,6" Visibility="Collapsed" />

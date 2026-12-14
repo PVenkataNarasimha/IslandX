@@ -14,7 +14,7 @@ namespace IslandX.App;
 public enum TileState { Off, On, Unavailable, Busy }
 
 /// <summary>The panel that replaces the tiles when a tile's details are open.</summary>
-public enum QuickDetail { None, WiFi, Bluetooth, Display }
+public enum QuickDetail { None, WiFi, Bluetooth, Display, Power }
 
 /// <summary>Everything the Wi-Fi details panel shows. Networks null = scanning.</summary>
 public sealed record WiFiDetailView(bool? RadioOn, IReadOnlyList<WiFiNetwork>? Networks, string? Note, string? BusySsid);
@@ -23,9 +23,12 @@ public sealed record WiFiDetailView(bool? RadioOn, IReadOnlyList<WiFiNetwork>? N
 public sealed record DisplayDetailView(
     Projection Current, IReadOnlyCollection<Projection> Possible, IReadOnlyList<RefreshRates>? Rates, string? Note, string? Busy);
 
+/// <summary>Everything the Power mode details panel shows. Reading null = still reading; Busy = the mode being set.</summary>
+public sealed record PowerDetailView(PowerModeReading? Reading, string? Note, PowerMode? Busy);
+
 /// <summary>
 /// The Controls page: sound, microphone and brightness on the left; on the right,
-/// quick tiles that act directly (Wi-Fi, Bluetooth, IslandX Focus, battery, display)
+/// quick tiles that act directly (Wi-Fi, Bluetooth, IslandX Focus, battery, display, power mode)
 /// with detail panels, and shortcuts to Windows pages for what Windows gives apps no
 /// switch for (those carry an arrow so they don't look like switches).
 /// </summary>
@@ -46,7 +49,7 @@ public partial class DashboardView
     /// <summary>The user moved a brightness slider: display index, percent.</summary>
     public event Action<int, int>? BrightnessChanged;
 
-    /// <summary>A quick tile's main area was clicked: "wifi", "bluetooth", "focus", "battery", "display".</summary>
+    /// <summary>A quick tile's main area was clicked: "wifi", "bluetooth", "focus", "battery".</summary>
     public event Action<string>? QuickTileClicked;
 
     /// <summary>A details panel opened, or closed (None).</summary>
@@ -60,6 +63,8 @@ public partial class DashboardView
 
     /// <summary>Display device, refresh rate in Hz.</summary>
     public event Action<string, int>? RefreshRateChosen;
+
+    public event Action<PowerMode>? PowerModeChosen;
 
     /// <summary>An ms-settings: page or a program to open.</summary>
     public event Action<string>? SettingsLinkClicked;
@@ -92,6 +97,7 @@ public partial class DashboardView
         AddTile("focus", "Focus", "", details: QuickDetail.None);
         AddTile("battery", "Battery", "", details: QuickDetail.None, opensWindows: true);
         AddTile("display", "Display", "", details: QuickDetail.Display);
+        AddTile("power", "Power mode", "\uE7E8", details: QuickDetail.Power);
         DetailBack.Click += (_, _) => CloseDetail();
         DetailAction.Click += (_, _) => QuickDetailRefresh?.Invoke();
         PasswordConnect.Click += (_, _) => SubmitPassword();
@@ -170,7 +176,8 @@ public partial class DashboardView
         };
         var top = new DockPanel { LastChildFill = true, Height = 22 };
         Button? more = null;
-        if (details != QuickDetail.None && id != "display")
+        bool tileOpensDetails = details is QuickDetail.Display or QuickDetail.Power; // Nothing to switch: the tile opens its choices.
+        if (details != QuickDetail.None && !tileOpensDetails)
         {
             more = new Button
             {
@@ -203,9 +210,9 @@ public partial class DashboardView
         content.HorizontalAlignment = HorizontalAlignment.Stretch;
         button.Click += (_, _) =>
         {
-            if (id == "display")
+            if (tileOpensDetails)
             {
-                OpenDetail(QuickDetail.Display);
+                OpenDetail(details);
             }
             else
             {
@@ -419,6 +426,7 @@ public partial class DashboardView
             QuickDetail.WiFi => "Wi-Fi",
             QuickDetail.Bluetooth => "Bluetooth devices",
             QuickDetail.Display => "Display",
+            QuickDetail.Power => "Power mode",
             _ => "",
         };
         DetailAction.Content = "Refresh";
@@ -554,8 +562,43 @@ public partial class DashboardView
             }
             DetailList.Children.Add(rates);
         }
+        // Windows has no API for Night light: its state lives in an undocumented CloudStore blob whose
+        // format and place (now one per display) change between Windows builds, so Windows' page switches it.
         DetailList.Children.Add(LinkRow("Night light", "ms-settings:nightlight"));
         DetailList.Children.Add(LinkRow("More display settings", "ms-settings:display"));
+    }
+
+    public void ShowPower(PowerDetailView v)
+    {
+        if (Detail != QuickDetail.Power)
+        {
+            return;
+        }
+        DetailList.Children.Clear();
+        var reading = v.Reading;
+        SetDetailNote(v.Note ?? reading?.Unavailable ?? (reading is null ? "Reading the power mode…" : null));
+        if (reading is { Available: true })
+        {
+            var modes = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+            foreach (var mode in PowerModeOverlays.All)
+            {
+                bool current = reading.Mode == mode;
+                var chip = Chip(v.Busy == mode ? "Switching…" : PowerModeOverlays.Name(mode), current, v.Busy is null && !current);
+                chip.HorizontalContentAlignment = HorizontalAlignment.Left;
+                chip.Margin = new Thickness(0, 0, 0, 4);
+                var m = mode;
+                chip.Click += (_, _) => PowerModeChosen?.Invoke(m);
+                modes.Children.Add(chip);
+            }
+            DetailList.Children.Add(modes);
+            DetailList.Children.Add(new TextBlock
+            {
+                Style = (Style)Resources["Small"], FontSize = 10, Opacity = 0.7, TextWrapping = TextWrapping.Wrap,
+                Text = "Changes the mode for the power source in use now (plugged in or battery).",
+            });
+        }
+        // Also the way out when Windows offers no power modes to apps here.
+        DetailList.Children.Add(LinkRow("More power settings", "ms-settings:powersleep"));
     }
 
     Button Chip(string text, bool selected, bool enabled)
