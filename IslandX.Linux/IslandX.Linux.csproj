@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A first test of IslandX on Ubuntu: the island with a clock, on IslandX.Core's themes and springs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>islandx</AssemblyName>
+    <RootNamespace>IslandX.Linux</RootNamespace>
+    <Description>IslandX - Dynamic Island for Ubuntu (test)</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <ProjectReference Include="..\IslandX.Core\IslandX.Core.csproj" />
+  </ItemGroup>
+</Project>
