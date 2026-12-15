@@ -141,7 +141,11 @@ public partial class IslandView
     bool _reducedMotion;
 
     /// <summary>Under Reduced or Off motion, messages just fade (no sliding, typing, scrolling or pulsing).</summary>
-    public void SetReducedMotion(bool reduced) => _reducedMotion = reduced;
+    public void SetReducedMotion(bool reduced)
+    {
+        _reducedMotion = reduced;
+        Dashboard.SetReducedMotion(reduced);
+    }
 
     void StartCenterAnimation(IslandActivity a)
     {

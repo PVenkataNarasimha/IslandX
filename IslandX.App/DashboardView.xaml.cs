@@ -84,6 +84,7 @@ public partial class DashboardView : UserControl
         _windowsSettings = DockButton(WindowsSettingsGlyph, "Windows Settings");
         _windowsSettings.Click += (_, _) => SettingsLinkClicked?.Invoke("ms-settings:");
         DockBar.Children.Add(_windowsSettings);
+        InitMotion();
         InitMusicPage();
 
         ScreenTile.Click += (_, _) => ShowPage(DashPage.ScreenTime);
@@ -260,29 +261,25 @@ public partial class DashboardView : UserControl
 
     public void ShowPage(DashPage page)
     {
-        bool changed = page != Page;
+        var before = Page;
+        bool changed = page != before;
         Page = page;
-        HomePage.Visibility = Vis(page == DashPage.Home);
-        FocusPage.Visibility = Vis(page == DashPage.Focus);
-        ScreenPage.Visibility = Vis(page == DashPage.ScreenTime);
-        ClipPage.Visibility = Vis(page == DashPage.Clipboard);
-        NotesPage.Visibility = Vis(page == DashPage.Notes);
-        SystemPage.Visibility = Vis(page == DashPage.System);
-        ControlsPage.Visibility = Vis(page == DashPage.Controls);
-        CalendarPage.Visibility = Vis(page == DashPage.Calendar);
-        NotificationsPage.Visibility = Vis(page == DashPage.Notifications);
-        MessagePage.Visibility = Vis(page == DashPage.Message);
-        WeatherPage.Visibility = Vis(page == DashPage.Weather);
-        UnitsPage.Visibility = Vis(page == DashPage.Units);
-        MusicPage.Visibility = Vis(page == DashPage.Music);
+        foreach (var (p, element) in _pages)
+        {
+            element.Visibility = Vis(p == page);
+        }
+        if (changed)
+        {
+            SlidePage(before, page);
+        }
         HeaderSubtitle(page);
         PageTitle.Text = Title(page);
         foreach (var (p, b) in _dock)
         {
             bool current = p == page;
-            b.Background = current ? _text : Brushes.Transparent;
             b.Foreground = current ? _back : _secondary;
         }
+        PlaceDockHighlight(glide: changed);
         if (_windowsSettings is not null)
         {
             _windowsSettings.Foreground = _secondary; // Never "current": it opens another app.

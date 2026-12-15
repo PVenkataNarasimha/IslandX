@@ -268,6 +268,7 @@ public partial class DashboardView
         {
             button.Visibility = Vis(!_dockAvailable.TryGetValue(p, out bool a) || a);
         }
+        PlaceDockHighlight(glide: false);
     }
 
     // Header

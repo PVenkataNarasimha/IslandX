@@ -1117,7 +1117,11 @@
 
         <!-- Dock: every page as an icon, and Settings. -->
         <Border Grid.Row="2" Margin="0,8,0,0" CornerRadius="23" Background="{DynamicResource TileBrush}" Padding="4">
-            <UniformGrid x:Name="DockBar" Rows="1" />
+            <Grid>
+                <!-- Behind the current page's icon; glides to the next one (DashboardView.Motion). -->
+                <Border x:Name="DockHighlight" Height="38" CornerRadius="19" HorizontalAlignment="Left" Background="{DynamicResource TextBrush}" IsHitTestVisible="False" />
+                <UniformGrid x:Name="DockBar" Rows="1" />
+            </Grid>
         </Border>
     </Grid>
 </UserControl>
