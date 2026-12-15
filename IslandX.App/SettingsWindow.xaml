@@ -337,6 +337,10 @@
                                             <ComboBox ItemsSource="{Binding Shapes}" DisplayMemberPath="Label" SelectedValuePath="Value" HorizontalAlignment="Left" MinWidth="220"
                                                       SelectedValue="{c:Setting Shape}" AutomationProperties.Name="Shape" />
                                         </c:Row>
+                                        <c:Row Label="Motion" Description="How the island opens, closes and changes. When Windows' Animation effects are off, the island keeps movement to a minimum.">
+                                            <ComboBox ItemsSource="{Binding MotionStyleOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" HorizontalAlignment="Left" MinWidth="220"
+                                                      SelectedValue="{c:Setting MotionStyle}" AutomationProperties.Name="Motion" />
+                                        </c:Row>
                                         <c:Row Label="Edge light" Description="A soft light runs once around the island when something happens.">
                                             <CheckBox Content="Light up the outline" IsChecked="{c:Setting EdgeLight}" />
                                         </c:Row>
@@ -361,6 +365,7 @@
                                         </DockPanel>
                                         <StackPanel Style="{StaticResource FeatureOptions}">
                                             <CheckBox Content="Open the island for a moment when a new song starts" IsChecked="{c:Setting MusicShowOnTrackChange}" />
+                                            <CheckBox Content="Take colours from the album picture" IsChecked="{c:Setting MusicArtColors}" Margin="0,8,0,0" />
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>

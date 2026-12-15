@@ -691,7 +691,7 @@ public partial class IslandWindow : Window
     void TuneSprings()
     {
         bool reduced = ReducedMotion;
-        double speed = _s.AnimationSpeed;
+        double speed = Motion.Speed = _s.AnimationSpeed;
         double damping = reduced ? 1 : 1 - 0.45 * _s.Bounce / 100.0;
         double geometry = (reduced ? 0.2 : 0.46) / speed;
         foreach (var s in new[] { _w, _h })

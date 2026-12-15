@@ -28,6 +28,7 @@ public partial class IslandWindow
     MediaInfo? _music;
     byte[]? _artBytes;
     ImageSource? _art;
+    string? _artColor;
     string? _trackKey;
     bool _mediaStarted;
 
@@ -105,6 +106,7 @@ public partial class IslandWindow
         {
             _artBytes = m?.Art;
             _art = DecodeArt(_artBytes);
+            _artColor = ColorOf(_art as BitmapSource);
         }
         RefreshMusic();
         if (MusicShown != wasShown)
@@ -123,6 +125,7 @@ public partial class IslandWindow
     {
         RefreshDashboardMusic();
         UpdateCompactFocus();
+        View.SetArtColor(MusicShown && _s.MusicArtColors ? _artColor : null);
         View.SetMusic(MusicShown ? _music : null, _art);
         bool playing = MusicShown && _music!.IsPlaying && IsVisible;
 
@@ -213,6 +216,21 @@ public partial class IslandWindow
         {
             return null; // Not an image WPF can read: show the placeholder.
         }
+    }
+
+    /// <summary>The picture's main colour, read from a copy of about 32 x 32 pixels.</summary>
+    internal static string? ColorOf(BitmapSource? art)
+    {
+        if (art is null)
+        {
+            return null;
+        }
+        double scale = 32.0 / Math.Max(art.PixelWidth, art.PixelHeight);
+        BitmapSource small = scale < 1 ? new TransformedBitmap(art, new ScaleTransform(scale, scale)) : art;
+        var bgra = new FormatConvertedBitmap(small, PixelFormats.Bgra32, null, 0);
+        var pixels = new byte[bgra.PixelWidth * bgra.PixelHeight * 4];
+        bgra.CopyPixels(pixels, bgra.PixelWidth * 4, 0);
+        return ArtColor.Pick(pixels);
     }
 
     void StopMusic()

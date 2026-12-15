@@ -84,6 +84,7 @@ public partial class DashboardView : UserControl
         _windowsSettings = DockButton(WindowsSettingsGlyph, "Windows Settings");
         _windowsSettings.Click += (_, _) => SettingsLinkClicked?.Invoke("ms-settings:");
         DockBar.Children.Add(_windowsSettings);
+        InitMotion();
         InitMusicPage();
 
         ScreenTile.Click += (_, _) => ShowPage(DashPage.ScreenTime);
@@ -243,6 +244,7 @@ public partial class DashboardView : UserControl
         {
             bar.Background = _track;
         }
+        SetArtColor(_artColor); // Made readable on this theme's background.
         ShowPage(Page); // Dock colors.
     }
 
@@ -260,29 +262,25 @@ public partial class DashboardView : UserControl
 
     public void ShowPage(DashPage page)
     {
-        bool changed = page != Page;
+        var before = Page;
+        bool changed = page != before;
         Page = page;
-        HomePage.Visibility = Vis(page == DashPage.Home);
-        FocusPage.Visibility = Vis(page == DashPage.Focus);
-        ScreenPage.Visibility = Vis(page == DashPage.ScreenTime);
-        ClipPage.Visibility = Vis(page == DashPage.Clipboard);
-        NotesPage.Visibility = Vis(page == DashPage.Notes);
-        SystemPage.Visibility = Vis(page == DashPage.System);
-        ControlsPage.Visibility = Vis(page == DashPage.Controls);
-        CalendarPage.Visibility = Vis(page == DashPage.Calendar);
-        NotificationsPage.Visibility = Vis(page == DashPage.Notifications);
-        MessagePage.Visibility = Vis(page == DashPage.Message);
-        WeatherPage.Visibility = Vis(page == DashPage.Weather);
-        UnitsPage.Visibility = Vis(page == DashPage.Units);
-        MusicPage.Visibility = Vis(page == DashPage.Music);
+        foreach (var (p, element) in _pages)
+        {
+            element.Visibility = Vis(p == page);
+        }
+        if (changed)
+        {
+            SlidePage(before, page);
+        }
         HeaderSubtitle(page);
         PageTitle.Text = Title(page);
         foreach (var (p, b) in _dock)
         {
             bool current = p == page;
-            b.Background = current ? _text : Brushes.Transparent;
             b.Foreground = current ? _back : _secondary;
         }
+        PlaceDockHighlight(glide: changed);
         if (_windowsSettings is not null)
         {
             _windowsSettings.Foreground = _secondary; // Never "current": it opens another app.
@@ -469,16 +467,37 @@ public partial class DashboardView : UserControl
             _ => "",
     };
 
+    (string Title, string Artist)? _song;
+    ImageSource? _songArt;
+
     public void SetNowPlaying(MediaInfo? m, ImageSource? art)
     {
+        bool move = _song is not null && m is not null && IsVisible && !_reducedMotion;
+        bool newSong = move && (m!.Title, m.Artist) != _song;
+        _song = m is null ? null : (m.Title, m.Artist);
+        ShowArt(art, fade: move && !ReferenceEquals(art, _songArt));
+        _songArt = art;
         NowTitle.Text = m is null ? "Nothing playing" : m.Title.Length > 0 ? m.Title : "Unknown title";
         NowArtist.Text = m is null ? "Play music in any app" : string.Join(" · ", new[] { m.Artist, m.AppName }.Where(x => x.Length > 0));
         NowPlayButton.Visibility = Vis(m is not null);
         NowPlayButton.IsEnabled = m?.CanPlayPause ?? false;
         NowPlayButton.Content = m?.IsPlaying == true ? "" : "";
-        NowArt.Background = art is null ? _hover : Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill });
-        SetMusicTile(m, art);
+        SetMusicTile(m);
         SetMusicPage(m, art);
+        if (newSong)
+        {
+            Motion.NewSong(NowTitle, NowArtist, MusicTileTitle, MusicTileArtist, MusicPageTitle, MusicPageArtist);
+        }
+    }
+
+    /// <summary>The song's picture on the Home tiles and the Music page; from one song to the next it cross-fades.</summary>
+    void ShowArt(ImageSource? art, bool fade)
+    {
+        Brush picture = art is null ? _hover : Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill });
+        foreach (var frame in new[] { NowArt, MusicTileArt, MusicPageArt })
+        {
+            Motion.ShowPicture(frame, picture, fade);
+        }
     }
 
     // Focus

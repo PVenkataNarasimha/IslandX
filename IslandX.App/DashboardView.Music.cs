@@ -56,6 +56,24 @@ public partial class DashboardView
         MusicPageTrack.SizeChanged += (_, _) => SetMusicProgress(DateTimeOffset.Now);
     }
 
+    string? _artColor;
+
+    /// <summary>The Music page's progress and source label in the song's colour; null for the theme's.</summary>
+    public void SetArtColor(string? hex)
+    {
+        _artColor = hex;
+        if (hex is null || _lastTheme is null)
+        {
+            MusicPageFill.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "TextBrush");
+            MusicPageSourceText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AccentBrush");
+            MusicPageSource.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "AccentSoftBrush");
+            return;
+        }
+        Color color = IslandView.ParseColor(ArtColor.Readable(hex, _lastTheme.BackgroundColor));
+        MusicPageFill.Background = MusicPageSourceText.Foreground = Frozen(new SolidColorBrush(color));
+        MusicPageSource.Background = Tint(color, 0.2);
+    }
+
     double SeekFraction(MouseEventArgs e) =>
         MusicPageTrack.ActualWidth > 0 ? Math.Clamp(e.GetPosition(MusicPageTrack).X / MusicPageTrack.ActualWidth, 0, 1) : 0;
 
@@ -66,11 +84,9 @@ public partial class DashboardView
         _musicShown = m;
         if (m is null)
         {
-            MusicPageArt.Background = _hover;
             MusicPageArtGlyph.Visibility = Visibility.Visible;
             return;
         }
-        MusicPageArt.Background = art is null ? _hover : Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill });
         MusicPageArtGlyph.Visibility = Vis(art is null);
         MusicPageSourceText.Text = m.AppName.Length > 0 ? $"Playing from {m.AppName}" : "Now playing";
         MusicPageTitle.Text = m.Title.Length > 0 ? m.Title : "Unknown title";

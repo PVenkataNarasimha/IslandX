@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace IslandX.Core;
 
 public enum Anchor { Center, Left, Right }
@@ -88,6 +90,20 @@ public sealed class IslandSettings
     /// <summary>0 = content only fades in, 100 = it also zooms in strongly.</summary>
     public int AnimationIntensity { get; set; } = 50;
 
+    /// <summary>The three values above as one choice; not saved itself. Null when they match no style.</summary>
+    [JsonIgnore]
+    public MotionStyle? MotionStyle
+    {
+        get => MotionStyles.Of(this);
+        set
+        {
+            if (value is { } style)
+            {
+                MotionStyles.Apply(this, style);
+            }
+        }
+    }
+
     public MotionPreference Motion { get; set; } = MotionPreference.System;
 
     /// <summary>
@@ -105,6 +121,9 @@ public sealed class IslandSettings
 
     /// <summary>Open the island for a few seconds when a new track starts.</summary>
     public bool MusicShowOnTrackChange { get; set; } = true;
+
+    /// <summary>While music plays, the bars, the progress bar and the island's light take the album picture's main colour.</summary>
+    public bool MusicArtColors { get; set; } = true;
 
     // Battery (laptops; nothing shows on a PC without a battery)
     /// <summary>Widen the island for a moment when the charger is plugged in or out, or the battery runs low.</summary>

@@ -268,6 +268,7 @@ public partial class DashboardView
         {
             button.Visibility = Vis(!_dockAvailable.TryGetValue(p, out bool a) || a);
         }
+        PlaceDockHighlight(glide: false);
     }
 
     // Header
@@ -307,7 +308,7 @@ public partial class DashboardView
         ClockTileDate.Text = now.ToString("dddd, d MMM", culture);
     }
 
-    void SetMusicTile(MediaInfo? m, ImageSource? art)
+    void SetMusicTile(MediaInfo? m)
     {
         MusicTileTitle.Text = m is null ? "Nothing playing" : m.Title.Length > 0 ? m.Title : "Unknown title";
         MusicTileArtist.Text = m is null ? "Play music in any app" : m.Artist;
@@ -315,7 +316,6 @@ public partial class DashboardView
         MusicTilePlay.IsEnabled = m?.CanPlayPause ?? false;
         MusicTilePrev.IsEnabled = m?.CanPrevious ?? false;
         MusicTileNext.IsEnabled = m?.CanNext ?? false;
-        MusicTileArt.Background = art is null ? _hover : Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill });
     }
 
     public void SetWater(int glasses, int goal)

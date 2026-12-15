@@ -271,7 +271,7 @@ public partial class IslandView
     /// <summary>Line, or Minimal at rest: a bare bar or tab with nothing inside (the arrow for Minimal).</summary>
     bool BareAtRest(double h) => (_shape == IslandShape.Line || _minimal) && h < 14;
 
-    /// <summary>"" = the theme's accent.</summary>
+    /// <summary>"" = the album picture's colour while one is set, else the theme's accent.</summary>
     public void SetMusicBarColor(string hex)
     {
         _barColor = hex;
@@ -280,7 +280,9 @@ public partial class IslandView
 
     void ApplyBarColor()
     {
-        var brush = Brush(Values.IsValid(_barColor) ? _barColor : _theme.AccentColor);
+        var brush = Brush(Values.IsValid(_barColor) ? _barColor
+            : _artColor is { } art ? ArtColor.Readable(art, _theme.BackgroundColor)
+            : _theme.AccentColor);
         foreach (Border bar in BarsSmall.Children.Cast<Border>().Concat(BarsLarge.Children.Cast<Border>()))
         {
             bar.Background = brush;
