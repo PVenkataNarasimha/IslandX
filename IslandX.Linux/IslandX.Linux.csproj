@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- IslandX for Ubuntu, on the same IslandX.Core as the Windows app. Avalonia draws it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>islandx</AssemblyName>
+    <RootNamespace>IslandX.Linux</RootNamespace>
+    <Description>IslandX - Dynamic Island for Ubuntu</Description>
+    <!-- One thread for garbage collection and no background copy of the heap: a small app, less memory. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <!-- The version Avalonia itself uses. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
+    <ProjectReference Include="..\IslandX.Core\IslandX.Core.csproj" />
+  </ItemGroup>
+</Project>

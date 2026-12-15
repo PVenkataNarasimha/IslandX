@@ -1,0 +1,295 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Platform;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using IslandX.Core;
+using IslandX.Linux.Services;
+
+namespace IslandX.Linux;
+
+/// <summary>
+/// The island: hangs from the top of the screen (below GNOME's top bar). Hover shows a small panel, a click
+/// opens the dashboard. The window keeps one size, bigger than the open island; only the pill inside it grows.
+/// This part holds what happens; IslandWindow.Faces.cs how it looks and moves.
+/// </summary>
+sealed partial class IslandWindow : Window
+{
+    readonly SettingsStore _store = new(Path.Combine(SettingsStore.DefaultDirectory, "settings.json"));
+    readonly NotesStore _notes = new();
+    readonly MediaPlayers _players = new();
+    readonly VolumeControl _volume = new();
+    readonly FocusTimer _focus = new();
+    readonly DispatcherTimer _hoverTimer, _leaveTimer, _messageTimer, _clock;
+    readonly DispatcherTimer _second = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    IslandSettings _s;
+    BatteryState _battery = BatteryState.None;
+    string? _song;
+    bool _wasActive;
+    SettingsWindow? _settingsWindow;
+
+    public IslandWindow()
+    {
+        var loaded = _store.Load();
+        if (loaded.Error is { } error)
+        {
+            SafeFile.PutAside(_store.FilePath, error);
+        }
+        _s = loaded.Settings;
+
+        Title = "IslandX";
+        WindowDecorations = WindowDecorations.None;
+        Background = Brushes.Transparent;
+        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        CanResize = false;
+        ShowInTaskbar = false;
+        ShowActivated = false;
+        Width = Dashboard.DashWidth + 2 * CatchMargin;
+        Height = Dashboard.DashHeight + CatchMargin;
+        // A dock, like a panel: GNOME keeps it above normal windows, on every workspace, out of Alt+Tab,
+        // and below fullscreen apps. Not Topmost as well: that would put it above fullscreen apps too.
+        X11Properties.SetNetWmWindowType(this, X11NetWmWindowType.Dock);
+        Content = new Panel { Background = Brushes.Transparent, Children = { _pill } }; // Transparent, not null: it takes the mouse.
+
+        _hoverTimer = Once(() => Show(Face.Preview));
+        _leaveTimer = Once(() => Show(Face.Compact));
+        _messageTimer = Once(() =>
+        {
+            if (_face == Face.Message)
+            {
+                Show(Face.Compact);
+            }
+        });
+        _clock = Once(OnMinute);
+        _second.Tick += (_, _) => OnSecond();
+
+        _players.FromBrowsers = _s.MusicFromBrowsers;
+        _focus.Rounds = _s.FocusRounds;
+        _focus.AutoStartNext = _s.FocusAutoStart;
+        _focus.SetMode(FocusMode.Pomodoro, FocusLength(FocusMode.Pomodoro));
+
+        AddPointer();
+        _pill.ContextMenu = new ContextMenu { Items = { MenuItem("Open", OpenDashboard), MenuItem("Settings", OpenSettings), new Separator(), MenuItem("Quit IslandX", Close) } };
+        Build();
+        Place();
+
+        _players.Changed += OnMusic;
+        _volume.Changed += OnVolume;
+        Opened += (_, _) =>
+        {
+            Place();
+            TakeMouse();
+            Screens.Changed += (_, _) => Place();
+            _ = _players.StartAsync();
+            _volume.Start();
+            DispatcherTimer.RunOnce(Report, TimeSpan.FromSeconds(1));
+        };
+        // The dashboard takes the keyboard (for notes); using another window closes it.
+        Activated += (_, _) => _wasActive = true;
+        Deactivated += (_, _) =>
+        {
+            if (_wasActive && _face == Face.Dashboard)
+            {
+                Show(Face.Compact);
+            }
+            _wasActive = false;
+        };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && _face == Face.Dashboard)
+            {
+                Show(Face.Compact);
+            }
+        };
+        Closed += (_, _) =>
+        {
+            _settingsWindow?.Close();
+            _notes.Flush();
+            _players.Dispose();
+            _volume.Dispose();
+            _x11.Dispose();
+        };
+    }
+
+    // Clock and battery
+
+    void OnMinute()
+    {
+        Place(); // The desktop's bar may have appeared or moved since.
+        var before = _battery;
+        _battery = LinuxBattery.Read(LinuxBattery.Folder);
+        ShowClock();
+        if (_battery == before)
+        {
+            return;
+        }
+        ShowBattery();
+        if (!_s.BatteryActivities || !_battery.HasBattery)
+        {
+            return;
+        }
+        int low = _battery.LowLevel(_s.BatteryLowPercent, _s.BatteryCriticalPercent);
+        if (_battery.AcOnline != before.AcOnline)
+        {
+            Say(_battery.AcOnline ? Icons.Bolt : Icons.Battery, $"{_battery.StatusText} · {_battery.Percent}%");
+        }
+        else if (low > before.LowLevel(_s.BatteryLowPercent, _s.BatteryCriticalPercent))
+        {
+            Say(Icons.Battery, $"Battery low · {_battery.Percent}%", seconds: 5);
+        }
+    }
+
+    // Music and volume
+
+    /// <summary>The track to show; null when music is off.</summary>
+    Track? Music => _s.MusicEnabled ? _players.Current : null;
+
+    void OnMusic()
+    {
+        string? song = Music is { } t ? t.Title + "\n" + t.Artist : null;
+        bool another = song is not null && _song is not null && song != _song;
+        _song = song;
+        ShowMusic();
+        if (_face == Face.Compact)
+        {
+            Move(); // Wider or narrower.
+        }
+        if (another && _s.MusicShowOnTrackChange && Music!.IsPlaying && _face is Face.Compact or Face.Message && !_mouseOver)
+        {
+            Show(Face.Preview);
+            Start(_leaveTimer, 3000);
+        }
+    }
+
+    void OnVolume(bool external)
+    {
+        _dash.SetVolume(_volume.Level, _volume.Muted);
+        if (external && _s.VolumeActivity && _volume.Level is { } level)
+        {
+            bool muted = _volume.Muted;
+            Say(muted ? Icons.Muted : Icons.Speaker, muted ? "Muted" : $"{level}%", 1.8, muted ? 0 : level / 100.0);
+        }
+    }
+
+    // Focus timer
+
+    TimeSpan FocusLength(FocusMode mode) => TimeSpan.FromMinutes(mode == FocusMode.Timer ? _s.TimerMinutes : _s.FocusMinutes);
+
+    void ChangeFocus(Action<DateTimeOffset> change)
+    {
+        change(DateTimeOffset.Now);
+        ShowFocus();
+    }
+
+    void ToggleFocus(DateTimeOffset now)
+    {
+        if (_focus.IsRunning)
+        {
+            _focus.Pause(now);
+        }
+        else
+        {
+            _focus.Start(now);
+        }
+    }
+
+    void FinishFocus(DateTimeOffset now) => _focus.Finish(now, FocusLength(FocusMode.Pomodoro), TimeSpan.FromMinutes(_s.BreakMinutes));
+
+    void OnSecond()
+    {
+        if (_focus.IsRunning)
+        {
+            var now = DateTimeOffset.Now;
+            if (_focus.IsDone(now))
+            {
+                FinishFocus(now);
+                Say(Icons.Timer, _focus.Mode == FocusMode.Timer ? "Time's up" : _focus.OnBreak ? $"Break · {_s.BreakMinutes} min" : $"Focus · {_s.FocusMinutes} min", seconds: 6);
+            }
+            ShowFocus();
+        }
+        TickMusic();
+    }
+
+    /// <summary>Runs only while something on the island changes every second.</summary>
+    void UpdateSecondTimer() =>
+        _second.IsEnabled = _focus.IsRunning || (_face is Face.Preview or Face.Dashboard && Music?.IsPlaying == true);
+
+    // Settings
+
+    void OpenSettings()
+    {
+        Show(Face.Compact); // It would cover the window.
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+        _settingsWindow = new SettingsWindow(_s, ApplySettings);
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+    }
+
+    void ApplySettings(IslandSettings settings)
+    {
+        bool length = settings.FocusMinutes != _s.FocusMinutes || settings.TimerMinutes != _s.TimerMinutes;
+        _s = IslandJson.Clone(settings).Normalize();
+        try
+        {
+            _store.Save(_s);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"IslandX: settings not saved ({e.Message}).");
+        }
+        if (length && !_focus.HasStarted)
+        {
+            _focus.SetMode(_focus.Mode, FocusLength(_focus.Mode));
+        }
+        if (_players.FromBrowsers != _s.MusicFromBrowsers)
+        {
+            _players.FromBrowsers = _s.MusicFromBrowsers;
+            _players.Refresh();
+        }
+        Build();
+    }
+
+    /// <summary>One line for whoever starts it from a terminal: where the desktop really put the window.</summary>
+    void Report()
+    {
+        var screen = Screens.Primary;
+        Console.WriteLine($"IslandX: desktop {Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "?"}"
+            + $" ({Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? "?"}), screen {screen?.Bounds}, work area {screen?.WorkingArea},"
+            + $" scale {screen?.Scaling}, window at {Position}, see-through: {ActualTransparencyLevel}");
+    }
+
+    static MenuItem MenuItem(string text, Action action)
+    {
+        var item = new MenuItem { Header = text };
+        item.Click += (_, _) => action();
+        return item;
+    }
+
+    static void Start(DispatcherTimer timer, double milliseconds)
+    {
+        timer.Stop();
+        timer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, milliseconds));
+        timer.Start();
+    }
+
+    static DispatcherTimer Once(Action action)
+    {
+        var timer = new DispatcherTimer();
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            action();
+        };
+        return timer;
+    }
+}

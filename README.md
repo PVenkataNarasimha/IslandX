@@ -1,7 +1,7 @@
 # IslandX
 
 A Dynamic Island for Windows 11 (and Windows 10 2004+), in C# / WPF on .NET 10.
-Standalone: no Windhawk or other modding tools.
+Standalone: no Windhawk or other modding tools. A first version for [Ubuntu](#ubuntu) is included.
 
 - **Island**: a floating pill at the top of the screen; hover or click to open it.
 - **Dashboard**: music, Control Center, calendar, notifications, focus timer, screen time,
@@ -68,6 +68,27 @@ Settings: `%LOCALAPPDATA%\IslandX\settings.json`, applied live when saved. Error
 `islandx-app.log` in the same folder. Nothing leaves the PC except the weather (opt-in,
 Open-Meteo) and update checks (GitHub).
 
+## Ubuntu
+
+A first version for the Ubuntu desktop (GNOME), in C# / Avalonia on the same core: the island with
+the time or the playing song, a hover panel, and a dashboard with music controls, volume, battery,
+focus timer and notes. All themes and motion styles, and start at login.
+
+1. Download the `islandx-ubuntu-deb` artifact from a [CI run](../../actions/workflows/ci.yml) of
+   `main` (GitHub asks you to sign in) and extract it, or build it: `packaging/linux/build-deb.sh`.
+2. `sudo apt install ./islandx_<version>_amd64.deb`, then start IslandX from the app list.
+3. To remove it: `sudo apt remove islandx`.
+
+Click the island to open it, press Esc or click elsewhere to close it, right-click it for Settings
+and Quit. Settings and notes are in `~/.local/share/IslandX`. Nothing leaves the PC, except that
+album pictures are downloaded from where the player says they are.
+
+- Needs Ubuntu 22.04 or later on a 64-bit Intel or AMD PC. Tested on Ubuntu 26.04 with GNOME 50 on
+  one screen at 100% scale; other versions, scales and several screens are not tested yet.
+- The island hangs below GNOME's top bar, and GNOME's own notifications appear over it.
+- Not there yet: Wi-Fi and Bluetooth, notifications, calendar, screen time, clipboard history,
+  note reminders, keyboard shortcuts, and updating itself (install the new `.deb` instead).
+
 ## Build
 
 Requirements: the .NET 10 SDK; for the installer, also the Windows 10/11 SDK (makeappx, signtool).
@@ -89,8 +110,9 @@ the calendar, the startup task and self-updates; run from a folder, those are un
 | `IslandX.App` | WPF app: island, dashboard, settings window, tray icon, updater |
 | `IslandX.Core` | Settings, themes, update logic, animation and other logic with no Windows dependency (unit-tested) |
 | `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, power mode, battery, system monitor, clipboard, notifications, calendar, weather, update download and install |
+| `IslandX.Linux` | The Ubuntu app (Avalonia). Not in `IslandX.sln`: build it with `dotnet build IslandX.Linux` |
 | `IslandX.Tests` | xUnit tests for Core |
-| `packaging` | MSIX manifest, build script, Install/Uninstall scripts |
+| `packaging` | MSIX manifest, build script, Install/Uninstall scripts; `packaging/linux` builds the `.deb` |
 | `tools/perf` | `perf-check.ps1` measures start time, idle CPU, memory, exit time and size against `budget.json` (CI runs it on every pull request); the other scripts measure CPU and memory of the installed app |
 | `tools/make_icon.py` | Generates `res/islandx.ico` |
 

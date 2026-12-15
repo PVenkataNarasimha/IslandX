@@ -56,7 +56,7 @@ public static class MediaApps
         ["SpotifyAB.SpotifyMusic"] = "Spotify",
     };
 
-    static readonly string[] Browsers = ["msedge", "chrome", "brave", "opera", "firefox", "vivaldi", "arc", "browser", "thebrowsercompany.arc"];
+    static readonly string[] Browsers = ["msedge", "chrome", "brave", "opera", "firefox", "chromium", "vivaldi", "arc", "browser", "thebrowsercompany.arc"];
 
     /// <summary>
     /// True for a web browser's media session. Firefox reports a hex hash of its folder, so an

@@ -1,6 +1,6 @@
 # Builds and tests IslandX on every pull request (and on main), so a change is
 # known to build with 0 warnings and pass the unit tests before it is merged.
-# Nothing is packaged, signed or published here; see release.yml for that.
+# Nothing is signed or published here; see release.yml for that.
 name: CI
 
 on:
@@ -80,3 +80,35 @@ jobs:
 
       - name: Test IslandX.Core (warnings are errors)
         run: dotnet test IslandX.Tests -c Release --logger "console;verbosity=normal"
+
+  ubuntu:
+    # Builds IslandX for Ubuntu and its .deb, installs it, and checks that the island starts and stays
+    # up on a virtual screen. The .deb can be downloaded from the run's page.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the .deb (warnings are errors)
+        run: packaging/linux/build-deb.sh
+
+      - name: Install and start it
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb ./artifacts/islandx_*_amd64.deb
+          code=0
+          timeout 15 xvfb-run -a islandx > island.log 2>&1 || code=$?
+          cat island.log
+          # 124: still running when the time was up, as it should be.
+          [ "$code" = 124 ] || { echo "::error::IslandX stopped by itself (exit code $code)."; exit 1; }
+          grep -q "window at" island.log || { echo "::error::The island's window didn't open."; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: islandx-ubuntu-deb
+          path: artifacts/*.deb
+          if-no-files-found: error

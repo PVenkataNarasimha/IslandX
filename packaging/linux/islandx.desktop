@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=IslandX
+Comment=A dynamic island at the top of the screen
+Exec=islandx
+Icon=islandx
+Terminal=false
+Categories=Utility;
+StartupNotify=false
