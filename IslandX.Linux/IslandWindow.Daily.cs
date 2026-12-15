@@ -1,0 +1,175 @@
+using Avalonia.Threading;
+using IslandX.Core;
+using IslandX.Linux.Pages;
+using IslandX.Linux.Services;
+
+namespace IslandX.Linux;
+
+/// <summary>The day on the island: reminders from notes, breaks, water and the weather.</summary>
+partial class IslandWindow
+{
+    static readonly string WaterPath = Path.Combine(SettingsStore.DefaultDirectory, "water.json");
+
+    readonly DesktopSession _desktop = new();
+    readonly BreakTracker _breaks = new();
+    readonly WaterDay _water = SafeFile.Read<WaterDay>(WaterPath) ?? new();
+
+    /// <summary>Runs only while a reminder is to come, or breaks are on.</summary>
+    readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromSeconds(15) };
+
+    /// <summary>The line of the reminder on the island now; a click on it opens its note.</summary>
+    string? _reminderLine;
+    bool _askingLock, _askingIdle;
+
+    void StartDaily()
+    {
+        _watch.Tick += (_, _) => Watch();
+        _notes.RemindersChanged += UpdateWatch;
+        UpdateWatch();
+    }
+
+    void UpdateWatch()
+    {
+        if (!_s.BreakReminders)
+        {
+            _breaks.Reset();
+        }
+        _watch.IsEnabled = _s.BreakReminders || _notes.HasReminders;
+        ShowReminderIfDue();
+    }
+
+    void Watch()
+    {
+        ShowReminderIfDue();
+        ShowBreakIfDue();
+        _watch.IsEnabled = _s.BreakReminders || _notes.HasReminders;
+    }
+
+    // Reminders
+
+    /// <summary>
+    /// The next due reminder, on the island, and in the desktop's list of notifications for later. One at a time,
+    /// and only when it can be seen: while the island is open or the screen locked, it waits.
+    /// </summary>
+    async void ShowReminderIfDue()
+    {
+        bool Free() => _face is Face.Compact or Face.Message && _reminderLine is null;
+        if (_askingLock || !Free() || !_notes.IsReminderDue)
+        {
+            return;
+        }
+        _askingLock = true;
+        bool locked = await _desktop.IsLockedAsync();
+        _askingLock = false;
+        if (locked || !Free() || _notes.TakeDueReminder() is not var (line, text))
+        {
+            return;
+        }
+        _hoverTimer.Stop(); // The small panel would cover it.
+        Say(Icons.Bell, $"Reminder · {ClipboardHistory.Preview(text, 60)}", seconds: 20);
+        _reminderLine = line;
+        DesktopSettings.Ding();
+        await _desktop.NotifyAsync("Reminder", text, () => OpenReminder(line));
+    }
+
+    void OpenReminder(string line)
+    {
+        OpenDashboard();
+        _dash.ShowPage(DashPage.Notes);
+        _dash.NotesView.OpenReminder(line);
+    }
+
+    // Breaks
+
+    async void ShowBreakIfDue()
+    {
+        if (!_s.BreakReminders || _face != Face.Compact || _askingIdle)
+        {
+            return; // Open: the next look, in a few seconds, finds the same break due.
+        }
+        _askingIdle = true;
+        var idle = await _desktop.IdleAsync();
+        bool away = await _desktop.IsLockedAsync() || (_focus is { Mode: FocusMode.Pomodoro, OnBreak: true, IsRunning: true }); // That is already a break.
+        _askingIdle = false;
+        if (idle is not { } still || _face != Face.Compact
+            || _breaks.Update(DateTimeOffset.Now, still, away, TimeSpan.FromMinutes(_s.EyeBreakMinutes), TimeSpan.FromMinutes(_s.StretchBreakMinutes)) is not { } due)
+        {
+            return;
+        }
+        if (due == BreakKind.Eye)
+        {
+            Say(Icons.Eye, "Rest your eyes · look far away for 20 s", seconds: 20);
+        }
+        else
+        {
+            Say(Icons.Person, $"Time to stretch · {ScreenTimeDay.Format(_s.StretchBreakMinutes * 60.0)} at the screen", seconds: 10);
+        }
+    }
+
+    // Water
+
+    void AddWater(int glasses)
+    {
+        _water.Add(DateOnly.FromDateTime(DateTime.Now), glasses);
+        SafeFile.Write(WaterPath, _water);
+        ShowWater();
+    }
+
+    void ShowWater() => _dash.FocusView.SetWater(_water.Today(DateOnly.FromDateTime(DateTime.Now)), _s.WaterGoal);
+
+    // Weather
+
+    WeatherService? _weatherService;
+    WeatherNow? _weather;
+    string? _weatherError;
+    (string City, TemperatureUnit Unit) _weatherFor;
+    bool _weatherLoading;
+
+    void ShowWeather() => _dash.SetWeather(_s.WeatherEnabled ? _weather : null, _weatherError);
+
+    /// <summary>Asks for the weather when it is on and older than half an hour, or for another city: when the dashboard opens.</summary>
+    async void RefreshWeather()
+    {
+        // Auto: by Ubuntu's region for measurements, which .NET doesn't read.
+        var unit = _s.TemperatureUnit != TemperatureUnit.Auto ? _s.TemperatureUnit
+            : LinuxRegion.IsMetric(Environment.GetEnvironmentVariable) ? TemperatureUnit.Celsius : TemperatureUnit.Fahrenheit;
+        var wanted = (_s.WeatherCity, unit);
+        if (!_s.WeatherEnabled || _s.WeatherCity.Length == 0 || _weatherLoading
+            || (_weather is not null && _weatherFor == wanted && DateTimeOffset.Now - _weather.Updated < TimeSpan.FromMinutes(30)))
+        {
+            return;
+        }
+        if (_weatherFor != wanted)
+        {
+            (_weather, _weatherError) = (null, null);
+            ShowWeather();
+        }
+        _weatherFor = wanted;
+        _weatherLoading = true;
+        try
+        {
+            _weather = await (_weatherService ??= new WeatherService()).GetAsync(wanted.WeatherCity, unit);
+            _weatherError = null;
+        }
+        catch (Exception e)
+        {
+            // An old reading would look like the weather now.
+            _weather = null;
+            _weatherError = e is InvalidOperationException ? e.Message : "Couldn't reach the weather service. It tries again when you open the island.";
+            Console.Error.WriteLine($"IslandX: no weather ({e.Message}).");
+        }
+        _weatherLoading = false;
+        ShowWeather();
+        if (_s.WeatherCity != wanted.WeatherCity || (_s.TemperatureUnit != TemperatureUnit.Auto && _s.TemperatureUnit != unit))
+        {
+            RefreshWeather(); // Changed while it was loading.
+        }
+    }
+
+    void StopDaily()
+    {
+        _watch.Stop();
+        _desktop.Dispose();
+        _weatherService?.Dispose();
+    }
+}

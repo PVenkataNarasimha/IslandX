@@ -5,8 +5,8 @@ using IslandX.Core;
 namespace IslandX.Linux;
 
 /// <summary>
-/// The user's notes (~/.local/share/IslandX/notes.json, the same format as on Windows). Saved a moment
-/// after the last key; <see cref="Flush"/> saves at once when IslandX stops.
+/// The user's notes (~/.local/share/IslandX/notes.json, the same format as on Windows) and the reminders
+/// written in them. Saved a moment after the last key; <see cref="Flush"/> saves at once when IslandX stops.
 /// </summary>
 sealed class NotesStore
 {
@@ -18,9 +18,49 @@ sealed class NotesStore
     {
         _file = SafeFile.Read<NotesFile>(_path)?.Normalize() ?? new NotesFile();
         _save.Tick += (_, _) => Flush();
+        var now = DateTime.Now;
+        foreach (var note in All)
+        {
+            NoteReminder.Sync(note, now);
+            // Missed by a long way while IslandX wasn't running: too late to be useful. A repeating one waits for its next day.
+            foreach (var r in note.Reminders.Where(r => !r.Shown && r.At < now - NoteReminder.Late))
+            {
+                NoteReminder.Advance(r, now);
+            }
+        }
     }
 
     public List<Note> All => _file.Notes;
+
+    /// <summary>A "remind" line was written, changed or snoozed.</summary>
+    public event Action? RemindersChanged;
+
+    /// <summary>A reminder is still to come, so the clock has to be watched.</summary>
+    public bool HasReminders => All.Any(n => n.Reminders.Any(r => !r.Shown));
+
+    public bool IsReminderDue => All.Any(n => NoteReminder.Due(n, DateTime.Now).Any());
+
+    /// <summary>The reminder due first, its line and what it says; it counts as shown from then on.</summary>
+    public (string Line, string Text)? TakeDueReminder()
+    {
+        var now = DateTime.Now;
+        if (All.SelectMany(n => NoteReminder.Due(n, now)).OrderBy(d => d.State.At).FirstOrDefault() is not { State: { } state } due)
+        {
+            return null;
+        }
+        NoteReminder.Advance(state, now);
+        SaveSoon();
+        return (state.Line, due.Text);
+    }
+
+    public void Snooze(Note note, string line)
+    {
+        if (NoteReminder.Snooze(note, line, DateTime.Now))
+        {
+            SaveSoon();
+            RemindersChanged?.Invoke();
+        }
+    }
 
     /// <summary>A new empty note at the top; null when there are too many.</summary>
     public Note? Add()
@@ -38,8 +78,11 @@ sealed class NotesStore
     {
         note.Text = text;
         note.Updated = DateTimeOffset.Now;
-        _save.Stop();
-        _save.Start();
+        SaveSoon();
+        if (NoteReminder.Sync(note, DateTime.Now))
+        {
+            RemindersChanged?.Invoke();
+        }
     }
 
     public void Remove(Note note)
@@ -48,18 +91,17 @@ sealed class NotesStore
         Flush();
     }
 
+    void SaveSoon()
+    {
+        _save.Stop();
+        _save.Start();
+    }
+
     public void Flush()
     {
         _save.Stop();
-        try
-        {
-            // An empty note isn't worth keeping.
-            IslandJson.WriteFile(_path, new NotesFile { Notes = [.. All.Where(n => n.Text.Trim().Length > 0)] });
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Console.Error.WriteLine($"IslandX: notes not saved ({e.Message}).");
-        }
+        // An empty note isn't worth keeping.
+        SafeFile.Write(_path, new NotesFile { Notes = [.. All.Where(n => n.Text.Trim().Length > 0)] });
     }
 }
 
@@ -80,6 +122,19 @@ static class SafeFile
         {
             PutAside(path, e.Message);
             return null;
+        }
+    }
+
+    /// <summary>A full disk or a read-only folder is said in the log, not a reason to stop.</summary>
+    public static void Write<T>(string path, T value)
+    {
+        try
+        {
+            IslandJson.WriteFile(path, value);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"IslandX: {Path.GetFileName(path)} not saved ({e.Message}).");
         }
     }
 

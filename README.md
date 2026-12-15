@@ -71,8 +71,19 @@ Open-Meteo) and update checks (GitHub).
 ## Ubuntu
 
 A first version for the Ubuntu desktop (GNOME), in C# / Avalonia on the same core: the island with
-the time or the playing song, a hover panel, and a dashboard with music controls, volume, battery,
-focus timer and notes. All themes and motion styles, and start at login.
+the time or the playing song, a hover panel, and a dashboard. All themes and motion styles, and start
+at login. The dashboard's pages:
+
+- **Home** and **Music**: the time, weather, battery and volume; the playing song with its controls.
+- **Focus**: the focus timer, and the glasses of water you drank today.
+- **Notes**: `[ ]` lines are checkboxes, and a line such as `remind 3pm call Ravi` (or the bell button)
+  reminds you on the island, with a sound, and stays in GNOME's notification list. Click it to open its
+  note with Snooze and Done. It writes reminders the same way as on Windows.
+- **Weather**: now, the next hours and five days, once you type your city.
+- **Units**: type a number and see it in every unit.
+- **System**: processor, memory, disk and network (and graphics on AMD) with their last minute.
+
+Break reminders (rest your eyes, stretch) are opt-in, in Settings.
 
 1. Download `islandx_<version>_amd64.deb` from the [latest release](../../releases/latest) (from
    0.20.0 on), or build it: `packaging/linux/build-deb.sh`. The newest build of `main` is the
@@ -83,13 +94,16 @@ focus timer and notes. All themes and motion styles, and start at login.
 
 Click the island to open it, press Esc or click elsewhere to close it, right-click it for Settings
 and Quit. Settings and notes are in `~/.local/share/IslandX`. Nothing leaves the PC, except that
-album pictures are downloaded from where the player says they are.
+album pictures are downloaded from where the player says they are, and, once you type a city for the
+weather, its name and place go to Open-Meteo.
 
 - Needs Ubuntu 22.04 or later on a 64-bit Intel or AMD PC. Tested on Ubuntu 26.04 with GNOME 50 on
   one screen at 100% scale; other versions, scales and several screens are not tested yet.
 - The island hangs below GNOME's top bar, and GNOME's own notifications appear over it.
-- Not there yet: Wi-Fi and Bluetooth, notifications, calendar, screen time, clipboard history,
-  note reminders, keyboard shortcuts, and updating itself (install the new `.deb` instead).
+- Break reminders need GNOME: it tells IslandX how long the keyboard and mouse have been still.
+- Not there yet: Wi-Fi, Bluetooth and the other Control Center switches, device alerts,
+  notifications, calendar, screen time, clipboard history, keyboard shortcuts, and updating itself
+  (install the new `.deb` instead).
 
 ## Build
 
@@ -110,8 +124,8 @@ the calendar, the startup task and self-updates; run from a folder, those are un
 | Project | Role |
 |---|---|
 | `IslandX.App` | WPF app: island, dashboard, settings window, tray icon, updater |
-| `IslandX.Core` | Settings, themes, update logic, animation and other logic with no Windows dependency (unit-tested) |
-| `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, power mode, battery, system monitor, clipboard, notifications, calendar, weather, update download and install |
+| `IslandX.Core` | Settings, themes, update logic, weather, animation and other logic with no Windows dependency (unit-tested) |
+| `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, power mode, battery, system monitor, clipboard, notifications, calendar, update download and install |
 | `IslandX.Linux` | The Ubuntu app (Avalonia). Not in `IslandX.sln`: build it with `dotnet build IslandX.Linux` |
 | `IslandX.Tests` | xUnit tests for Core |
 | `packaging` | MSIX manifest, build script, Install/Uninstall scripts; `packaging/linux` builds the `.deb` |

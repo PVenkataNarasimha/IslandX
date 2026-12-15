@@ -1,9 +1,8 @@
 using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
-using IslandX.Core;
 
-namespace IslandX.Services;
+namespace IslandX.Core;
 
 /// <summary>
 /// Current weather from Open-Meteo (open data, no account or key). Only the

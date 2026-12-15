@@ -61,6 +61,47 @@ public sealed class LinuxStatusTests : IDisposable
     }
 
     [Fact]
+    public void Stats_Processor()
+    {
+        var a = LinuxStats.Cpu("cpu  100 20 30 800 50 0 0 0 0 0\ncpu0 100 20 30 800 50 0 0 0 0 0\n")!.Value;
+        var b = LinuxStats.Cpu("cpu  130 20 40 850 60 0 0 0 0 0\n")!.Value;
+        Assert.Equal((850, 880, 120), a); // Waiting for the disk counts as idle, and the kernel's time includes idle.
+        Assert.Equal(40, SystemStats.CpuPercent(a.Idle, a.Kernel, a.User, b.Idle, b.Kernel, b.User)!.Value, 6);
+        Assert.Null(LinuxStats.Cpu(""));
+    }
+
+    [Fact]
+    public void Stats_Memory()
+    {
+        Assert.Equal((6.0 * 1024 * 1024, 8.0 * 1024 * 1024), LinuxStats.Memory("MemTotal:        8192 kB\nMemFree:          100 kB\nMemAvailable:    2048 kB\n"));
+        Assert.Null(LinuxStats.Memory(""));
+    }
+
+    [Fact]
+    public void Stats_NetworkAndDisks_CountOnlyWhatIsAsked()
+    {
+        const string Net = "Inter-|   Receive                                                |  Transmit\n face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets\n"
+            + "    lo:  500       5    0    0    0     0          0         0      500       5    0    0    0     0       0          0\n"
+            + "wlp2s0:12000      90    0    0    0     0          0         0     3400      40    0    0    0     0       0          0\n";
+        Assert.Equal((12000, 3400), LinuxStats.Network(Net, n => n != "lo"));
+        Assert.Equal((0, 0), LinuxStats.Network("", _ => true));
+
+        const string Disks = "   7       0 loop0 10 0 10 1 0 0 0 0 0 9 1\n 259       0 nvme0n1 900 10 5000 300 800 20 6000 400 0 1234 700 0 0 0 0\n 259       1 nvme0n1p1 9 0 9 1 0 0 0 0 0 5 1\n";
+        Assert.Equal(new Dictionary<string, long> { ["nvme0n1"] = 1234 }, LinuxStats.Disks(Disks, d => d == "nvme0n1"));
+    }
+
+    [Theory]
+    [InlineData(true, null, "en_IN.UTF-8", "en_US.UTF-8")] // Ubuntu in English with Indian formats.
+    [InlineData(false, null, null, "en_US.UTF-8")]
+    [InlineData(false, "en_US.UTF-8", "en_IN.UTF-8", "en_IN.UTF-8")]
+    [InlineData(true, null, "", "C.UTF-8")]
+    [InlineData(true, null, null, null)]
+    [InlineData(true, null, null, "de_DE@euro")]
+    [InlineData(true, null, null, "en_??")]
+    public void Region_Measurements(bool metric, string? all, string? measurement, string? lang) =>
+        Assert.Equal(metric, LinuxRegion.IsMetric(name => name switch { "LC_ALL" => all, "LC_MEASUREMENT" => measurement, "LANG" => lang, _ => null }));
+
+    [Fact]
     public void Mpris_AppIds()
     {
         Assert.Equal("spotify", Mpris.AppId("org.mpris.MediaPlayer2.spotify"));
