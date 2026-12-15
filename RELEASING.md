@@ -87,7 +87,11 @@ releases) has to be public.
      - `IslandX-0.17.0.msix`: the update package;
      - `IslandX-0.17.0.msix.sha256`: its checksum;
      - `IslandX.cer`: the certificate;
-     - `IslandX-0.17.0.zip`: the installer for new users.
+     - `IslandX-0.17.0.zip`: the installer for new users;
+   - then builds the Ubuntu app, checks that it installs and starts, and adds
+     `islandx_0.17.0_amd64.deb` to the release, a few minutes after the rest. If only this part
+     fails, the Windows release is out and complete: use *Re-run failed jobs* on the run's page.
+     Ubuntu copies don't update themselves; people install the new `.deb` over the old one.
 
    Notes are generated from the commits. Edit the release on GitHub to write your own: IslandX
    shows them on its Updates page.
