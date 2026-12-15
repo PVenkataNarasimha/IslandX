@@ -47,7 +47,6 @@ public partial class IslandView : UserControl
         Pill.Background = background;
         Pill.BorderBrush = Rim(theme);
         Sheen.Background = SheenBrush(theme.GlassSheen);
-        ApplyGloss(Gloss, theme);
         Pill.BorderThickness = new Thickness(theme.BorderWidth());
 
         // Rounding at rest in the closed island (the slices must fit its height); the blur hides the difference when open.
@@ -57,12 +56,11 @@ public partial class IslandView : UserControl
         bool shadow = theme.ShadowEnabled && theme.ShadowOpacity > 0 && theme.ShadowBlur > 0;
         // As strong as the old effect, which took its strength from the see-through background.
         _shadow.Build(shadow ? Color.FromArgb((byte)Math.Round(255 * theme.ShadowOpacity / 100.0 * opacity), 0, 0, 0) : null, theme.ShadowBlur, theme.ShadowBlur / 4.0, rest);
-        _glow.Build(theme.GlowEnabled ? WithOpacity(ParseColor(theme.GlowColor), 0.9) : null, theme.GlowSize, 0, rest);
         if (!double.IsNaN(Pill.Width))
         {
             _shadow.Fit(Pill.Width, Pill.Height, Pill.CornerRadius.BottomLeft);
-            _glow.Fit(Pill.Width, Pill.Height, Pill.CornerRadius.BottomLeft);
         }
+        ApplyLight();
 
         FontFamily = new FontFamily($"{theme.FontFamily}, Segoe UI");
         GreetingText.FontSize = 13 * theme.FontScale;
@@ -83,6 +81,40 @@ public partial class IslandView : UserControl
         SetShape(_shape, _idleLayout); // Border sides and ear colour follow the theme.
     }
 
+    /// <summary>The coloured light of themes that have one: the glow around the island and the gloss in its corner.</summary>
+    void ApplyLight()
+    {
+        ApplyGloss(Gloss, _theme, _artColor);
+        double rest = Math.Min(_theme.CompactCornerRadius, _theme.CompactHeight / 2.0);
+        _glow!.Build(_theme.GlowEnabled ? WithOpacity(ParseColor(_artColor ?? _theme.GlowColor), 0.9) : null, _theme.GlowSize, 0, rest);
+        if (!double.IsNaN(Pill.Width))
+        {
+            _glow.Fit(Pill.Width, Pill.Height, Pill.CornerRadius.BottomLeft);
+        }
+    }
+
+    string? _artColor;
+
+    /// <summary>
+    /// The playing song's colour (<see cref="ArtColor"/>) for the bars, the progress bar, the light and the
+    /// dashboard's Music page; null for the theme's own colours.
+    /// </summary>
+    public void SetArtColor(string? hex)
+    {
+        if (hex == _artColor)
+        {
+            return;
+        }
+        _artColor = hex;
+        ApplyLight();
+        ApplyBarColor();
+        ApplyTrackColor();
+        Dashboard.SetArtColor(hex);
+    }
+
+    void ApplyTrackColor() =>
+        TrackFill.Background = Brush(_artColor is { } art ? ArtColor.Readable(art, _theme.BackgroundColor) : _theme.TextColor);
+
     /// <summary>The border, brighter along the top edge when the theme has a glass sheen.</summary>
     static Brush Rim(IslandTheme t)
     {
@@ -100,9 +132,9 @@ public partial class IslandView : UserControl
     /// <summary>
     /// The gloss layer: the accent glowing in from the top-left corner (as in Loop, where glass sits
     /// over a coloured light) and a hairline rim, bright at the top-left and fading round the edge.
-    /// Nothing is drawn at 0.
+    /// Nothing is drawn at 0. <paramref name="color"/> lights it in another colour than the accent.
     /// </summary>
-    public static void ApplyGloss(Border layer, IslandTheme t)
+    static void ApplyGloss(Border layer, IslandTheme t, string? color)
     {
         if (t.GlossLight == 0)
         {
@@ -112,7 +144,7 @@ public partial class IslandView : UserControl
             return;
         }
         double k = t.GlossLight / 100.0;
-        Color accent = ParseColor(t.AccentColor) with { A = 255 };
+        Color accent = ParseColor(color ?? t.AccentColor) with { A = 255 };
         var light = new RadialGradientBrush
         {
             Center = new Point(0.12, -0.15),
@@ -201,7 +233,7 @@ public partial class IslandView : UserControl
         IdleWeather.Opacity = 0.85;
         CompactFocusGlyph.Foreground = _focusBreak ? Green : accent;
         PreviousButton.Foreground = PlayButton.Foreground = NextButton.Foreground = text;
-        TrackFill.Background = text;
+        ApplyTrackColor();
         Track.Background = Brush(WithOpacity(ParseColor(t.TextColor), 0.22));
         _artPlaceholder = Brush(WithOpacity(ParseColor(t.TextColor), 0.14));
         ApplyBarColor();

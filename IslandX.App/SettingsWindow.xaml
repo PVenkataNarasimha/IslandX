@@ -361,6 +361,7 @@
                                         </DockPanel>
                                         <StackPanel Style="{StaticResource FeatureOptions}">
                                             <CheckBox Content="Open the island for a moment when a new song starts" IsChecked="{c:Setting MusicShowOnTrackChange}" />
+                                            <CheckBox Content="Take colours from the album picture" IsChecked="{c:Setting MusicArtColors}" Margin="0,8,0,0" />
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>

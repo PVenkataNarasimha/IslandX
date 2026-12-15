@@ -106,6 +106,9 @@ public sealed class IslandSettings
     /// <summary>Open the island for a few seconds when a new track starts.</summary>
     public bool MusicShowOnTrackChange { get; set; } = true;
 
+    /// <summary>While music plays, the bars, the progress bar and the island's light take the album picture's main colour.</summary>
+    public bool MusicArtColors { get; set; } = true;
+
     // Battery (laptops; nothing shows on a PC without a battery)
     /// <summary>Widen the island for a moment when the charger is plugged in or out, or the battery runs low.</summary>
     public bool BatteryActivities { get; set; } = true;

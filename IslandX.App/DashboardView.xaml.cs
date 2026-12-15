@@ -244,6 +244,7 @@ public partial class DashboardView : UserControl
         {
             bar.Background = _track;
         }
+        SetArtColor(_artColor); // Made readable on this theme's background.
         ShowPage(Page); // Dock colors.
     }
 
