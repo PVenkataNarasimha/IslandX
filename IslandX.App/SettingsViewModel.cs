@@ -43,6 +43,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         new(IslandShape.Line, "Line: a slim bar along the top"),
     ];
 
+    public IReadOnlyList<Option> MotionStyleOptions { get; } =
+    [
+        new(MotionStyle.Calm, "Calm: slower, no bounce"),
+        new(MotionStyle.Smooth, "Smooth: quick, settles softly"),
+        new(MotionStyle.Bouncy, "Bouncy: springs past and back"),
+    ];
+
     public IReadOnlyList<Option> ClockFormats { get; } =
     [
         new(ClockFormat.Windows, "As Windows shows it"),

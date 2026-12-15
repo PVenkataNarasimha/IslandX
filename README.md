@@ -6,6 +6,10 @@ Standalone: no Windhawk or other modding tools.
 - **Island**: a floating pill at the top of the screen; hover or click to open it.
 - **Dashboard**: music, Control Center, calendar, notifications, focus timer, screen time,
   clipboard, notes, system monitor.
+- **Motion**: dashboard pages slide in and the dock highlight glides to the next icon; a new song
+  slides in, its picture cross-fades, and the bars, progress and glow take the picture's colour
+  (Settings > Features > Music turns that off). Pick Calm, Smooth or Bouncy in Settings >
+  Appearance. Movement is kept to a minimum when Windows' Animation effects are off.
 - **Clipboard history**: opt-in. Your last 25 copies of text, pictures (shown as thumbnails) and
   files (by name). Click one to put it back on the clipboard. Pin up to 10 to keep them at the top
   and past the limit. History stays in memory only; pinned text and file paths are saved on this

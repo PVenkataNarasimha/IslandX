@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace IslandX.Core;
 
 public enum Anchor { Center, Left, Right }
@@ -87,6 +89,20 @@ public sealed class IslandSettings
 
     /// <summary>0 = content only fades in, 100 = it also zooms in strongly.</summary>
     public int AnimationIntensity { get; set; } = 50;
+
+    /// <summary>The three values above as one choice; not saved itself. Null when they match no style.</summary>
+    [JsonIgnore]
+    public MotionStyle? MotionStyle
+    {
+        get => MotionStyles.Of(this);
+        set
+        {
+            if (value is { } style)
+            {
+                MotionStyles.Apply(this, style);
+            }
+        }
+    }
 
     public MotionPreference Motion { get; set; } = MotionPreference.System;
 

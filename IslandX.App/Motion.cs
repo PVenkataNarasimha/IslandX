@@ -15,6 +15,9 @@ static class Motion
     /// <summary>Like the island's springs: about 60 fps at most, also on a 144 Hz display.</summary>
     const int FrameRate = 60;
 
+    /// <summary>The island's animation speed: 1 = normal, 2 = twice as fast.</summary>
+    public static double Speed { get; set; } = 1;
+
     /// <summary>A new song: its title slides in and its picture fades over the last one's.</summary>
     const int SongMs = 380;
     const double SongShift = 16;
@@ -98,7 +101,7 @@ static class Motion
     /// <summary>From one value to another, slowing down, then gone: the property's own value shows again, so set that to <paramref name="to"/>.</summary>
     public static DoubleAnimation Ease(double from, double to, int milliseconds)
     {
-        var a = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(milliseconds)) { EasingFunction = EaseOut, FillBehavior = FillBehavior.Stop };
+        var a = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(milliseconds / Speed)) { EasingFunction = EaseOut, FillBehavior = FillBehavior.Stop };
         Timeline.SetDesiredFrameRate(a, FrameRate);
         return a;
     }
