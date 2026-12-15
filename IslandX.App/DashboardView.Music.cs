@@ -66,11 +66,9 @@ public partial class DashboardView
         _musicShown = m;
         if (m is null)
         {
-            MusicPageArt.Background = _hover;
             MusicPageArtGlyph.Visibility = Visibility.Visible;
             return;
         }
-        MusicPageArt.Background = art is null ? _hover : Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill });
         MusicPageArtGlyph.Visibility = Vis(art is null);
         MusicPageSourceText.Text = m.AppName.Length > 0 ? $"Playing from {m.AppName}" : "Now playing";
         MusicPageTitle.Text = m.Title.Length > 0 ? m.Title : "Unknown title";

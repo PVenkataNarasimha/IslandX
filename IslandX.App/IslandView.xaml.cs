@@ -211,11 +211,19 @@ public partial class IslandView : UserControl
     bool _compactMusicOn;
     Brush? _artPlaceholder;
     ImageSource? _art;
+    (string Title, string Artist)? _song;
 
-    /// <summary>Shows a track, or the clock again when <paramref name="music"/> is null.</summary>
+    /// <summary>
+    /// Shows a track, or the clock again when <paramref name="music"/> is null. From one song to the next,
+    /// the title slides in and the picture cross-fades (it often arrives a moment after the title).
+    /// </summary>
     public void SetMusic(IslandX.Services.MediaInfo? music, ImageSource? art)
     {
         bool on = music is not null;
+        bool move = _song is not null && IsVisible && !_reducedMotion; // Not when music first appears: the island itself moves then.
+        (string, string)? song = music is null ? null : (music.Title, music.Artist);
+        bool newSong = move && song is not null && song != _song;
+        _song = song;
         _compactMusicOn = on;
         CompactMusic.Visibility = on && !_focusShown ? Visibility.Visible : Visibility.Collapsed;
         RenderCompactExtras();
@@ -240,7 +248,11 @@ public partial class IslandView : UserControl
         ArtistText.Text = string.Join(" · ", new[] { music.Artist, music.AppName }.Where(x => x.Length > 0));
         if (!ReferenceEquals(art, _art))
         {
-            SetArt(art); // Only on a new picture: a new brush redraws the island.
+            SetArt(art, fade: move); // Only on a new picture: a new brush redraws the island.
+        }
+        if (newSong)
+        {
+            Motion.NewSong(TitleText, ArtistText, CompactTitle);
         }
         PlayButton.Content = music.IsPlaying ? "" : "";
         System.Windows.Automation.AutomationProperties.SetName(PlayButton, music.IsPlaying ? "Pause" : "Play");
@@ -251,7 +263,7 @@ public partial class IslandView : UserControl
         SeekArea.Cursor = _canSeek ? System.Windows.Input.Cursors.Hand : null;
     }
 
-    void SetArt(ImageSource? art)
+    void SetArt(ImageSource? art, bool fade = false)
     {
         _art = art;
         Brush? image = null;
@@ -260,7 +272,8 @@ public partial class IslandView : UserControl
             image = new ImageBrush(art) { Stretch = Stretch.UniformToFill };
             image.Freeze();
         }
-        ArtSmall.Background = ArtLarge.Background = image ?? _artPlaceholder;
+        Motion.ShowPicture(ArtSmall, image ?? _artPlaceholder!, fade);
+        Motion.ShowPicture(ArtLarge, image ?? _artPlaceholder!, fade);
         ArtSmallGlyph.Visibility = ArtLargeGlyph.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
     }
 

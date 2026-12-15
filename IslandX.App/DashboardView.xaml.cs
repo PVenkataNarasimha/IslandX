@@ -466,16 +466,37 @@ public partial class DashboardView : UserControl
             _ => "",
     };
 
+    (string Title, string Artist)? _song;
+    ImageSource? _songArt;
+
     public void SetNowPlaying(MediaInfo? m, ImageSource? art)
     {
+        bool move = _song is not null && m is not null && IsVisible && !_reducedMotion;
+        bool newSong = move && (m!.Title, m.Artist) != _song;
+        _song = m is null ? null : (m.Title, m.Artist);
+        ShowArt(art, fade: move && !ReferenceEquals(art, _songArt));
+        _songArt = art;
         NowTitle.Text = m is null ? "Nothing playing" : m.Title.Length > 0 ? m.Title : "Unknown title";
         NowArtist.Text = m is null ? "Play music in any app" : string.Join(" · ", new[] { m.Artist, m.AppName }.Where(x => x.Length > 0));
         NowPlayButton.Visibility = Vis(m is not null);
         NowPlayButton.IsEnabled = m?.CanPlayPause ?? false;
         NowPlayButton.Content = m?.IsPlaying == true ? "" : "";
-        NowArt.Background = art is null ? _hover : Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill });
-        SetMusicTile(m, art);
+        SetMusicTile(m);
         SetMusicPage(m, art);
+        if (newSong)
+        {
+            Motion.NewSong(NowTitle, NowArtist, MusicTileTitle, MusicTileArtist, MusicPageTitle, MusicPageArtist);
+        }
+    }
+
+    /// <summary>The song's picture on the Home tiles and the Music page; from one song to the next it cross-fades.</summary>
+    void ShowArt(ImageSource? art, bool fade)
+    {
+        Brush picture = art is null ? _hover : Frozen(new ImageBrush(art) { Stretch = Stretch.UniformToFill });
+        foreach (var frame in new[] { NowArt, MusicTileArt, MusicPageArt })
+        {
+            Motion.ShowPicture(frame, picture, fade);
+        }
     }
 
     // Focus
