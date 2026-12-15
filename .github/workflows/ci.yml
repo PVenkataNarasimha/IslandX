@@ -97,15 +97,7 @@ jobs:
         run: packaging/linux/build-deb.sh
 
       - name: Install and start it
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb ./artifacts/islandx_*_amd64.deb
-          code=0
-          timeout 15 xvfb-run -a islandx > island.log 2>&1 || code=$?
-          cat island.log
-          # 124: still running when the time was up, as it should be.
-          [ "$code" = 124 ] || { echo "::error::IslandX stopped by itself (exit code $code)."; exit 1; }
-          grep -q "window at" island.log || { echo "::error::The island's window didn't open."; exit 1; }
+        run: packaging/linux/check-deb.sh
 
       - uses: actions/upload-artifact@v4
         with:

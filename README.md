@@ -74,8 +74,10 @@ A first version for the Ubuntu desktop (GNOME), in C# / Avalonia on the same cor
 the time or the playing song, a hover panel, and a dashboard with music controls, volume, battery,
 focus timer and notes. All themes and motion styles, and start at login.
 
-1. Download the `islandx-ubuntu-deb` artifact from a [CI run](../../actions/workflows/ci.yml) of
-   `main` (GitHub asks you to sign in) and extract it, or build it: `packaging/linux/build-deb.sh`.
+1. Download `islandx_<version>_amd64.deb` from the [latest release](../../releases/latest) (from
+   0.20.0 on), or build it: `packaging/linux/build-deb.sh`. The newest build of `main` is the
+   `islandx-ubuntu-deb` artifact of its [CI run](../../actions/workflows/ci.yml) (GitHub asks you
+   to sign in).
 2. `sudo apt install ./islandx_<version>_amd64.deb`, then start IslandX from the app list.
 3. To remove it: `sudo apt remove islandx`.
 
