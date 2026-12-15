@@ -11,8 +11,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$root/Directory.Build.props")
 [ -n "$version" ] || { echo "No <Version> in Directory.Build.props." >&2; exit 1; }
-# "~" sorts before the plain version, so a later real release upgrades this test.
-deb_version="$version~test1"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -34,21 +32,21 @@ install -D -m 644 "$here/islandx.png" "$pkg/usr/share/icons/hicolor/256x256/apps
 
 cat > "$pkg/DEBIAN/control" <<CONTROL
 Package: islandx
-Version: $deb_version
+Version: $version
 Architecture: amd64
 Maintainer: IslandX <noreply@github.com>
 Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
-Depends: libc6 (>= 2.35), libstdc++6, libfontconfig1, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libicu78 | libicu76 | libicu74 | libicu70, libssl3t64 | libssl3, xwayland | xserver-xorg-core
+Depends: libc6 (>= 2.35), libstdc++6, libfontconfig1, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libicu78 | libicu76 | libicu74 | libicu70, libssl3t64 | libssl3, pulseaudio-utils, xwayland | xserver-xorg-core
 Section: utils
 Priority: optional
 Homepage: https://github.com/PVenkataNarasimha/IslandX
-Description: Dynamic island for the Ubuntu desktop (test version)
- A small island at the top of the screen that shows the time and opens on
- hover or click. This first test shows whether the island window works on
- your desktop; it has no other features yet.
+Description: Dynamic island for the Ubuntu desktop
+ A small island at the top of the screen with the time and the music that is
+ playing. It opens on hover or click: music controls, volume, battery, a focus
+ timer and quick notes.
 CONTROL
 
 mkdir -p "$root/artifacts"
-out="$root/artifacts/islandx_${deb_version}_amd64.deb"
+out="$root/artifacts/islandx_${version}_amd64.deb"
 dpkg-deb --build --root-owner-group "$pkg" "$out"
 echo "$out"

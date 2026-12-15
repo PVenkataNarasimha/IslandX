@@ -6,42 +6,42 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using IslandX.Core;
+using IslandX.Linux.Services;
 
 namespace IslandX.Linux;
 
 /// <summary>
-/// The island: hangs from the top of the screen (below GNOME's top bar), shows the time, and opens on
-/// hover or click. The window keeps one size, bigger than the open island; only the pill inside it grows.
+/// The island: hangs from the top of the screen (below GNOME's top bar). Hover shows a small panel, a click
+/// opens the dashboard. The window keeps one size, bigger than the open island; only the pill inside it grows.
+/// This part holds what happens; IslandWindow.Faces.cs how it looks and moves.
 /// </summary>
-sealed class IslandWindow : Window
+sealed partial class IslandWindow : Window
 {
-    /// <summary>
-    /// See-through room around the open island that notices the mouse leaving (see <see cref="TakeMouse"/>).
-    /// Wide, so a quick flick doesn't jump over it between two mouse events.
-    /// </summary>
-    const int CatchMargin = 200;
+    readonly SettingsStore _store = new(Path.Combine(SettingsStore.DefaultDirectory, "settings.json"));
+    readonly NotesStore _notes = new();
+    readonly MediaPlayers _players = new();
+    readonly VolumeControl _volume = new();
+    readonly FocusTimer _focus = new();
+    readonly DispatcherTimer _hoverTimer, _leaveTimer, _messageTimer, _clock;
+    readonly DispatcherTimer _second = new() { Interval = TimeSpan.FromSeconds(1) };
 
-    readonly IslandSettings _s = new();
-    readonly Spring _w, _h, _r, _open;
-    readonly Border _pill;
-    readonly TextBlock _smallTime = new(), _greeting = new(), _bigTime = new(), _date = new();
-    readonly Control _small, _big;
-    readonly X11Shape _shape = new();
-    readonly DispatcherTimer _hoverTimer, _leaveTimer, _clock;
-    bool _isOpen, _pinned, _animating, _mouseOver;
-    TimeSpan? _lastFrame;
+    IslandSettings _s;
+    BatteryState _battery = BatteryState.None;
+    string? _song;
+    bool _wasActive;
+    SettingsWindow? _settingsWindow;
 
     public IslandWindow()
     {
-        var t = _s.Theme;
-        double speed = _s.AnimationSpeed;
-        // As the Windows island's springs.
-        _w = new Spring { Response = 0.46 / speed, Damping = 1 - 0.45 * _s.Bounce / 100.0 };
-        _h = new Spring { Response = _w.Response, Damping = _w.Damping };
-        _r = new Spring { Response = 0.40 / speed, Damping = 1 };
-        _open = new Spring { Response = 0.30 / speed, Damping = 1, Epsilon = 0.004 };
+        var loaded = _store.Load();
+        if (loaded.Error is { } error)
+        {
+            SafeFile.PutAside(_store.FilePath, error);
+        }
+        _s = loaded.Settings;
 
         Title = "IslandX";
         WindowDecorations = WindowDecorations.None;
@@ -50,116 +50,216 @@ sealed class IslandWindow : Window
         CanResize = false;
         ShowInTaskbar = false;
         ShowActivated = false;
-        Width = t.ExpandedWidth + 2 * CatchMargin;
-        Height = t.ExpandedHeight + CatchMargin;
+        Width = Dashboard.DashWidth + 2 * CatchMargin;
+        Height = Dashboard.DashHeight + CatchMargin;
         // A dock, like a panel: GNOME keeps it above normal windows, on every workspace, out of Alt+Tab,
         // and below fullscreen apps. Not Topmost as well: that would put it above fullscreen apps too.
         X11Properties.SetNetWmWindowType(this, X11NetWmWindowType.Dock);
-
-        var text = Brush(t.TextColor);
-        _smallTime.Foreground = _bigTime.Foreground = text;
-        _smallTime.FontSize = 13;
-        _smallTime.FontWeight = _bigTime.FontWeight = FontWeight.SemiBold;
-        _greeting.Foreground = Brush(t.AccentColor);
-        _greeting.FontSize = _date.FontSize = 13;
-        _bigTime.FontSize = 40;
-        _date.Foreground = Brush(t.SecondaryTextColor);
-        _smallTime.HorizontalAlignment = HorizontalAlignment.Center;
-        _smallTime.VerticalAlignment = VerticalAlignment.Center;
-        _small = _smallTime;
-        _big = new StackPanel
-        {
-            Width = t.ExpandedWidth - 2 * t.Padding,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children = { _greeting, _bigTime, _date },
-        };
-        _pill = new Border
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Top,
-            ClipToBounds = true,
-            Background = new LinearGradientBrush
-            {
-                StartPoint = RelativePoint.TopLeft,
-                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops = { new(Color.Parse(t.BackgroundColor), 0), new(Color.Parse(t.GradientColor), 1) },
-            },
-            BoxShadow = new BoxShadows(new BoxShadow
-            {
-                OffsetY = 4,
-                Blur = t.ShadowBlur,
-                Color = Color.FromArgb((byte)(t.ShadowOpacity * 255 / 100), 0, 0, 0),
-            }),
-            Child = new Panel { Children = { _small, _big } },
-        };
         Content = new Panel { Background = Brushes.Transparent, Children = { _pill } }; // Transparent, not null: it takes the mouse.
 
-        var quit = new MenuItem { Header = "Quit IslandX" };
-        quit.Click += (_, _) => Close();
-        _pill.ContextMenu = new ContextMenu { Items = { quit } };
+        _hoverTimer = Once(() => Show(Face.Preview));
+        _leaveTimer = Once(() => Show(Face.Compact));
+        _messageTimer = Once(() =>
+        {
+            if (_face == Face.Message)
+            {
+                Show(Face.Compact);
+            }
+        });
+        _clock = Once(OnMinute);
+        _second.Tick += (_, _) => OnSecond();
 
-        _hoverTimer = Once(_s.HoverDelayMs, () => SetOpen(true));
-        _leaveTimer = Once(_s.CollapseDelayMs, () => SetOpen(false));
-        _clock = Once(1000, UpdateClock);
-        _pill.PointerEntered += (_, _) =>
-        {
-            _mouseOver = true;
-            TakeMouse();
-            _leaveTimer.Stop();
-            if (!_isOpen)
-            {
-                _hoverTimer.Start();
-            }
-        };
-        _pill.PointerExited += (_, _) =>
-        {
-            _mouseOver = false;
-            TakeMouse();
-            _hoverTimer.Stop();
-            if (_isOpen && !_pinned)
-            {
-                _leaveTimer.Start();
-            }
-        };
-        _pill.PointerPressed += (_, e) =>
-        {
-            if (e.GetCurrentPoint(_pill).Properties.IsLeftButtonPressed)
-            {
-                _hoverTimer.Stop();
-                _pinned = !_pinned; // The first click keeps it open, the next one closes it.
-                SetOpen(_pinned);
-            }
-        };
+        _players.FromBrowsers = _s.MusicFromBrowsers;
+        _focus.Rounds = _s.FocusRounds;
+        _focus.AutoStartNext = _s.FocusAutoStart;
+        _focus.SetMode(FocusMode.Pomodoro, FocusLength(FocusMode.Pomodoro));
 
-        SetTargets();
-        foreach (var s in new[] { _w, _h, _r, _open })
-        {
-            s.Snap(s.Target);
-        }
-        DrawFrame();
-        UpdateClock();
+        AddPointer();
+        _pill.ContextMenu = new ContextMenu { Items = { MenuItem("Open", OpenDashboard), MenuItem("Settings", OpenSettings), new Separator(), MenuItem("Quit IslandX", Close) } };
+        Build();
+        Place();
+
+        _players.Changed += OnMusic;
+        _volume.Changed += OnVolume;
         Opened += (_, _) =>
         {
             Place();
             TakeMouse();
             Screens.Changed += (_, _) => Place();
+            _ = _players.StartAsync();
+            _volume.Start();
             DispatcherTimer.RunOnce(Report, TimeSpan.FromSeconds(1));
         };
-        Closed += (_, _) => _shape.Dispose();
+        // The dashboard takes the keyboard (for notes); using another window closes it.
+        Activated += (_, _) => _wasActive = true;
+        Deactivated += (_, _) =>
+        {
+            if (_wasActive && _face == Face.Dashboard)
+            {
+                Show(Face.Compact);
+            }
+            _wasActive = false;
+        };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && _face == Face.Dashboard)
+            {
+                Show(Face.Compact);
+            }
+        };
+        Closed += (_, _) =>
+        {
+            _settingsWindow?.Close();
+            _notes.Flush();
+            _players.Dispose();
+            _volume.Dispose();
+            _x11.Dispose();
+        };
     }
 
-    /// <summary>Top centre of the main screen, below the desktop's own bar.</summary>
-    void Place()
+    // Clock and battery
+
+    void OnMinute()
     {
-        if ((Screens.Primary ?? Screens.All.FirstOrDefault()) is not { } screen)
+        Place(); // The desktop's bar may have appeared or moved since.
+        var before = _battery;
+        _battery = LinuxBattery.Read(LinuxBattery.Folder);
+        ShowClock();
+        if (_battery == before)
         {
             return;
         }
-        int width = (int)Math.Round(Width * screen.Scaling);
-        Position = new PixelPoint(screen.Bounds.X + (screen.Bounds.Width - width) / 2, screen.WorkingArea.Y);
+        ShowBattery();
+        if (!_s.BatteryActivities || !_battery.HasBattery)
+        {
+            return;
+        }
+        int low = _battery.LowLevel(_s.BatteryLowPercent, _s.BatteryCriticalPercent);
+        if (_battery.AcOnline != before.AcOnline)
+        {
+            Say(_battery.AcOnline ? Icons.Bolt : Icons.Battery, $"{_battery.StatusText} · {_battery.Percent}%");
+        }
+        else if (low > before.LowLevel(_s.BatteryLowPercent, _s.BatteryCriticalPercent))
+        {
+            Say(Icons.Battery, $"Battery low · {_battery.Percent}%", seconds: 5);
+        }
     }
 
-    /// <summary>One line for whoever tests this from a terminal: where the desktop really put the window.</summary>
+    // Music and volume
+
+    /// <summary>The track to show; null when music is off.</summary>
+    Track? Music => _s.MusicEnabled ? _players.Current : null;
+
+    void OnMusic()
+    {
+        string? song = Music is { } t ? t.Title + "\n" + t.Artist : null;
+        bool another = song is not null && _song is not null && song != _song;
+        _song = song;
+        ShowMusic();
+        if (_face == Face.Compact)
+        {
+            Move(); // Wider or narrower.
+        }
+        if (another && _s.MusicShowOnTrackChange && Music!.IsPlaying && _face is Face.Compact or Face.Message && !_mouseOver)
+        {
+            Show(Face.Preview);
+            Start(_leaveTimer, 3000);
+        }
+    }
+
+    void OnVolume(bool external)
+    {
+        _dash.SetVolume(_volume.Level, _volume.Muted);
+        if (external && _s.VolumeActivity && _volume.Level is { } level)
+        {
+            bool muted = _volume.Muted;
+            Say(muted ? Icons.Muted : Icons.Speaker, muted ? "Muted" : $"{level}%", 1.8, muted ? 0 : level / 100.0);
+        }
+    }
+
+    // Focus timer
+
+    TimeSpan FocusLength(FocusMode mode) => TimeSpan.FromMinutes(mode == FocusMode.Timer ? _s.TimerMinutes : _s.FocusMinutes);
+
+    void ChangeFocus(Action<DateTimeOffset> change)
+    {
+        change(DateTimeOffset.Now);
+        ShowFocus();
+    }
+
+    void ToggleFocus(DateTimeOffset now)
+    {
+        if (_focus.IsRunning)
+        {
+            _focus.Pause(now);
+        }
+        else
+        {
+            _focus.Start(now);
+        }
+    }
+
+    void FinishFocus(DateTimeOffset now) => _focus.Finish(now, FocusLength(FocusMode.Pomodoro), TimeSpan.FromMinutes(_s.BreakMinutes));
+
+    void OnSecond()
+    {
+        if (_focus.IsRunning)
+        {
+            var now = DateTimeOffset.Now;
+            if (_focus.IsDone(now))
+            {
+                FinishFocus(now);
+                Say(Icons.Timer, _focus.Mode == FocusMode.Timer ? "Time's up" : _focus.OnBreak ? $"Break · {_s.BreakMinutes} min" : $"Focus · {_s.FocusMinutes} min", seconds: 6);
+            }
+            ShowFocus();
+        }
+        TickMusic();
+    }
+
+    /// <summary>Runs only while something on the island changes every second.</summary>
+    void UpdateSecondTimer() =>
+        _second.IsEnabled = _focus.IsRunning || (_face is Face.Preview or Face.Dashboard && Music?.IsPlaying == true);
+
+    // Settings
+
+    void OpenSettings()
+    {
+        Show(Face.Compact); // It would cover the window.
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+        _settingsWindow = new SettingsWindow(_s, ApplySettings);
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+    }
+
+    void ApplySettings(IslandSettings settings)
+    {
+        bool length = settings.FocusMinutes != _s.FocusMinutes || settings.TimerMinutes != _s.TimerMinutes;
+        _s = IslandJson.Clone(settings).Normalize();
+        try
+        {
+            _store.Save(_s);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"IslandX: settings not saved ({e.Message}).");
+        }
+        if (length && !_focus.HasStarted)
+        {
+            _focus.SetMode(_focus.Mode, FocusLength(_focus.Mode));
+        }
+        if (_players.FromBrowsers != _s.MusicFromBrowsers)
+        {
+            _players.FromBrowsers = _s.MusicFromBrowsers;
+            _players.Refresh();
+        }
+        Build();
+    }
+
+    /// <summary>One line for whoever starts it from a terminal: where the desktop really put the window.</summary>
     void Report()
     {
         var screen = Screens.Primary;
@@ -168,84 +268,23 @@ sealed class IslandWindow : Window
             + $" scale {screen?.Scaling}, window at {Position}, see-through: {ActualTransparencyLevel}");
     }
 
-    void SetOpen(bool open)
+    static MenuItem MenuItem(string text, Action action)
     {
-        if (open == _isOpen)
-        {
-            return;
-        }
-        _isOpen = open;
-        _pinned &= open;
-        UpdateClock();
-        SetTargets();
-        TakeMouse();
-        if (!_animating)
-        {
-            _animating = true;
-            _lastFrame = null;
-            RequestAnimationFrame(OnFrame);
-        }
+        var item = new MenuItem { Header = text };
+        item.Click += (_, _) => action();
+        return item;
     }
 
-    void SetTargets()
+    static void Start(DispatcherTimer timer, double milliseconds)
     {
-        var t = _s.Theme;
-        _w.Target = _isOpen ? t.ExpandedWidth : t.CompactWidth;
-        _h.Target = _isOpen ? t.ExpandedHeight : t.CompactHeight;
-        _r.Target = _isOpen ? t.ExpandedCornerRadius : Math.Min(t.CompactCornerRadius, t.CompactHeight / 2.0);
-        _open.Target = _isOpen ? 1 : 0;
+        timer.Stop();
+        timer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, milliseconds));
+        timer.Start();
     }
 
-    void OnFrame(TimeSpan now)
+    static DispatcherTimer Once(Action action)
     {
-        double dt = _lastFrame is { } last ? (now - last).TotalSeconds : 1 / 60.0;
-        _lastFrame = now;
-        _animating = Spring.Advance(dt, _w, _h, _r, _open);
-        DrawFrame();
-        if (_animating)
-        {
-            RequestAnimationFrame(OnFrame);
-        }
-    }
-
-    void DrawFrame()
-    {
-        _pill.Width = _w.Value;
-        _pill.Height = _h.Value;
-        _pill.CornerRadius = new CornerRadius(0, 0, _r.Value, _r.Value); // Grows out of the top edge.
-        _small.Opacity = Math.Clamp(1 - 2 * _open.Value, 0, 1);
-        _big.Opacity = Math.Clamp(2 * _open.Value - 1, 0, 1);
-    }
-
-    /// <summary>
-    /// The mouse reaches the pill only; clicks next to it go to the window below. While the mouse is on the
-    /// pill the whole window listens instead: XWayland doesn't tell an X11 window that the mouse left it for
-    /// a Wayland one, so the first move off the pill must land on this window to be noticed.
-    /// </summary>
-    void TakeMouse()
-    {
-        if (TryGetPlatformHandle() is not { } handle)
-        {
-            return;
-        }
-        double k = RenderScaling;
-        double w = _mouseOver ? Width : _w.Target, h = _mouseOver ? Height : _h.Target;
-        _shape.SetInput(handle.Handle, (int)((Width - w) / 2 * k), 0, (int)Math.Ceiling(w * k), (int)Math.Ceiling(h * k));
-    }
-
-    void UpdateClock()
-    {
-        var now = DateTime.Now;
-        _smallTime.Text = _bigTime.Text = Clock.Time(now, _s.ClockFormat, CultureInfo.CurrentCulture);
-        _greeting.Text = IslandText.Greeting(now.Hour, _s.GreetingName);
-        _date.Text = now.ToString("dddd, d MMMM", CultureInfo.CurrentCulture);
-        _clock.Interval = TimeSpan.FromMilliseconds(60_000 - now.Second * 1000 - now.Millisecond + 20); // Once a minute, right on it.
-        _clock.Start();
-    }
-
-    static DispatcherTimer Once(int milliseconds, Action action)
-    {
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(1, milliseconds)) };
+        var timer = new DispatcherTimer();
         timer.Tick += (_, _) =>
         {
             timer.Stop();
@@ -253,6 +292,4 @@ sealed class IslandWindow : Window
         };
         return timer;
     }
-
-    static SolidColorBrush Brush(string hex) => new(Color.Parse(hex));
 }
