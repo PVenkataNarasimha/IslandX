@@ -204,6 +204,12 @@ public partial class SettingsWindow : Window
     void ApplyWindowStyle(IslandTheme theme)
     {
         bool light = theme.IsLight();
+        if (_trafficLights && !theme.TrafficLights)
+        {
+            // Before the light or dark change: that one drops the window's template until the next layout,
+            // and WPF crashes when WindowChrome is taken away from a window without a template.
+            WindowChrome.SetWindowChrome(this, null);
+        }
         if (_light != light)
         {
             _light = light;
@@ -215,15 +221,18 @@ public partial class SettingsWindow : Window
             return;
         }
         _trafficLights = theme.TrafficLights;
-        // Without Windows' caption: the top strip drags the window, the frame still resizes and snaps.
-        WindowChrome.SetWindowChrome(this, _trafficLights ? new WindowChrome
+        if (_trafficLights)
         {
-            CaptionHeight = TitleStrip.Height,
-            ResizeBorderThickness = SystemParameters.WindowResizeBorderThickness,
-            GlassFrameThickness = new Thickness(-1),
-            UseAeroCaptionButtons = false,
-        } : null);
-        if (!_trafficLights && IsInitialized && new System.Windows.Interop.WindowInteropHelper(this).Handle != IntPtr.Zero)
+            // Without Windows' caption: the top strip drags the window, the frame still resizes and snaps.
+            WindowChrome.SetWindowChrome(this, new WindowChrome
+            {
+                CaptionHeight = TitleStrip.Height,
+                ResizeBorderThickness = SystemParameters.WindowResizeBorderThickness,
+                GlassFrameThickness = new Thickness(-1),
+                UseAeroCaptionButtons = false,
+            });
+        }
+        else if (IsInitialized && new System.Windows.Interop.WindowInteropHelper(this).Handle != IntPtr.Zero)
         {
             DesignSystem.ApplyBackdrop(this); // Taking WindowChrome away also takes the frame out of the client area: Mica again.
         }
