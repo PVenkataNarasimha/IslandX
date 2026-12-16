@@ -106,3 +106,77 @@ public static class Mpris
         return dot > 0 ? id[..dot] : id;
     }
 }
+
+/// <summary>Understands the counters Linux keeps in /proc, for the system monitor.</summary>
+public static class LinuxStats
+{
+    /// <summary>The processor's time since the PC started, by what it did. Null when the text isn't /proc/stat.</summary>
+    public static (long Idle, long Kernel, long User)? Cpu(string procStat)
+    {
+        var f = Fields(procStat.Split('\n')[0]);
+        if (f.Length < 5 || f[0] != "cpu")
+        {
+            return null;
+        }
+        // user nice system idle iowait irq softirq steal; "guest" after them is already in user.
+        var n = f.Skip(1).Take(8).Select(Number).ToArray();
+        long user = n[0] + n[1], idle = n[3] + n.ElementAtOrDefault(4);
+        return (idle, n.Sum() - user, user); // Kernel with idle in it, as SystemStats.CpuPercent takes it.
+    }
+
+    /// <summary>Memory in use and in all, in bytes, from /proc/meminfo. What programs could still get counts as free.</summary>
+    public static (double Used, double Total)? Memory(string meminfo)
+    {
+        double? Kilobytes(string name) => meminfo.Split('\n').FirstOrDefault(l => l.StartsWith(name + ":", StringComparison.Ordinal)) is { } line ? Number(Fields(line)[1]) : null;
+        return Kilobytes("MemTotal") is { } total and > 0 && Kilobytes("MemAvailable") is { } free ? ((total - free) * 1024, total * 1024) : null;
+    }
+
+    /// <summary>Bytes received and sent since the start, from /proc/net/dev, over the adapters <paramref name="counts"/> accepts.</summary>
+    public static (long Down, long Up) Network(string netDev, Func<string, bool> counts)
+    {
+        long down = 0, up = 0;
+        foreach (string line in netDev.Split('\n'))
+        {
+            int colon = line.IndexOf(':');
+            if (colon < 0 || !counts(line[..colon].Trim()))
+            {
+                continue;
+            }
+            var f = Fields(line[(colon + 1)..]);
+            if (f.Length >= 9)
+            {
+                down += Number(f[0]);
+                up += Number(f[8]);
+            }
+        }
+        return (down, up);
+    }
+
+    /// <summary>How many milliseconds each disk <paramref name="counts"/> accepts has been busy since the start, from /proc/diskstats.</summary>
+    public static Dictionary<string, long> Disks(string diskstats, Func<string, bool> counts) =>
+        diskstats.Split('\n').Select(Fields).Where(f => f.Length >= 13 && counts(f[2])).ToDictionary(f => f[2], f => Number(f[12]));
+
+    static string[] Fields(string line) => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+    static long Number(string text) => long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out long n) ? n : 0;
+}
+
+/// <summary>The region Ubuntu's Settings chose for measurements, which can be another one than the language's.</summary>
+public static class LinuxRegion
+{
+    /// <summary>False for places that measure in Fahrenheit. <paramref name="variable"/> reads an environment variable.</summary>
+    public static bool IsMetric(Func<string, string?> variable)
+    {
+        string? locale = new[] { "LC_ALL", "LC_MEASUREMENT", "LANG" }.Select(variable).FirstOrDefault(v => !string.IsNullOrEmpty(v));
+        string name = (locale ?? "").Split('.', '@')[0]; // "en_IN" from "en_IN.UTF-8".
+        int region = name.IndexOf('_');
+        try
+        {
+            return region < 0 || new RegionInfo(name[(region + 1)..]).IsMetric;
+        }
+        catch (ArgumentException)
+        {
+            return true; // A region .NET doesn't know.
+        }
+    }
+}

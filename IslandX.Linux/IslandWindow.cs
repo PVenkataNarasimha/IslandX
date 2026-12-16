@@ -16,7 +16,8 @@ namespace IslandX.Linux;
 /// <summary>
 /// The island: hangs from the top of the screen (below GNOME's top bar). Hover shows a small panel, a click
 /// opens the dashboard. The window keeps one size, bigger than the open island; only the pill inside it grows.
-/// This part holds what happens; IslandWindow.Faces.cs how it looks and moves.
+/// This part holds what happens; IslandWindow.Faces.cs how it looks and moves, IslandWindow.Daily.cs reminders,
+/// breaks, water and weather.
 /// </summary>
 sealed partial class IslandWindow : Window
 {
@@ -64,6 +65,7 @@ sealed partial class IslandWindow : Window
             if (_face == Face.Message)
             {
                 Show(Face.Compact);
+                ShowReminderIfDue(); // Another may be waiting behind this one.
             }
         });
         _clock = Once(OnMinute);
@@ -88,6 +90,7 @@ sealed partial class IslandWindow : Window
             Screens.Changed += (_, _) => Place();
             _ = _players.StartAsync();
             _volume.Start();
+            StartDaily();
             DispatcherTimer.RunOnce(Report, TimeSpan.FromSeconds(1));
         };
         // The dashboard takes the keyboard (for notes); using another window closes it.
@@ -111,6 +114,7 @@ sealed partial class IslandWindow : Window
         {
             _settingsWindow?.Close();
             _notes.Flush();
+            StopDaily();
             _players.Dispose();
             _volume.Dispose();
             _x11.Dispose();
@@ -125,6 +129,7 @@ sealed partial class IslandWindow : Window
         var before = _battery;
         _battery = LinuxBattery.Read(LinuxBattery.Folder);
         ShowClock();
+        ShowWater(); // A new day starts at zero.
         if (_battery == before)
         {
             return;
@@ -160,7 +165,7 @@ sealed partial class IslandWindow : Window
         {
             Move(); // Wider or narrower.
         }
-        if (another && _s.MusicShowOnTrackChange && Music!.IsPlaying && _face is Face.Compact or Face.Message && !_mouseOver)
+        if (another && _s.MusicShowOnTrackChange && Music!.IsPlaying && _face is Face.Compact or Face.Message && !_mouseOver && _reminderLine is null)
         {
             Show(Face.Preview);
             Start(_leaveTimer, 3000);
@@ -209,16 +214,24 @@ sealed partial class IslandWindow : Window
             if (_focus.IsDone(now))
             {
                 FinishFocus(now);
+                DesktopSettings.Ding();
                 Say(Icons.Timer, _focus.Mode == FocusMode.Timer ? "Time's up" : _focus.OnBreak ? $"Break · {_s.BreakMinutes} min" : $"Focus · {_s.FocusMinutes} min", seconds: 6);
             }
             ShowFocus();
         }
         TickMusic();
+        if (IsMeasuring)
+        {
+            _dash.SystemView.Tick();
+        }
     }
+
+    /// <summary>The System page is open.</summary>
+    bool IsMeasuring => _face == Face.Dashboard && _dash.Page == DashPage.System;
 
     /// <summary>Runs only while something on the island changes every second.</summary>
     void UpdateSecondTimer() =>
-        _second.IsEnabled = _focus.IsRunning || (_face is Face.Preview or Face.Dashboard && Music?.IsPlaying == true);
+        _second.IsEnabled = _focus.IsRunning || IsMeasuring || (_face is Face.Preview or Face.Dashboard && Music?.IsPlaying == true);
 
     // Settings
 
@@ -233,6 +246,15 @@ sealed partial class IslandWindow : Window
         _settingsWindow = new SettingsWindow(_s, ApplySettings);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
+    }
+
+    /// <summary>A setting changed on the island itself; an open settings window takes it over.</summary>
+    void ChangeSettings(Action<IslandSettings> change)
+    {
+        var s = IslandJson.Clone(_s);
+        change(s);
+        ApplySettings(s);
+        _settingsWindow?.TakeOver(_s);
     }
 
     void ApplySettings(IslandSettings settings)
@@ -257,6 +279,8 @@ sealed partial class IslandWindow : Window
             _players.Refresh();
         }
         Build();
+        UpdateWatch();
+        RefreshWeather();
     }
 
     /// <summary>One line for whoever starts it from a terminal: where the desktop really put the window.</summary>

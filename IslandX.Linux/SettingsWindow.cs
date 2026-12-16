@@ -12,7 +12,8 @@ namespace IslandX.Linux;
 /// <summary>An ordinary window with IslandX's options. Every change applies and is saved at once.</summary>
 sealed class SettingsWindow : Window
 {
-    readonly IslandSettings _s;
+    readonly CheckBox _weather;
+    IslandSettings _s;
     readonly Action<IslandSettings> _changed;
 
     public SettingsWindow(IslandSettings current, Action<IslandSettings> changed)
@@ -35,6 +36,8 @@ sealed class SettingsWindow : Window
             note.IsVisible = error is not null;
             note.Text = $"That didn't work: {error}";
         };
+
+        _weather = Check("Show the weather (type your city on the island's Weather page)", _s.WeatherEnabled, v => _s.WeatherEnabled = v);
 
         Content = new ScrollViewer
         {
@@ -75,17 +78,33 @@ sealed class SettingsWindow : Window
                     Row("Timer (minutes)", Minutes(_s.TimerMinutes, 1, 600, v => _s.TimerMinutes = v)),
                     Check("Show the running timer on the closed island", _s.FocusOnIsland, v => _s.FocusOnIsland = v),
 
-                    new TextBlock
-                    {
-                        Text = $"IslandX {typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3)} for Ubuntu. Settings and notes stay on this PC.",
-                        Opacity = 0.6,
-                        Margin = new Thickness(0, 16, 0, 0),
-                        TextWrapping = TextWrapping.Wrap,
-                    },
+                    Heading("Breaks and water"),
+                    Check("Remind me to rest my eyes and to stretch", _s.BreakReminders, v => _s.BreakReminders = v),
+                    Row("Eyes (minutes)", Minutes(_s.EyeBreakMinutes, 0, 120, v => _s.EyeBreakMinutes = v)),
+                    Row("Stretch (minutes)", Minutes(_s.StretchBreakMinutes, 0, 240, v => _s.StretchBreakMinutes = v)),
+                    Hint("They count time at the keyboard and mouse without a pause. 0 turns one off."),
+                    Row("Water (glasses)", Minutes(_s.WaterGoal, 1, 30, v => _s.WaterGoal = v, step: 1)),
+
+                    Heading("Weather"),
+                    _weather,
+                    Row("Temperature", Choice([(TemperatureUnit.Auto, "As Ubuntu's region"), (TemperatureUnit.Celsius, "Celsius"), (TemperatureUnit.Fahrenheit, "Fahrenheit")],
+                        _s.TemperatureUnit, v => _s.TemperatureUnit = v)),
+                    Hint("From Open-Meteo, a free weather service. Only the city's name and place are sent."),
+
+                    Hint($"\nIslandX {typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3)} for Ubuntu. Settings and notes stay on this PC."),
                 },
             },
         };
     }
+
+    /// <summary>The island changed its settings itself: later changes here build on those.</summary>
+    public void TakeOver(IslandSettings current)
+    {
+        _s = IslandJson.Clone(current);
+        _weather.IsChecked = _s.WeatherEnabled;
+    }
+
+    static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap };
 
     void ApplyVariant() => RequestedThemeVariant = _s.Theme.IsLight() ? ThemeVariant.Light : ThemeVariant.Dark;
 
@@ -134,9 +153,9 @@ sealed class SettingsWindow : Window
         return box;
     }
 
-    NumericUpDown Minutes(int value, int min, int max, Action<int> set)
+    NumericUpDown Minutes(int value, int min, int max, Action<int> set, int step = 5)
     {
-        var box = new NumericUpDown { Value = value, Minimum = min, Maximum = max, Increment = 5, FormatString = "0" };
+        var box = new NumericUpDown { Value = value, Minimum = min, Maximum = max, Increment = step, FormatString = "0" };
         box.ValueChanged += (_, e) =>
         {
             if (e.NewValue is { } v)

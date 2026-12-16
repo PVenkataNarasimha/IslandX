@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using IslandX.Core;
 
 namespace IslandX.Linux;
@@ -41,8 +42,8 @@ sealed class Ui(IslandTheme theme)
     {
         Data = Geometry.Parse(data),
         Fill = brush,
-        Width = size,
-        Height = size,
+        MaxWidth = size, // Not Width and Height: a narrow shape would sit at the left of that square.
+        MaxHeight = size,
         Stretch = Stretch.Uniform,
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
@@ -58,15 +59,55 @@ sealed class Ui(IslandTheme theme)
         return b;
     }
 
-    public Button TextButton(string text, Action click, bool filled = false)
+    /// <summary>A pill with a word on it. A small one is for rows of choices.</summary>
+    public Button TextButton(string text, Action click, bool filled = false, bool small = false)
     {
-        var label = Label(13, filled ? Back : Text, FontWeight.Medium);
+        var label = Label(small ? 12 : 13, filled ? Back : Text, FontWeight.Medium);
         label.Text = text;
         var b = Plain(label, text, click, filled);
-        b.Height = 32;
-        b.Padding = new Thickness(14, 0);
+        b.Height = small ? 28 : 32;
+        b.Padding = new Thickness(small ? 10 : 14, 0);
         b.CornerRadius = new CornerRadius(16);
         return b;
+    }
+
+    /// <summary>Shows a <see cref="TextButton"/> as the chosen one of its row, or not.</summary>
+    public void Mark(Button b, bool on)
+    {
+        b.Background = on ? Text : Tile;
+        foreach (string state in new[] { "PointerOver", "Pressed" })
+        {
+            b.Resources["ButtonBackground" + state] = on ? Text : Hover;
+        }
+        ((TextBlock)b.Content!).Foreground = on ? Back : Text;
+    }
+
+    /// <summary>A text box in the theme's colours. Without a background it is the paper of a note.</summary>
+    public TextBox Input(string name, string hint, IBrush? background = null)
+    {
+        var box = new TextBox
+        {
+            PlaceholderText = hint,
+            Foreground = Text,
+            PlaceholderForeground = Text, // The box draws it half see-through.
+            CaretBrush = Text,
+            FontSize = 14,
+            CornerRadius = new CornerRadius(12),
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        background ??= Brushes.Transparent;
+        box.Background = background;
+        box.BorderThickness = default;
+        foreach (string state in new[] { "PointerOver", "Focused" })
+        {
+            box.Resources["TextControlBackground" + state] = background;
+            box.Resources["TextControlForeground" + state] = Text;
+            box.Resources["TextControlPlaceholderForeground" + state] = Text;
+            box.Resources["TextControlBorderThemeThickness" + state] = default(Thickness);
+            box.Resources["TextControlBorderBrush" + state] = Brushes.Transparent;
+        }
+        AutomationProperties.SetName(box, name);
+        return box;
     }
 
     Button Plain(object content, string name, Action click, bool filled)
@@ -90,6 +131,9 @@ sealed class Ui(IslandTheme theme)
         b.Click += (_, _) => click();
         return b;
     }
+
+    /// <summary>The keyboard goes to a box on a page that is only just being shown: it can take it after the layout.</summary>
+    public static void FocusSoon(Control box) => Dispatcher.UIThread.Post(() => box.Focus(), DispatcherPriority.Loaded);
 
     /// <summary>Puts another icon in an <see cref="IconButton"/> (play becomes pause).</summary>
     public static void SetIcon(Button b, string icon, string name)
@@ -121,6 +165,23 @@ static class Icons
     public const string Plus = "M11,5 H13 V11 H19 V13 H13 V19 H11 V13 H5 V11 H11 Z";
     public const string Trash = "M6,8.5 H18 L17,20 H7 Z M5,5 H9.5 L10.5,4 H13.5 L14.5,5 H19 V7 H5 Z";
     public const string Timer = "M9,2 H15 V4 H9 Z M12,5 A8.5,8.5 0 1 0 12.01,5 Z M11,8.5 H13 V14.5 H11 Z";
+    public const string Minus = "M5,11 H19 V13 H5 Z";
+    public const string Back = "M15.5,4.5 L17,6 L11,12 L17,18 L15.5,19.5 L8,12 Z";
+    public const string Forward = "M8.5,4.5 L7,6 L13,12 L7,18 L8.5,19.5 L16,12 Z";
+    public const string Bell = "M12,3 A6,6 0 0 0 6,9 V14 L4,17 H20 L18,14 V9 A6,6 0 0 0 12,3 Z M10,18.5 H14 A2,2 0 0 1 10,18.5 Z";
+    public const string Glass = "M5,4 H19 L17.2,20.5 H6.8 Z";
+    public const string Eye = "M12,6 C7,6 3,9.5 1.5,12 C3,14.5 7,18 12,18 C17,18 21,14.5 22.5,12 C21,9.5 17,6 12,6 Z M12,8.5 A3.5,3.5 0 1 1 11.99,8.5 Z";
+    public const string Person = "M12,2.5 A2,2 0 1 0 12.01,2.5 Z M4,4 L6,3.5 L9,8 H15 L18,3.5 L20,4 L16,10.5 V21.5 H13.2 V15 H10.8 V21.5 H8 V10.5 Z";
+    public const string Moon = "M20,14.5 A8.5,8.5 0 1 1 9.5,4 A7,7 0 0 0 20,14.5 Z";
+    public const string Sun = "M12,7.5 A4.5,4.5 0 1 0 12.01,7.5 Z M11,1.5 H13 V5 H11 Z M11,19 H13 V22.5 H11 Z M1.5,11 H5 V13 H1.5 Z M19,11 H22.5 V13 H19 Z"
+        + " M4.6,3.2 L7.1,5.7 L5.7,7.1 L3.2,4.6 Z M18.3,16.9 L20.8,19.4 L19.4,20.8 L16.9,18.3 Z M19.4,3.2 L20.8,4.6 L18.3,7.1 L16.9,5.7 Z M5.7,16.9 L7.1,18.3 L4.6,20.8 L3.2,19.4 Z";
+    public const string Cloud = "M7,19 A4.5,4.5 0 0 1 6.5,10.1 A6,6 0 0 1 18,9.5 A4.8,4.8 0 0 1 17.5,19 Z";
+    public const string SunCloud = "M7,20 A4,4 0 0 1 6.5,12.1 A5.2,5.2 0 0 1 16.5,11.6 A4.3,4.3 0 0 1 16.2,20 Z M13.2,6.4 A4.2,4.2 0 1 1 20.2,11 A6,6 0 0 0 17.9,10 A7,7 0 0 0 13.2,6.4 Z";
+    const string HighCloud = "M7,15 A4.5,4.5 0 0 1 6.5,6.1 A6,6 0 0 1 18,5.5 A4.8,4.8 0 0 1 17.5,15 Z ";
+    public const string Rain = HighCloud + "M8,17 H9.6 L8.4,21 H6.8 Z M12,17 H13.6 L12.4,21 H10.8 Z M16,17 H17.6 L16.4,21 H14.8 Z";
+    public const string Snow = HighCloud + "M8,17 A1.3,1.3 0 1 0 8.01,17 Z M12,19 A1.3,1.3 0 1 0 12.01,19 Z M16,17 A1.3,1.3 0 1 0 16.01,17 Z";
+    public const string Storm = HighCloud + "M11.5,16.5 L9,20 H11.3 L10.5,23.5 L14.5,18.8 H12.2 L13.3,16.5 Z";
+    public const string Fog = HighCloud + "M5,17 H19 V18.5 H5 Z M7,20 H17 V21.5 H7 Z";
     public const string Reset = "M12,5 V1.5 L7,6 L12,10.5 V7 A5.5,5.5 0 1 1 6.5,12.5 H4.5 A7.5,7.5 0 1 0 12,5 Z";
 }
 

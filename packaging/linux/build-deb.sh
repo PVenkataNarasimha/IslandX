@@ -42,8 +42,8 @@ Priority: optional
 Homepage: https://github.com/PVenkataNarasimha/IslandX
 Description: Dynamic island for the Ubuntu desktop
  A small island at the top of the screen with the time and the music that is
- playing. It opens on hover or click: music controls, volume, battery, a focus
- timer and quick notes.
+ playing. It opens on hover or click: music controls, volume, a focus timer,
+ notes with reminders, weather, a unit converter and a system monitor.
 CONTROL
 
 mkdir -p "$root/artifacts"

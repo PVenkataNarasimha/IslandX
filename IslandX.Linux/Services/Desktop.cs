@@ -36,11 +36,32 @@ static class Autostart
 static class DesktopSettings
 {
     /// <summary>False when the user turned animations off (GNOME: Settings > Accessibility > Seeing > Reduced motion).</summary>
-    public static bool AnimationsEnabled()
+    public static bool AnimationsEnabled() => IsOn("org.gnome.desktop.interface", "enable-animations");
+
+    /// <summary>The desktop's short message sound, unless the user doesn't want to be disturbed.</summary>
+    public static void Ding() => Task.Run(() =>
+    {
+        const string Sound = "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga";
+        if (!File.Exists(Sound) || !IsOn("org.gnome.desktop.notifications", "show-banners"))
+        {
+            return;
+        }
+        try
+        {
+            using var p = Process.Start("paplay", [Sound]);
+            p.WaitForExit(10_000);
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            Console.Error.WriteLine($"IslandX: no sound ({e.Message}).");
+        }
+    });
+
+    static bool IsOn(string group, string key)
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo("gsettings", ["get", "org.gnome.desktop.interface", "enable-animations"]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+            using var p = Process.Start(new ProcessStartInfo("gsettings", ["get", group, key]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
             string answer = p.StandardOutput.ReadToEnd();
             return !answer.Contains("false", StringComparison.Ordinal);
         }

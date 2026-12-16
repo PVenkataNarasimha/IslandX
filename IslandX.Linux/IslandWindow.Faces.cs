@@ -96,6 +96,8 @@ partial class IslandWindow
         ShowBattery();
         ShowMusic();
         ShowFocus();
+        ShowWater();
+        ShowWeather();
         _dash.SetVolume(_volume.Level, _volume.Muted);
         SetTargets();
         Snap();
@@ -129,12 +131,16 @@ partial class IslandWindow
         var d = new Dashboard(_ui, _s, _players, _volume, _notes);
         d.CloseClicked += () => Show(Face.Compact);
         d.SettingsClicked += OpenSettings;
-        d.FocusToggled += () => ChangeFocus(ToggleFocus);
-        d.FocusReset += () => ChangeFocus(_ => _focus.Reset());
-        d.FocusSkipped += () => ChangeFocus(FinishFocus);
-        d.FocusMore += m => ChangeFocus(_ => _focus.AddTime(TimeSpan.FromMinutes(m)));
-        d.FocusModePicked += m => ChangeFocus(_ => _focus.SetMode(m, FocusLength(m)));
+        var f = d.FocusView;
+        f.Toggled += () => ChangeFocus(ToggleFocus);
+        f.Reset += () => ChangeFocus(_ => _focus.Reset());
+        f.Skipped += () => ChangeFocus(FinishFocus);
+        f.More += m => ChangeFocus(_ => _focus.AddTime(TimeSpan.FromMinutes(m)));
+        f.ModePicked += m => ChangeFocus(_ => _focus.SetMode(m, FocusLength(m)));
+        f.WaterAdded += AddWater;
+        d.WeatherView.CityPicked += city => ChangeSettings(s => (s.WeatherCity, s.WeatherEnabled) = (city, true));
         d.ShowPage(page);
+        d.PageChanged += UpdateSecondTimer;
         return d;
     }
 
@@ -201,7 +207,7 @@ partial class IslandWindow
         var now = DateTimeOffset.Now;
         double before = _compact.NeededWidth;
         _compact.SetFocus(_focus.IsRunning && _s.FocusOnIsland ? FocusTimer.Format(_focus.Shown(now)) : null);
-        _dash.SetFocus(_focus, now);
+        _dash.FocusView.SetFocus(_focus, now);
         UpdateSecondTimer();
         if (_face == Face.Compact && before != _compact.NeededWidth)
         {
@@ -224,9 +230,13 @@ partial class IslandWindow
     /// <summary>A message for a moment, unless the island is open: then it would cover what the user is doing.</summary>
     void Say(string icon, string text, double seconds = 2.5, double? level = null)
     {
-        if (_face is Face.Compact or Face.Message)
+        if (_face is Face.Compact or Face.Message && _reminderLine is null) // Nothing pushes a reminder away.
         {
             _message.Show(icon, text, level);
+            if (_face == Face.Message)
+            {
+                Move(); // To the new text's width.
+            }
             Show(Face.Message);
             Start(_messageTimer, seconds * 1000);
         }
@@ -241,7 +251,11 @@ partial class IslandWindow
             _mouseOver = true;
             TakeMouse();
             _leaveTimer.Stop();
-            if (_face is Face.Compact or Face.Message)
+            if (_reminderLine is not null)
+            {
+                _messageTimer.Stop(); // It stays to be read or clicked.
+            }
+            else if (_face is Face.Compact or Face.Message)
             {
                 Start(_hoverTimer, _s.HoverDelayMs);
             }
@@ -251,14 +265,26 @@ partial class IslandWindow
             _mouseOver = false;
             TakeMouse();
             _hoverTimer.Stop();
-            if (_face == Face.Preview)
+            if (_reminderLine is not null)
+            {
+                Start(_messageTimer, 4000);
+            }
+            else if (_face == Face.Preview)
             {
                 Start(_leaveTimer, _s.CollapseDelayMs);
             }
         };
         _pill.PointerPressed += (_, e) =>
         {
-            if (_face != Face.Dashboard && e.GetCurrentPoint(_pill).Properties.IsLeftButtonPressed)
+            if (_face == Face.Dashboard || !e.GetCurrentPoint(_pill).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+            if (_reminderLine is { } line)
+            {
+                OpenReminder(line);
+            }
+            else
             {
                 OpenDashboard();
             }
@@ -272,6 +298,7 @@ partial class IslandWindow
         {
             _x11.TakeKeyboard(handle.Handle); // For typing notes, and to notice a click elsewhere.
         }
+        RefreshWeather();
     }
 
     void Show(Face face)
@@ -287,6 +314,14 @@ partial class IslandWindow
             _x11.ReleaseKeyboard();
         }
         _face = face;
+        if (face != Face.Message)
+        {
+            _reminderLine = null;
+        }
+        if (IsMeasuring)
+        {
+            _dash.SystemView.Enter();
+        }
         TickMusic();
         UpdateSecondTimer();
         Move();
@@ -346,7 +381,7 @@ partial class IslandWindow
         var t = _s.Theme;
         (_w.Target, _h.Target, _r.Target) = _face switch
         {
-            Face.Message => (MessageView.MessageWidth, _message.Height, _message.Height / 2),
+            Face.Message => (_message.Width, _message.Height, _message.Height / 2),
             Face.Preview => (t.ExpandedWidth, t.ExpandedHeight, t.ExpandedCornerRadius),
             Face.Dashboard => (Dashboard.DashWidth, Dashboard.DashHeight, 34),
             _ => (_compact.NeededWidth, t.CompactHeight, Math.Min(t.CompactCornerRadius, t.CompactHeight / 2.0)),
