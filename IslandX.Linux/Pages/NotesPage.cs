@@ -168,7 +168,7 @@ sealed class NotesPage : UserControl
 
     static string Title(Note n) => NoteSummary.Of(n.Text) is { Total: > 0 } s ? $"{s.Done}/{s.Total} {s.Title}" : NoteSummary.Of(n.Text).Title;
 
-    void NewNote()
+    public void NewNote()
     {
         if (_note is not { Text: "" } && _notes.Add() is { } note)
         {

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
+using IslandX.Linux.Services;
 
 namespace IslandX.Linux;
 
@@ -13,10 +14,22 @@ static class Program
     static int Main(string[] args)
     {
         using var mutex = new Mutex(true, "IslandX.Linux", out bool isFirst);
+        // "islandx mic.mute" and so on: what the keyboard shortcuts run. Without one, opening IslandX again opens the island.
+        string action = args.FirstOrDefault("open");
+        if (DesktopShortcuts.Actions.All(a => a.Id != action))
+        {
+            Console.Error.WriteLine($"IslandX doesn't know \"{action}\". It knows: {string.Join(", ", DesktopShortcuts.Actions.Select(a => a.Id))}");
+            return 2;
+        }
         if (!isFirst)
         {
             Console.WriteLine("IslandX is already running.");
-            return 0;
+            return Remote.Send(action) ? 0 : 1;
+        }
+        if (args.Length > 0 && action != "open")
+        {
+            Console.Error.WriteLine("IslandX isn't running.");
+            return 1;
         }
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
         {

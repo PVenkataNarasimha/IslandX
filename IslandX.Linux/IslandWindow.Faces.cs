@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using IslandX.Core;
 using IslandX.Linux.Services;
@@ -49,7 +50,12 @@ partial class IslandWindow
     /// <summary>Makes every view for the current theme: at the start, and after a changed setting.</summary>
     void Build()
     {
-        var page = _layers.Count > 0 ? _dash.Page : DashPage.Home;
+        var page = DashPage.Home;
+        if (_layers.Count > 0)
+        {
+            page = _dash.Page;
+            _dash.ControlsView.Leave();
+        }
         var t = _s.Theme;
         _ui = new Ui(t);
         RequestedThemeVariant = t.IsLight() ? ThemeVariant.Light : ThemeVariant.Dark;
@@ -98,6 +104,10 @@ partial class IslandWindow
         ShowFocus();
         ShowWater();
         ShowWeather();
+        ShowLive();
+        ShowCalendar();
+        ShowClips();
+        ShowNotifications();
         _dash.SetVolume(_volume.Level, _volume.Muted);
         SetTargets();
         Snap();
@@ -128,7 +138,7 @@ partial class IslandWindow
 
     Dashboard BuildDashboard(DashPage page)
     {
-        var d = new Dashboard(_ui, _s, _players, _volume, _notes);
+        var d = new Dashboard(_ui, _s, _players, _volume, _notes, _machine, OpenUbuntuSettings, ChangeSettings);
         d.CloseClicked += () => Show(Face.Compact);
         d.SettingsClicked += OpenSettings;
         var f = d.FocusView;
@@ -139,8 +149,25 @@ partial class IslandWindow
         f.ModePicked += m => ChangeFocus(_ => _focus.SetMode(m, FocusLength(m)));
         f.WaterAdded += AddWater;
         d.WeatherView.CityPicked += city => ChangeSettings(s => (s.WeatherCity, s.WeatherEnabled) = (city, true));
+        d.CalendarView.RangeChanged += RefreshCalendar;
+        d.CalendarView.Joined += Join;
+        d.NotificationsView.Cleared += () =>
+        {
+            _history.Clear();
+            ShowNotifications();
+        };
+        d.NotificationsView.QuietToggled += () => ChangeSettings(s => s.NotificationsQuiet = !s.NotificationsQuiet);
+        d.NotificationsView.AppMuted += app => ChangeSettings(s => s.NotificationMutedApps.Add(app));
+        d.ClipboardView.Copied += CopyAgain;
+        d.ClipboardView.PinToggled += item => ChangeClips(() => _ = item.Pinned ? _clips.Unpin(item) : _clips.Pin(item));
+        d.ClipboardView.Removed += item => ChangeClips(() => _clips.Remove(item));
+        d.ClipboardView.Cleared += () => ChangeClips(_clips.ClearUnpinned);
         d.ShowPage(page);
-        d.PageChanged += UpdateSecondTimer;
+        d.PageChanged += () =>
+        {
+            UpdateSecondTimer();
+            EnterLists();
+        };
         return d;
     }
 
@@ -227,12 +254,26 @@ partial class IslandWindow
         }
     }
 
-    /// <summary>A message for a moment, unless the island is open: then it would cover what the user is doing.</summary>
-    void Say(string icon, string text, double seconds = 2.5, double? level = null)
+    /// <summary>What a click on the message does; null when it opens the dashboard as always.</summary>
+    Action? _messageClick;
+
+    /// <summary>The message is a reminder: nothing pushes it away.</summary>
+    bool _isReminder;
+
+    /// <summary>
+    /// A message for a moment, unless the island is open: then it would cover what the user is doing.
+    /// One with a <paramref name="click"/> stays while the mouse is on it.
+    /// </summary>
+    void Say(string icon, string text, double seconds = 2.5, double? level = null, Bitmap? picture = null, Action? click = null)
     {
-        if (_face is Face.Compact or Face.Message && _reminderLine is null) // Nothing pushes a reminder away.
+        if (_face is Face.Compact or Face.Message && !_isReminder)
         {
-            _message.Show(icon, text, level);
+            _messageClick = click;
+            if (click is not null)
+            {
+                _hoverTimer.Stop(); // The small panel would cover it.
+            }
+            _message.Show(icon, text, level, picture);
             if (_face == Face.Message)
             {
                 Move(); // To the new text's width.
@@ -251,11 +292,11 @@ partial class IslandWindow
             _mouseOver = true;
             TakeMouse();
             _leaveTimer.Stop();
-            if (_reminderLine is not null)
+            if (_messageClick is not null)
             {
                 _messageTimer.Stop(); // It stays to be read or clicked.
             }
-            else if (_face is Face.Compact or Face.Message)
+            else if (_face is Face.Compact or Face.Message && !_calls.Any) // A call stays on it: a click mutes.
             {
                 Start(_hoverTimer, _s.HoverDelayMs);
             }
@@ -265,7 +306,7 @@ partial class IslandWindow
             _mouseOver = false;
             TakeMouse();
             _hoverTimer.Stop();
-            if (_reminderLine is not null)
+            if (_messageClick is not null)
             {
                 Start(_messageTimer, 4000);
             }
@@ -280,9 +321,18 @@ partial class IslandWindow
             {
                 return;
             }
-            if (_reminderLine is { } line)
+            if (_messageClick is { } click)
             {
-                OpenReminder(line);
+                Show(Face.Compact); // Done with it.
+                click();
+            }
+            else if (_calls.Any)
+            {
+                MuteCall();
+            }
+            else if (_meeting is not null)
+            {
+                OpenPage(DashPage.Calendar);
             }
             else
             {
@@ -316,15 +366,37 @@ partial class IslandWindow
         _face = face;
         if (face != Face.Message)
         {
-            _reminderLine = null;
+            (_messageClick, _isReminder) = (null, false);
         }
         if (IsMeasuring)
         {
             _dash.SystemView.Enter();
         }
+        if (IsOpen(DashPage.Controls))
+        {
+            _dash.ControlsView.Enter();
+        }
+        EnterLists();
         TickMusic();
         UpdateSecondTimer();
         Move();
+    }
+
+    /// <summary>The pages that say how long ago something was, or read it anew.</summary>
+    void EnterLists()
+    {
+        if (IsOpen(DashPage.Calendar))
+        {
+            RefreshCalendar();
+        }
+        else if (IsOpen(DashPage.Notifications))
+        {
+            ShowNotifications();
+        }
+        else if (IsOpen(DashPage.Clipboard))
+        {
+            ShowClips();
+        }
     }
 
     /// <summary>

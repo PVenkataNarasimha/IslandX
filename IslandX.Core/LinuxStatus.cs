@@ -180,3 +180,96 @@ public static class LinuxRegion
         }
     }
 }
+
+/// <summary>A Wi-Fi network in reach. <paramref name="Saved"/> is the id of the connection Ubuntu keeps for it, if any.</summary>
+public sealed record WifiNetwork(string Name, int Signal, bool Secured, bool Connected, string? Saved)
+{
+    /// <summary>One click connects: Ubuntu knows the password, or there is none.</summary>
+    public bool IsReady => Saved is not null || !Secured;
+}
+
+/// <summary>Understands what nmcli (NetworkManager's command) prints with -t: fields between colons, a colon in a name as "\:".</summary>
+public static class Nmcli
+{
+    public static string[] Fields(string line)
+    {
+        var fields = new List<string>();
+        var field = new System.Text.StringBuilder();
+        for (int i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '\\' && i + 1 < line.Length)
+            {
+                field.Append(line[++i]);
+            }
+            else if (line[i] == ':')
+            {
+                fields.Add(field.ToString());
+                field.Clear();
+            }
+            else
+            {
+                field.Append(line[i]);
+            }
+        }
+        fields.Add(field.ToString());
+        return [.. fields];
+    }
+
+    /// <summary>
+    /// The networks in "IN-USE,SIGNAL,SECURITY,SSID" lines: each name once, by its strongest transmitter,
+    /// the connected one first and then the strongest. <paramref name="saved"/>: connection ids by network name.
+    /// </summary>
+    public static IReadOnlyList<WifiNetwork> Networks(string output, IReadOnlyDictionary<string, string> saved) =>
+    [
+        .. output.Split('\n').Select(Fields).Where(f => f.Length >= 4 && f[3].Length > 0) // A hidden one has no name.
+            .GroupBy(f => f[3])
+            .Select(g => new WifiNetwork(g.Key, g.Max(f => int.TryParse(f[1], out int s) ? s : 0), g.Any(f => f[2].Length > 0), g.Any(f => f[0] == "*"), saved.GetValueOrDefault(g.Key)))
+            .OrderByDescending(n => n.Connected).ThenByDescending(n => n.Signal),
+    ];
+
+    /// <summary>Saved Wi-Fi connections, id by network name, from each one's "connection.uuid" and "802-11-wireless.ssid" lines.</summary>
+    public static IReadOnlyDictionary<string, string> Saved(string output)
+    {
+        var saved = new Dictionary<string, string>();
+        string id = "";
+        foreach (var line in output.Split('\n').Select(Fields).Where(f => f.Length >= 2))
+        {
+            if (line[0] == "connection.uuid")
+            {
+                id = line[1];
+            }
+            else if (line[0] == "802-11-wireless.ssid" && line[1].Length > 0)
+            {
+                saved.TryAdd(line[1], id);
+            }
+        }
+        return saved;
+    }
+}
+
+/// <summary>The built-in screen's brightness, from Linux's /sys/class/backlight.</summary>
+public sealed record LinuxBacklight(string Name, int Level, int Most)
+{
+    public const string Folder = "/sys/class/backlight";
+
+    public int Percent => (int)Math.Round(100.0 * Level / Most);
+
+    /// <summary>The level for a percentage; never 0, which turns some screens off.</summary>
+    public int LevelFor(int percent) => Math.Clamp((int)Math.Round(Most * percent / 100.0), 1, Most);
+
+    /// <summary>Null on a PC without a built-in screen. With several drivers for it, the one with the finest steps.</summary>
+    public static LinuxBacklight? Read(string folder)
+    {
+        static int Number(string file) => int.TryParse(File.ReadAllText(file), out int n) ? n : 0;
+        try
+        {
+            return !Directory.Exists(folder) ? null : Directory.GetDirectories(folder)
+                .Select(d => new LinuxBacklight(Path.GetFileName(d), Number(Path.Combine(d, "brightness")), Number(Path.Combine(d, "max_brightness"))))
+                .Where(b => b.Most > 0).MaxBy(b => b.Most);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null; // The screen's driver is just going away.
+        }
+    }
+}

@@ -186,6 +186,9 @@ public sealed class IslandSettings
     /// <summary>Opt-in, installed version only: other apps' notifications appear on the island (never stored).</summary>
     public bool NotificationsEnabled { get; set; }
 
+    /// <summary>Opt-in, Ubuntu only: notifications show on the island, and Ubuntu's own pop-ups are off meanwhile (they would cover it).</summary>
+    public bool NotificationsOnIsland { get; set; }
+
     /// <summary>IslandX's own quiet mode: notifications go to the history without popping up.</summary>
     public bool NotificationsQuiet { get; set; }
 

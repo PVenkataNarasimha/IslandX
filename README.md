@@ -75,13 +75,33 @@ the time or the playing song, a hover panel, and a dashboard. All themes and mot
 at login. The dashboard's pages:
 
 - **Home** and **Music**: the time, weather, battery and volume; the playing song with its controls.
+- **Controls**: switches for Wi-Fi, Bluetooth and airplane mode, screen brightness, microphone, power
+  mode, and the Wi-Fi networks and paired Bluetooth devices to connect to. A network that needs a new
+  password opens Ubuntu's own settings. What your PC doesn't have isn't shown.
 - **Focus**: the focus timer, and the glasses of water you drank today.
 - **Notes**: `[ ]` lines are checkboxes, and a line such as `remind 3pm call Ravi` (or the bell button)
   reminds you on the island, with a sound, and stays in GNOME's notification list. Click it to open its
   note with Snooze and Done. It writes reminders the same way as on Windows.
+- **Calendar** (opt-in): the month and each day's events from Ubuntu's own Calendar app, with the
+  accounts you added in Ubuntu's settings. Online meetings (Meet, Teams, Zoom, Webex) have a Join button.
+- **Notifications** (opt-in): what other apps said since IslandX started, by app. Ignore an app, or let
+  the island show notifications instead of Ubuntu's pop-ups.
+- **Clipboard** (opt-in): the text, pictures and files you copied. Click one to copy it again, or pin it.
 - **Weather**: now, the next hours and five days, once you type your city.
 - **Units**: type a number and see it in every unit.
 - **System**: processor, memory, disk and network (and graphics on AMD) with their last minute.
+
+The closed island also tells you for a moment when the volume or screen brightness changes, the charger
+goes in or out, the battery is low or charged, the internet drops or comes back, a Bluetooth device
+connects, a browser finishes a download (click to show it in its folder) and a screenshot is saved to
+`Pictures/Screenshots` (click to open it). Each has its switch in Settings.
+
+During a call (an app records from the microphone) it shows the app and how long the call has run; a click
+mutes or unmutes the microphone, and a right-click has Open. Before a meeting in your calendar it counts
+down to it; a click opens the Calendar page.
+
+Keyboard shortcuts are in Settings, off until you pick keys. They are Ubuntu's own custom shortcuts, which
+run commands such as `islandx open`, `islandx page.notes` or `islandx mic.mute`; you can use these too.
 
 Break reminders (rest your eyes, stretch) are opt-in, in Settings.
 
@@ -93,17 +113,25 @@ Break reminders (rest your eyes, stretch) are opt-in, in Settings.
 3. To remove it: `sudo apt remove islandx`.
 
 Click the island to open it, press Esc or click elsewhere to close it, right-click it for Settings
-and Quit. Settings and notes are in `~/.local/share/IslandX`. Nothing leaves the PC, except that
+and Quit. Settings and notes are in `~/.local/share/IslandX`. Notifications and copies are kept in memory
+only, until IslandX closes; what you pin on the Clipboard page is saved there too, and copies that a
+password manager marks as secret are left out. Nothing leaves the PC, except that
 album pictures are downloaded from where the player says they are, and, once you type a city for the
 weather, its name and place go to Open-Meteo.
 
 - Needs Ubuntu 22.04 or later on a 64-bit Intel or AMD PC. Tested on Ubuntu 26.04 with GNOME 50 on
   one screen at 100% scale; other versions, scales and several screens are not tested yet.
-- The island hangs below GNOME's top bar, and GNOME's own notifications appear over it.
+- The island hangs below GNOME's top bar, and GNOME's own notifications appear over it. When you let the
+  island show them, IslandX keeps Ubuntu's Do Not Disturb on until it closes. If you had it on already,
+  nothing pops up and they go to the list only.
+- Calendar needs `evolution-data-server`, which Ubuntu's desktop has. A new event can take five minutes to
+  show. It is tested with a calendar on the PC, not yet with an online account.
+- Keyboard shortcuts in Settings need GNOME.
 - Break reminders need GNOME: it tells IslandX how long the keyboard and mouse have been still.
-- Not there yet: Wi-Fi, Bluetooth and the other Control Center switches, device alerts,
-  notifications, calendar, screen time, clipboard history, keyboard shortcuts, and updating itself
-  (install the new `.deb` instead).
+- Brightness is for the built-in screen only. Wi-Fi needs NetworkManager and power modes need
+  power-profiles-daemon; Ubuntu's desktop has both. The switches are tested with stand-ins for this
+  hardware, not yet on a real laptop.
+- Not there yet: camera alerts, screen time, and updating itself (install the new `.deb` instead).
 
 ## Build
 

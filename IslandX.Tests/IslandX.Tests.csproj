@@ -15,6 +15,12 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- The Ubuntu app's calendar reading: one file, so the tests need nothing else of that app. -->
+  <ItemGroup>
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
+    <Compile Include="..\IslandX.Linux\Services\IcsEvents.cs" Link="IcsEvents.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\IslandX.Core\IslandX.Core.csproj" />
   </ItemGroup>

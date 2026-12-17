@@ -36,14 +36,17 @@ Version: $version
 Architecture: amd64
 Maintainer: IslandX <noreply@github.com>
 Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
-Depends: libc6 (>= 2.35), libstdc++6, libfontconfig1, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libicu78 | libicu76 | libicu74 | libicu70, libssl3t64 | libssl3, pulseaudio-utils, xwayland | xserver-xorg-core
+Depends: libc6 (>= 2.35), libstdc++6, libfontconfig1, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libxfixes3, libice6, libsm6, libicu78 | libicu76 | libicu74 | libicu70, libssl3t64 | libssl3, pulseaudio-utils, xwayland | xserver-xorg-core
+Recommends: network-manager, power-profiles-daemon, xdg-user-dirs, xdg-utils, evolution-data-server
 Section: utils
 Priority: optional
 Homepage: https://github.com/PVenkataNarasimha/IslandX
 Description: Dynamic island for the Ubuntu desktop
  A small island at the top of the screen with the time and the music that is
- playing. It opens on hover or click: music controls, volume, a focus timer,
- notes with reminders, weather, a unit converter and a system monitor.
+ playing. It opens on hover or click: music controls, volume, Wi-Fi, Bluetooth,
+ brightness and power mode, a focus timer, notes with reminders, calendar,
+ notifications, clipboard history, weather, a unit converter and a system
+ monitor.
 CONTROL
 
 mkdir -p "$root/artifacts"

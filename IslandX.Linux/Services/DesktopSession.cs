@@ -3,17 +3,17 @@ using Tmds.DBus.Protocol;
 namespace IslandX.Linux.Services;
 
 /// <summary>
-/// What IslandX asks the desktop over the session bus: keep a notification, how long the keyboard and mouse
-/// have been still, and whether the screen is locked. It connects at the first question. Use it on the UI thread.
+/// What IslandX asks the desktop: keep a notification, how long the keyboard and mouse have been still,
+/// whether the screen is locked, and show a file in its folder.
 /// </summary>
-sealed class DesktopSession : IDisposable
+/// <param name="bus">The session bus.</param>
+sealed class DesktopSession(Bus bus)
 {
     const string Notifications = "org.freedesktop.Notifications", NotificationsPath = "/org/freedesktop/Notifications";
-    static readonly TimeSpan Patience = TimeSpan.FromSeconds(3);
 
     readonly Dictionary<uint, Action> _clicks = [];
     readonly HashSet<string> _failed = [];
-    Task<DBusConnection>? _bus;
+    bool _watching;
 
     /// <summary>
     /// Puts a notification in the desktop's list; <paramref name="clicked"/> runs when the user clicks it there.
@@ -21,96 +21,81 @@ sealed class DesktopSession : IDisposable
     /// </summary>
     public async Task NotifyAsync(string title, string text, Action clicked)
     {
-        var id = await AskAsync("notifications", Notifications, bus =>
+        var id = await AskAsync("notifications", async () =>
         {
-            var w = bus.GetMessageWriter();
-            w.WriteMethodCallHeader(Notifications, NotificationsPath, Notifications, "Notify", "susssasa{sv}i");
-            w.WriteString("IslandX");
-            w.WriteUInt32(0);
-            w.WriteString("islandx");
-            w.WriteString(title);
-            w.WriteString(text.Replace("&", "&amp;").Replace("<", "&lt;")); // Desktops read the text as markup.
-            w.WriteArray(new string[] { "default", "Open" });
-            w.WriteDictionary(new Dictionary<string, VariantValue> { ["desktop-entry"] = "islandx", ["urgency"] = (byte)0 });
-            w.WriteInt32(-1);
-            return w.CreateMessage();
-        }, static r => r.ReadUInt32());
+            if (!_watching)
+            {
+                await bus.WatchAsync(Signal("ActionInvoked"), static r => r.ReadUInt32(), OnClicked);
+                await bus.WatchAsync(Signal("NotificationClosed"), static r => r.ReadUInt32(), id => _clicks.Remove(id));
+                _watching = true;
+            }
+            return await bus.CallAsync(Notifications, NotificationsPath, Notifications, "Notify", static r => r.ReadUInt32(), "susssasa{sv}i", (ref MessageWriter w) =>
+            {
+                w.WriteString("IslandX");
+                w.WriteUInt32(0);
+                w.WriteString("islandx");
+                w.WriteString(title);
+                w.WriteString(text.Replace("&", "&amp;").Replace("<", "&lt;")); // Desktops read the text as markup.
+                w.WriteArray(new string[] { "default", "Open" });
+                w.WriteDictionary(new Dictionary<string, VariantValue> { ["desktop-entry"] = "islandx", ["urgency"] = (byte)0 });
+                w.WriteInt32(-1);
+            });
+        });
         if (id is { } shown)
         {
             _clicks[shown] = clicked;
         }
     }
 
-    /// <summary>Time since the last key or mouse move; null when this desktop doesn't tell (GNOME does).</summary>
-    public async Task<TimeSpan?> IdleAsync() =>
-        await AskAsync("idle time", "org.gnome.Mutter.IdleMonitor", bus =>
-            Call(bus, "org.gnome.Mutter.IdleMonitor", "/org/gnome/Mutter/IdleMonitor/Core", "org.gnome.Mutter.IdleMonitor", "GetIdletime"),
-            static r => r.ReadUInt64()) is { } ms ? TimeSpan.FromMilliseconds(ms) : null;
+    static MatchRule Signal(string member) => new() { Type = MessageType.Signal, Interface = Notifications, Member = member, Path = NotificationsPath };
 
-    public async Task<bool> IsLockedAsync() =>
-        await AskAsync("screen lock", "org.gnome.ScreenSaver", bus =>
-            Call(bus, "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", "org.gnome.ScreenSaver", "GetActive"), static r => r.ReadBool()) ?? false;
-
-    static MessageBuffer Call(DBusConnection bus, string service, string path, string from, string member)
+    void OnClicked(uint id)
     {
-        var w = bus.GetMessageWriter();
-        w.WriteMethodCallHeader(service, path, from, member);
-        return w.CreateMessage();
+        if (_clicks.Remove(id, out var clicked))
+        {
+            clicked();
+        }
     }
 
-    delegate T Answer<T>(Reader reader);
+    /// <summary>Time since the last key or mouse move; null when this desktop doesn't tell (GNOME does).</summary>
+    public async Task<TimeSpan?> IdleAsync() =>
+        await AskAsync("idle time", () => bus.CallAsync("org.gnome.Mutter.IdleMonitor", "/org/gnome/Mutter/IdleMonitor/Core", "org.gnome.Mutter.IdleMonitor", "GetIdletime", static r => r.ReadUInt64()))
+            is { } ms ? TimeSpan.FromMilliseconds(ms) : null;
 
-    /// <summary>Null when the desktop has no answer; said once in the log, not at every question.</summary>
-    async Task<T?> AskAsync<T>(string what, string service, Func<DBusConnection, MessageBuffer> question, Answer<T> read) where T : struct
+    public async Task<bool> IsLockedAsync() =>
+        await AskAsync("screen lock", () => bus.CallAsync("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", "org.gnome.ScreenSaver", "GetActive", static r => r.ReadBool())) ?? false;
+
+    /// <summary>Opens the file's folder with the file selected. It never runs the file.</summary>
+    public async void ShowInFolder(string path)
     {
         try
         {
-            var bus = await (_bus ??= ConnectAsync());
-            return await bus.CallMethodAsync(question(bus), static (Message m, object? read) => ((Answer<T>)read!)(m.GetBodyReader()), read).WaitAsync(Patience);
+            await bus.CallAsync("org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1", "ShowItems", "ass", (ref MessageWriter w) =>
+            {
+                w.WriteArray(new string[] { new Uri(path).AbsoluteUri });
+                w.WriteString("");
+            });
+        }
+        catch (Exception e) when (Bus.IsRefusal(e))
+        {
+            Command.Open("xdg-open", Path.GetDirectoryName(path)!); // A file manager that can't select one.
+        }
+    }
+
+    /// <summary>Null when the desktop has no answer; said once in the log, not at every question.</summary>
+    async Task<T?> AskAsync<T>(string what, Func<Task<T>> question) where T : struct
+    {
+        try
+        {
+            return await question();
         }
         catch (Exception e)
         {
-            if (_bus is { IsFaulted: true })
-            {
-                _bus = null; // Try to connect again next time.
-            }
-            if (_failed.Add(service))
+            if (_failed.Add(what))
             {
                 Console.Error.WriteLine($"IslandX: no {what} from this desktop ({e.Message}).");
             }
             return null;
-        }
-    }
-
-    async Task<DBusConnection> ConnectAsync()
-    {
-        var bus = new DBusConnection(DBusAddress.Session ?? throw new InvalidOperationException("no session bus"));
-        var ui = SynchronizationContext.Current;
-        await bus.ConnectAsync();
-        await bus.AddMatchAsync(new MatchRule { Type = MessageType.Signal, Interface = Notifications, Member = "ActionInvoked", Path = NotificationsPath },
-            static (Message m, object? _) => m.GetBodyReader().ReadUInt32(), (Notification<uint> n) =>
-            {
-                if (!n.IsCompletion && _clicks.Remove(n.Value, out var clicked))
-                {
-                    clicked();
-                }
-            }, ui!, ObserverFlags.None, null);
-        await bus.AddMatchAsync(new MatchRule { Type = MessageType.Signal, Interface = Notifications, Member = "NotificationClosed", Path = NotificationsPath },
-            static (Message m, object? _) => m.GetBodyReader().ReadUInt32(), (Notification<uint> n) =>
-            {
-                if (!n.IsCompletion)
-                {
-                    _clicks.Remove(n.Value);
-                }
-            }, ui!, ObserverFlags.None, null);
-        return bus;
-    }
-
-    public void Dispose()
-    {
-        if (_bus is { IsCompletedSuccessfully: true } bus)
-        {
-            bus.Result.Dispose();
         }
     }
 }
