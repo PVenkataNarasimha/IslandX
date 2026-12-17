@@ -109,4 +109,58 @@ public sealed class LinuxStatusTests : IDisposable
         Assert.True(MediaApps.IsBrowser(Mpris.AppId("org.mpris.MediaPlayer2.chromium.instance1234")));
         Assert.False(MediaApps.IsBrowser(Mpris.AppId("org.mpris.MediaPlayer2.spotify")));
     }
+
+    [Fact]
+    public void Nmcli_Fields_KeepColonsInNames()
+    {
+        Assert.Equal(["*", "82", "WPA2", "Cafe: upstairs"], Nmcli.Fields("*:82:WPA2:Cafe\\: upstairs"));
+        Assert.Equal(["a\\b", ""], Nmcli.Fields("a\\\\b:"));
+    }
+
+    [Fact]
+    public void Nmcli_Networks_EachNameOnce_ConnectedFirst()
+    {
+        var saved = Nmcli.Saved("connection.uuid:id-1\n802-11-wireless.ssid:Home\n\nconnection.uuid:id-2\n802-11-wireless.ssid:Cafe\\: upstairs\n");
+        var list = Nmcli.Networks(" :95:WPA2:Neighbour\n :40:WPA2:Home\n*:71:WPA2:Home\n :88:WPA2:\n :60::Free\n :50:WPA2:Cafe\\: upstairs\n", saved);
+        Assert.Equal(
+        [
+            new("Home", 71, Secured: true, Connected: true, "id-1"),
+            new("Neighbour", 95, Secured: true, Connected: false, null),
+            new("Free", 60, Secured: false, Connected: false, null),
+            new("Cafe: upstairs", 50, Secured: true, Connected: false, "id-2"),
+        ], list);
+        Assert.Equal([true, false, true, true], list.Select(n => n.IsReady));
+        Assert.Empty(Nmcli.Networks("", saved));
+    }
+
+    [Fact]
+    public void Backlight_TheFinestDriver_NeverOff()
+    {
+        Assert.Null(LinuxBacklight.Read(_folder));
+        Assert.Null(LinuxBacklight.Read(Path.Combine(_folder, "missing")));
+        Supply("acpi_video0", ("brightness", "3"), ("max_brightness", "7"));
+        Supply("intel_backlight", ("brightness", "600"), ("max_brightness", "1200"));
+        var screen = LinuxBacklight.Read(_folder)!;
+        Assert.Equal(("intel_backlight", 50), (screen.Name, screen.Percent));
+        Assert.Equal((300, 1200, 1), (screen.LevelFor(25), screen.LevelFor(100), screen.LevelFor(0)));
+    }
+
+    [Fact]
+    public async Task Watchers_ReportFinishedFiles()
+    {
+        using var downloads = new DownloadWatcher(_folder);
+        using var screenshots = new ScreenshotWatcher(_folder);
+        var download = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var screenshot = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        downloads.Finished += download.SetResult;
+        screenshots.Saved += screenshot.SetResult;
+
+        string partial = Path.Combine(_folder, "report.pdf.crdownload"), done = Path.Combine(_folder, "report.pdf"), shot = Path.Combine(_folder, "shot.png");
+        File.WriteAllText(partial, "x");
+        File.Move(partial, done);
+        File.WriteAllText(shot, "x");
+
+        Assert.Equal(done, await download.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(shot, await screenshot.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
 }

@@ -67,13 +67,13 @@ public partial class IslandWindow
         }
         _screenshots = Watch(_screenshots, _s.ScreenshotActivity, "Screenshots", () =>
         {
-            var w = new ScreenshotWatcher();
+            var w = new ScreenshotWatcher(KnownFolders.Path(KnownFolders.Screenshots) ?? throw new DirectoryNotFoundException("No Screenshots folder"));
             w.Saved += OnScreenshotSaved;
             return w;
         });
         _downloads = Watch(_downloads, _s.DownloadActivity, "Downloads", () =>
         {
-            var w = new DownloadWatcher();
+            var w = new DownloadWatcher(KnownFolders.Path(KnownFolders.Downloads) ?? throw new DirectoryNotFoundException("No Downloads folder"));
             w.Finished += path => Dispatcher.BeginInvoke(() => ShowDownload(path));
             return w;
         });

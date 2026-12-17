@@ -4,12 +4,13 @@ using IslandX.Core;
 namespace IslandX.Linux.Services;
 
 /// <summary>
-/// The speakers' volume, through pactl: it works with PipeWire (Ubuntu 22.10 and later) and PulseAudio.
-/// "pactl subscribe" tells about changes, so nothing polls. Use it on the UI thread.
+/// The volume of the speakers or the microphone, through pactl: it works with PipeWire (Ubuntu 22.10 and later)
+/// and PulseAudio. "pactl subscribe" tells about changes, so nothing polls. Use it on the UI thread.
 /// </summary>
-sealed class VolumeControl : IDisposable
+/// <param name="kind">"sink" for the speakers, "source" for the microphone: pactl's words.</param>
+sealed class VolumeControl(string kind) : IDisposable
 {
-    const string Speakers = "@DEFAULT_SINK@";
+    readonly string _device = $"@DEFAULT_{kind.ToUpperInvariant()}@";
 
     Process? _listener;
     bool _disposed, _reading, _again, _setting;
@@ -31,7 +32,7 @@ sealed class VolumeControl : IDisposable
         {
             try
             {
-                using var p = Process.Start(Info(redirect: true, "subscribe"))!;
+                using var p = Process.Start(Command.Info("pactl", "subscribe"))!;
                 _listener = p;
                 while (await p.StandardOutput.ReadLineAsync() is { } line)
                 {
@@ -66,10 +67,10 @@ sealed class VolumeControl : IDisposable
         while (_wanted is { } level)
         {
             _wanted = null;
-            await RunAsync("set-sink-volume", Speakers, $"{level}%");
+            await RunAsync($"set-{kind}-volume", _device, $"{level}%");
             if (Muted && level > 0)
             {
-                await RunAsync("set-sink-mute", Speakers, "0");
+                await RunAsync($"set-{kind}-mute", _device, "0");
                 Muted = false;
             }
         }
@@ -82,10 +83,11 @@ sealed class VolumeControl : IDisposable
         Muted = !Muted;
         _setAt = DateTime.UtcNow;
         Changed?.Invoke(false);
-        await RunAsync("set-sink-mute", Speakers, Muted ? "1" : "0");
+        await RunAsync($"set-{kind}-mute", _device, Muted ? "1" : "0");
     }
 
-    async Task ReadAsync()
+    /// <summary>Reads it now: for the microphone, which nothing listens to while the page with its slider is closed.</summary>
+    public async Task ReadAsync()
     {
         if (_reading)
         {
@@ -96,8 +98,10 @@ sealed class VolumeControl : IDisposable
         do
         {
             _again = false;
-            int? level = Pactl.Volume(await RunAsync("get-sink-volume", Speakers));
-            bool muted = Pactl.Muted(await RunAsync("get-sink-mute", Speakers));
+            // Without a microphone, the default one to record from is the speakers' own sound.
+            bool none = kind == "source" && (await RunAsync("get-default-source")).TrimEnd().EndsWith(".monitor", StringComparison.Ordinal);
+            int? level = none ? null : Pactl.Volume(await RunAsync($"get-{kind}-volume", _device));
+            bool muted = Pactl.Muted(await RunAsync($"get-{kind}-mute", _device));
             bool ours = _setting || DateTime.UtcNow - _setAt < TimeSpan.FromMilliseconds(700);
             if (!ours && (level != Level || muted != Muted))
             {
@@ -109,27 +113,7 @@ sealed class VolumeControl : IDisposable
         _reading = false;
     }
 
-    static async Task<string> RunAsync(params string[] args)
-    {
-        try
-        {
-            using var p = Process.Start(Info(redirect: true, args))!;
-            string output = await p.StandardOutput.ReadToEndAsync();
-            await p.WaitForExitAsync();
-            return output;
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return ""; // No pactl; Start says so once.
-        }
-    }
-
-    static ProcessStartInfo Info(bool redirect, params string[] args)
-    {
-        var info = new ProcessStartInfo("pactl", args) { RedirectStandardOutput = redirect, UseShellExecute = false };
-        info.Environment["LC_ALL"] = "C"; // Its output is translated otherwise.
-        return info;
-    }
+    static async Task<string> RunAsync(params string[] args) => (await Command.RunAsync("pactl", args)).Output; // Without pactl, Start says so once.
 
     public void Dispose()
     {

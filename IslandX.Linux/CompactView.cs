@@ -90,7 +90,7 @@ sealed class CompactView : Grid
 /// <summary>A message for a moment: a level bar for the volume, or a line of text.</summary>
 sealed class MessageView : DockPanel
 {
-    const double MinWidthShown = 270, MaxWidthShown = 440;
+    const double MinWidthShown = 270, MaxWidthShown = 440, PictureWidth = 44;
 
     readonly Ui _ui;
     readonly ContentControl _icon = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
@@ -109,14 +109,16 @@ sealed class MessageView : DockPanel
         Children.AddRange([_icon, _text, _bar]);
     }
 
-    public void Show(string icon, string text, double? level = null)
+    /// <param name="picture">Instead of the icon.</param>
+    public void Show(string icon, string text, double? level = null, Bitmap? picture = null)
     {
-        _icon.Content = Ui.Icon(icon, _ui.Text, 16);
+        _icon.Content = picture is null ? Ui.Icon(icon, _ui.Text, 16)
+            : new Border { Width = PictureWidth, Height = Height - 12, CornerRadius = new CornerRadius(5), Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill } };
         _text.Text = text;
         _bar.IsVisible = level is not null;
         _bar.Value = level ?? 0;
         SetDock(_text, level is null ? Dock.Left : Dock.Right);
         _text.Measure(Avalonia.Size.Infinity);
-        Width = level is null ? Math.Clamp(Math.Ceiling(_text.DesiredSize.Width) + 34, MinWidthShown, MaxWidthShown) : MinWidthShown; // The icon's room, and the text.
+        Width = level is null ? Math.Clamp(Math.Ceiling(_text.DesiredSize.Width) + (picture is null ? 34 : 18 + PictureWidth), MinWidthShown, MaxWidthShown) : MinWidthShown; // The icon's room, and the text.
     }
 }

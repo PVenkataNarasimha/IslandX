@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using IslandX.Core;
 using IslandX.Linux.Services;
@@ -49,7 +50,12 @@ partial class IslandWindow
     /// <summary>Makes every view for the current theme: at the start, and after a changed setting.</summary>
     void Build()
     {
-        var page = _layers.Count > 0 ? _dash.Page : DashPage.Home;
+        var page = DashPage.Home;
+        if (_layers.Count > 0)
+        {
+            page = _dash.Page;
+            _dash.ControlsView.Leave();
+        }
         var t = _s.Theme;
         _ui = new Ui(t);
         RequestedThemeVariant = t.IsLight() ? ThemeVariant.Light : ThemeVariant.Dark;
@@ -128,7 +134,7 @@ partial class IslandWindow
 
     Dashboard BuildDashboard(DashPage page)
     {
-        var d = new Dashboard(_ui, _s, _players, _volume, _notes);
+        var d = new Dashboard(_ui, _s, _players, _volume, _notes, _machine, OpenUbuntuSettings);
         d.CloseClicked += () => Show(Face.Compact);
         d.SettingsClicked += OpenSettings;
         var f = d.FocusView;
@@ -227,12 +233,26 @@ partial class IslandWindow
         }
     }
 
-    /// <summary>A message for a moment, unless the island is open: then it would cover what the user is doing.</summary>
-    void Say(string icon, string text, double seconds = 2.5, double? level = null)
+    /// <summary>What a click on the message does; null when it opens the dashboard as always.</summary>
+    Action? _messageClick;
+
+    /// <summary>The message is a reminder: nothing pushes it away.</summary>
+    bool _isReminder;
+
+    /// <summary>
+    /// A message for a moment, unless the island is open: then it would cover what the user is doing.
+    /// One with a <paramref name="click"/> stays while the mouse is on it.
+    /// </summary>
+    void Say(string icon, string text, double seconds = 2.5, double? level = null, Bitmap? picture = null, Action? click = null)
     {
-        if (_face is Face.Compact or Face.Message && _reminderLine is null) // Nothing pushes a reminder away.
+        if (_face is Face.Compact or Face.Message && !_isReminder)
         {
-            _message.Show(icon, text, level);
+            _messageClick = click;
+            if (click is not null)
+            {
+                _hoverTimer.Stop(); // The small panel would cover it.
+            }
+            _message.Show(icon, text, level, picture);
             if (_face == Face.Message)
             {
                 Move(); // To the new text's width.
@@ -251,7 +271,7 @@ partial class IslandWindow
             _mouseOver = true;
             TakeMouse();
             _leaveTimer.Stop();
-            if (_reminderLine is not null)
+            if (_messageClick is not null)
             {
                 _messageTimer.Stop(); // It stays to be read or clicked.
             }
@@ -265,7 +285,7 @@ partial class IslandWindow
             _mouseOver = false;
             TakeMouse();
             _hoverTimer.Stop();
-            if (_reminderLine is not null)
+            if (_messageClick is not null)
             {
                 Start(_messageTimer, 4000);
             }
@@ -280,9 +300,10 @@ partial class IslandWindow
             {
                 return;
             }
-            if (_reminderLine is { } line)
+            if (_messageClick is { } click)
             {
-                OpenReminder(line);
+                Show(Face.Compact); // Done with it.
+                click();
             }
             else
             {
@@ -316,11 +337,15 @@ partial class IslandWindow
         _face = face;
         if (face != Face.Message)
         {
-            _reminderLine = null;
+            (_messageClick, _isReminder) = (null, false);
         }
         if (IsMeasuring)
         {
             _dash.SystemView.Enter();
+        }
+        if (IsOpen(DashPage.Controls))
+        {
+            _dash.ControlsView.Enter();
         }
         TickMusic();
         UpdateSecondTimer();

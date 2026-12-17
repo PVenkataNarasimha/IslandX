@@ -75,6 +75,9 @@ the time or the playing song, a hover panel, and a dashboard. All themes and mot
 at login. The dashboard's pages:
 
 - **Home** and **Music**: the time, weather, battery and volume; the playing song with its controls.
+- **Controls**: switches for Wi-Fi, Bluetooth and airplane mode, screen brightness, microphone, power
+  mode, and the Wi-Fi networks and paired Bluetooth devices to connect to. A network that needs a new
+  password opens Ubuntu's own settings. What your PC doesn't have isn't shown.
 - **Focus**: the focus timer, and the glasses of water you drank today.
 - **Notes**: `[ ]` lines are checkboxes, and a line such as `remind 3pm call Ravi` (or the bell button)
   reminds you on the island, with a sound, and stays in GNOME's notification list. Click it to open its
@@ -82,6 +85,11 @@ at login. The dashboard's pages:
 - **Weather**: now, the next hours and five days, once you type your city.
 - **Units**: type a number and see it in every unit.
 - **System**: processor, memory, disk and network (and graphics on AMD) with their last minute.
+
+The closed island also tells you for a moment when the volume or screen brightness changes, the charger
+goes in or out, the battery is low or charged, the internet drops or comes back, a Bluetooth device
+connects, a browser finishes a download (click to show it in its folder) and a screenshot is saved to
+`Pictures/Screenshots` (click to open it). Each has its switch in Settings.
 
 Break reminders (rest your eyes, stretch) are opt-in, in Settings.
 
@@ -101,9 +109,11 @@ weather, its name and place go to Open-Meteo.
   one screen at 100% scale; other versions, scales and several screens are not tested yet.
 - The island hangs below GNOME's top bar, and GNOME's own notifications appear over it.
 - Break reminders need GNOME: it tells IslandX how long the keyboard and mouse have been still.
-- Not there yet: Wi-Fi, Bluetooth and the other Control Center switches, device alerts,
-  notifications, calendar, screen time, clipboard history, keyboard shortcuts, and updating itself
-  (install the new `.deb` instead).
+- Brightness is for the built-in screen only. Wi-Fi needs NetworkManager and power modes need
+  power-profiles-daemon; Ubuntu's desktop has both. The switches are tested with stand-ins for this
+  hardware, not yet on a real laptop.
+- Not there yet: camera and microphone alerts, the call timer, notifications, calendar, screen time,
+  clipboard history, keyboard shortcuts, and updating itself (install the new `.deb` instead).
 
 ## Build
 

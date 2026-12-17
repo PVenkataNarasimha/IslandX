@@ -71,3 +71,16 @@ static class DesktopSettings
         }
     }
 }
+
+/// <summary>The user's own folders, which can have another name or place in another language.</summary>
+static class UserFolders
+{
+    /// <summary>Null when there is none.</summary>
+    /// <param name="name">PICTURES or DOWNLOAD, as xdg-user-dir knows them.</param>
+    public static async Task<string?> FindAsync(string name)
+    {
+        string path = (await Command.RunAsync("xdg-user-dir", name)).Output.Trim();
+        // It answers with the home folder when that one is switched off.
+        return Directory.Exists(path) && path.TrimEnd('/') != Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) ? path : null;
+    }
+}

@@ -1,0 +1,340 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using IslandX.Core;
+using IslandX.Linux.Services;
+
+namespace IslandX.Linux.Pages;
+
+/// <summary>
+/// The Controls page: switches for Wi-Fi, Bluetooth and airplane mode, the screen's brightness, the microphone,
+/// the power mode, and the Wi-Fi networks or Bluetooth devices. What this PC doesn't have isn't shown.
+/// A switch shows its new state once Ubuntu tells it, never before.
+/// </summary>
+sealed class ControlsPage : UserControl
+{
+    /// <summary>A big button that is on or off, with a word on its state.</summary>
+    sealed class Tile
+    {
+        readonly Ui _ui;
+        readonly Avalonia.Controls.Shapes.Path _icon;
+        readonly TextBlock _name, _state;
+
+        public Button Button { get; }
+        public bool IsOn { get; private set; }
+
+        public Tile(Ui ui, string icon, string name, Action<bool> turn)
+        {
+            _ui = ui;
+            _icon = Ui.Icon(icon, ui.Text, 18);
+            _icon.Height = 18;
+            _name = ui.Label(12, ui.Text, FontWeight.Medium);
+            _name.Text = name;
+            _state = ui.Label(11, ui.Text);
+            _name.HorizontalAlignment = _state.HorizontalAlignment = HorizontalAlignment.Center;
+            Button = ui.Plain(new StackPanel { Spacing = 2, Children = { _icon, _name, _state } }, name, () => turn(!IsOn));
+            Button.CornerRadius = new CornerRadius(18);
+            Button.Padding = new Thickness(6, 0);
+            Button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Button.VerticalAlignment = VerticalAlignment.Stretch;
+            Button.IsVisible = false;
+        }
+
+        /// <param name="on">Null when this PC has none.</param>
+        public void Show(bool? on, string state)
+        {
+            Button.IsVisible = on is not null;
+            IsOn = on == true;
+            _ui.Fill(Button, IsOn);
+            _icon.Fill = _name.Foreground = _state.Foreground = IsOn ? _ui.Back : _ui.Text;
+            _state.Text = state;
+            AutomationProperties.SetName(Button, $"{_name.Text}: {state}");
+        }
+
+        public void Wait(string state) => _state.Text = state;
+    }
+
+    /// <summary>One line of the list: what it is called, a word on it, and what a click does.</summary>
+    sealed record Line(string Name, string Detail, object Item);
+
+    readonly Ui _ui;
+    readonly Machine _machine;
+    readonly Action<string> _openSettings;
+    readonly Tile _wifi, _bluetooth, _airplane;
+    readonly LevelRow _brightness, _microphone;
+    readonly StackPanel _powerRow;
+    readonly Border _levels;
+    readonly Button _wifiTab, _bluetoothTab, _scan;
+    readonly StackPanel _list = new() { Spacing = 4 };
+    readonly TextBlock _note;
+
+    WifiState? _wifiState;
+    IReadOnlyList<WifiNetwork> _networks = [];
+    IReadOnlyList<string> _modes = [];
+    IReadOnlyList<Line> _lines = [];
+    bool _showsBluetooth, _reading, _again, _busy;
+
+    /// <param name="openSettings">Opens a page of Ubuntu's Settings.</param>
+    public ControlsPage(Ui ui, Machine machine, Action<string> openSettings)
+    {
+        (_ui, _machine, _openSettings) = (ui, machine, openSettings);
+
+        _wifi = new(ui, Icons.Wifi, "Wi-Fi", on => Switch(_wifi!, on, () => Network.SetWifiAsync(on)));
+        _bluetooth = new(ui, Icons.Bluetooth, "Bluetooth", on => Switch(_bluetooth!, on, () => machine.Bluetooth.SetOnAsync(on)));
+        _airplane = new(ui, Icons.Plane, "Airplane", on => Switch(_airplane!, on, () => machine.Radios.SetAirplaneModeAsync(on)));
+        var tiles = new UniformGrid { Rows = 1, ColumnSpacing = 8, Height = 78, Children = { _wifi.Button, _bluetooth.Button, _airplane.Button } };
+
+        _brightness = new(ui, Icons.Sun, "Brightness", machine.Screen.Set);
+        _microphone = new(ui, Icons.Microphone, "Microphone", machine.Microphone.Set, machine.Microphone.ToggleMute, Icons.MicrophoneOff);
+        machine.Microphone.Changed += OnMicrophone;
+        _powerRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Height = 32 };
+        _levels = ui.Card(new StackPanel { Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { _brightness, _microphone, _powerRow } });
+        _levels.Padding = new Thickness(12, 10);
+
+        _wifiTab = ui.TextButton("Wi-Fi", () => ShowList(bluetooth: false), small: true);
+        _bluetoothTab = ui.TextButton("Bluetooth", () => ShowList(bluetooth: true), small: true);
+        _scan = ui.IconButton(Icons.Reset, "Look for networks", () => ReadNetworks(scan: true), 28);
+        var settings = ui.IconButton(Icons.Sliders, "Open Ubuntu's settings", () => openSettings(_showsBluetooth ? "bluetooth" : "wifi"), 28);
+        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _scan, settings } };
+        DockPanel.SetDock(end, Dock.Right);
+        var header = new DockPanel
+        {
+            LastChildFill = false,
+            Margin = new Thickness(0, 0, 0, 8),
+            Children = { end, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _wifiTab, _bluetoothTab } } },
+        };
+        DockPanel.SetDock(header, Dock.Top);
+        _note = ui.Label(12, ui.Secondary);
+        _note.TextWrapping = TextWrapping.Wrap;
+        _note.MaxLines = 3;
+        _note.Margin = new Thickness(4, 8, 4, 0);
+        DockPanel.SetDock(_note, Dock.Bottom);
+        var list = ui.Card(new DockPanel { Children = { header, _note, new ScrollViewer { Content = _list } } });
+        list.Padding = new Thickness(12);
+
+        Grid.SetRow(_levels, 2);
+        Grid.SetColumn(list, 2);
+        Grid.SetRowSpan(list, 3);
+        Content = new Grid { ColumnDefinitions = new("*,12,*"), RowDefinitions = new("Auto,12,*"), Children = { tiles, _levels, list } };
+    }
+
+    /// <summary>The page was opened: read everything, and look for networks.</summary>
+    public async void Enter()
+    {
+        Say("");
+        ShowLevels();
+        _ = _machine.Microphone.ReadAsync();
+        await ReadAsync();
+        if (_wifiState is null && _machine.Bluetooth.Current is not null)
+        {
+            ShowList(bluetooth: true);
+        }
+        ReadNetworks(scan: true);
+    }
+
+    /// <summary>A new theme made another page: let go of this one.</summary>
+    public void Leave() => _machine.Microphone.Changed -= OnMicrophone;
+
+    /// <summary>Something changed while the page is open.</summary>
+    public async void Refresh()
+    {
+        _again = true;
+        if (_reading)
+        {
+            return;
+        }
+        _reading = true;
+        while (_again)
+        {
+            await Task.Delay(250); // The network changes in several steps.
+            _again = false;
+            await ReadAsync();
+            ReadNetworks(scan: false);
+        }
+        _reading = false;
+    }
+
+    async Task ReadAsync()
+    {
+        ShowLevels();
+        if (!_busy) // Else the switch being turned would jump back for a moment.
+        {
+            var b = _machine.Bluetooth.Current;
+            var connected = b?.Devices.Where(d => d.Connected).ToList();
+            _bluetooth.Show(b?.On, b?.On != true ? "Off" : connected!.Count switch { 0 => "On", 1 => connected[0].Name, int n => $"{n} devices" });
+        }
+        bool? airplane = await _machine.Radios.AirplaneModeAsync();
+        _wifiState = await Network.WifiAsync();
+        if (!_busy)
+        {
+            _airplane.Show(airplane, airplane == true ? "On" : "Off");
+            _wifi.Show(_wifiState?.On, _wifiState switch { null or { On: false } => "Off", { Connected: "" } => "On", { Connected: var name } => name });
+        }
+        ShowModes(await _machine.Power.ReadAsync());
+        _levels.IsVisible = _brightness.IsVisible || _microphone.IsVisible || _powerRow.IsVisible;
+        ShowList(_showsBluetooth);
+    }
+
+    async void ReadNetworks(bool scan)
+    {
+        if (_wifiState is not { On: true })
+        {
+            _networks = [];
+        }
+        else
+        {
+            _networks = await Network.NetworksAsync(scan: false);
+            if (scan)
+            {
+                ShowList(_showsBluetooth);
+                _scan.IsEnabled = false;
+                _networks = await Network.NetworksAsync(scan: true);
+                _scan.IsEnabled = true;
+            }
+        }
+        ShowList(_showsBluetooth);
+    }
+
+    // Levels and power
+
+    void OnMicrophone(bool external) => ShowLevels();
+
+    void ShowLevels()
+    {
+        _brightness.Show(_machine.Screen.Percent);
+        _microphone.Show(_machine.Microphone.Level, _machine.Microphone.Muted);
+    }
+
+    void ShowModes((string Current, IReadOnlyList<string> All)? power)
+    {
+        _powerRow.IsVisible = power is not null;
+        if (power is not var (current, all))
+        {
+            return;
+        }
+        if (!all.SequenceEqual(_modes))
+        {
+            _modes = all;
+            _powerRow.Children.Clear();
+            foreach (string mode in all)
+            {
+                // As Ubuntu's Settings call them, shorter.
+                string name = mode switch { "power-saver" => "Saver", "balanced" => "Balanced", "performance" => "Performance", _ => mode };
+                _powerRow.Children.Add(_ui.TextButton(name, () => SetMode(mode), small: true));
+            }
+        }
+        for (int i = 0; i < all.Count; i++)
+        {
+            _ui.Mark((Button)_powerRow.Children[i], all[i] == current);
+        }
+    }
+
+    async void SetMode(string mode)
+    {
+        Say(await _machine.Power.SetAsync(mode));
+        Refresh();
+    }
+
+    async void Switch(Tile tile, bool on, Func<Task<string?>> work)
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        Say("");
+        tile.Wait(on ? "Turning on…" : "Turning off…");
+        Say(await work());
+        _busy = false;
+        Refresh();
+    }
+
+    // The list
+
+    void ShowList(bool bluetooth)
+    {
+        _showsBluetooth = bluetooth;
+        var b = _machine.Bluetooth.Current;
+        _wifiTab.IsVisible = _wifiState is not null;
+        _bluetoothTab.IsVisible = b is not null;
+        _ui.Mark(_wifiTab, !bluetooth);
+        _ui.Mark(_bluetoothTab, bluetooth);
+        _scan.IsVisible = !bluetooth && _wifiState is { On: true };
+
+        IReadOnlyList<Line> lines = bluetooth
+            ? b is { On: true } ? [.. b.Devices.Select(d => new Line(d.Name, !d.Connected ? "" : d.Battery is { } p ? $"Connected · {p}%" : "Connected", d))] : []
+            : [.. _networks.Select(n => new Line(n.Name, n.Connected ? "Connected" : n.IsReady ? $"{n.Signal}%" : $"Password · {n.Signal}%", n))];
+        string empty = bluetooth
+            ? b switch { null => "No Bluetooth on this PC.", { On: false } => "Bluetooth is off.", _ => "No paired devices. Pair one in Ubuntu's settings." }
+            : _wifiState switch { null => "No Wi-Fi on this PC.", { On: false } => "Wi-Fi is off.", _ => "Looking for networks…" };
+        if (lines.Count > 0 && lines.SequenceEqual(_lines))
+        {
+            return; // The same: leave it as it is under the mouse.
+        }
+        _lines = lines;
+        _list.Children.Clear();
+        foreach (var line in lines)
+        {
+            var name = _ui.Label(13, _ui.Text);
+            name.Text = line.Name;
+            var detail = _ui.Label(12, _ui.Secondary);
+            detail.Text = line.Detail;
+            detail.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(detail, Dock.Right);
+            var row = _ui.Plain(new DockPanel { Children = { detail, name } }, $"{line.Name} {line.Detail}", () => Pick(line.Item));
+            row.Height = 32;
+            row.Padding = new Thickness(10, 0);
+            row.CornerRadius = new CornerRadius(10);
+            row.HorizontalAlignment = HorizontalAlignment.Stretch;
+            row.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            _list.Children.Add(row);
+        }
+        if (lines.Count == 0)
+        {
+            var text = _ui.Label(13, _ui.Secondary);
+            text.Text = empty;
+            text.TextWrapping = TextWrapping.Wrap;
+            text.Margin = new Thickness(4, 6);
+            _list.Children.Add(text);
+        }
+    }
+
+    async void Pick(object item)
+    {
+        if (_busy || item is WifiNetwork { Connected: true })
+        {
+            return;
+        }
+        if (item is WifiNetwork { IsReady: false })
+        {
+            _openSettings("wifi"); // Ubuntu asks for the password itself.
+            return;
+        }
+        _busy = true;
+        switch (item)
+        {
+            case WifiNetwork n:
+                Say($"Connecting to {n.Name}…");
+                Say(await Network.ConnectAsync(n));
+                break;
+            case BluetoothDevice d:
+                Say(d.Connected ? $"Disconnecting {d.Name}…" : $"Connecting to {d.Name}…");
+                Say(await _machine.Bluetooth.SetConnectedAsync(d, !d.Connected) is null ? null
+                    : d.Connected ? $"{d.Name} didn't disconnect." : $"{d.Name} didn't answer. Is it on and near?");
+                break;
+        }
+        _busy = false;
+        Refresh();
+    }
+
+    /// <summary>A line under the list: what is being done, or why it didn't work. Null or empty: nothing to say.</summary>
+    void Say(string? text)
+    {
+        const string Prefix = "Error: "; // nmcli's.
+        _note.IsVisible = !string.IsNullOrEmpty(text);
+        _note.Text = text?.StartsWith(Prefix, StringComparison.Ordinal) == true ? text[Prefix.Length..] : text;
+    }
+}

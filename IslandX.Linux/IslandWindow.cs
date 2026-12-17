@@ -17,14 +17,14 @@ namespace IslandX.Linux;
 /// The island: hangs from the top of the screen (below GNOME's top bar). Hover shows a small panel, a click
 /// opens the dashboard. The window keeps one size, bigger than the open island; only the pill inside it grows.
 /// This part holds what happens; IslandWindow.Faces.cs how it looks and moves, IslandWindow.Daily.cs reminders,
-/// breaks, water and weather.
+/// breaks, water and weather, IslandWindow.Alerts.cs the PC's devices, network and new files.
 /// </summary>
 sealed partial class IslandWindow : Window
 {
     readonly SettingsStore _store = new(Path.Combine(SettingsStore.DefaultDirectory, "settings.json"));
     readonly NotesStore _notes = new();
     readonly MediaPlayers _players = new();
-    readonly VolumeControl _volume = new();
+    readonly VolumeControl _volume = new("sink");
     readonly FocusTimer _focus = new();
     readonly DispatcherTimer _hoverTimer, _leaveTimer, _messageTimer, _clock;
     readonly DispatcherTimer _second = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -91,6 +91,7 @@ sealed partial class IslandWindow : Window
             _ = _players.StartAsync();
             _volume.Start();
             StartDaily();
+            StartAlerts();
             DispatcherTimer.RunOnce(Report, TimeSpan.FromSeconds(1));
         };
         // The dashboard takes the keyboard (for notes); using another window closes it.
@@ -115,6 +116,7 @@ sealed partial class IslandWindow : Window
             _settingsWindow?.Close();
             _notes.Flush();
             StopDaily();
+            StopAlerts();
             _players.Dispose();
             _volume.Dispose();
             _x11.Dispose();
@@ -130,11 +132,17 @@ sealed partial class IslandWindow : Window
         _battery = LinuxBattery.Read(LinuxBattery.Folder);
         ShowClock();
         ShowWater(); // A new day starts at zero.
+        WatchFolders(); // The first screenshot makes its folder.
         if (_battery == before)
         {
             return;
         }
         ShowBattery();
+        if (_s.ChargedActivity && _battery.ReachedCharge(before, _s.ChargedPercent))
+        {
+            Say(Icons.Bolt, $"Charged · {_battery.Percent}%", seconds: 5);
+            return;
+        }
         if (!_s.BatteryActivities || !_battery.HasBattery)
         {
             return;
@@ -165,7 +173,7 @@ sealed partial class IslandWindow : Window
         {
             Move(); // Wider or narrower.
         }
-        if (another && _s.MusicShowOnTrackChange && Music!.IsPlaying && _face is Face.Compact or Face.Message && !_mouseOver && _reminderLine is null)
+        if (another && _s.MusicShowOnTrackChange && Music!.IsPlaying && _face is Face.Compact or Face.Message && !_mouseOver && _messageClick is null)
         {
             Show(Face.Preview);
             Start(_leaveTimer, 3000);
@@ -226,8 +234,9 @@ sealed partial class IslandWindow : Window
         }
     }
 
-    /// <summary>The System page is open.</summary>
-    bool IsMeasuring => _face == Face.Dashboard && _dash.Page == DashPage.System;
+    bool IsOpen(DashPage page) => _face == Face.Dashboard && _dash.Page == page;
+
+    bool IsMeasuring => IsOpen(DashPage.System);
 
     /// <summary>Runs only while something on the island changes every second.</summary>
     void UpdateSecondTimer() =>
@@ -280,6 +289,7 @@ sealed partial class IslandWindow : Window
         }
         Build();
         UpdateWatch();
+        WatchFolders();
         RefreshWeather();
     }
 

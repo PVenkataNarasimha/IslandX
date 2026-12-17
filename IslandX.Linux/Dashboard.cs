@@ -1,6 +1,5 @@
 using System.Globalization;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -10,24 +9,24 @@ using IslandX.Linux.Services;
 
 namespace IslandX.Linux;
 
-enum DashPage { Home, Music, Focus, Notes, Weather, Units, System }
+enum DashPage { Home, Controls, Music, Focus, Notes, Weather, Units, System }
 
 /// <summary>What opens when the island is clicked: a row of pages, with Home (clock, music, volume) first.</summary>
 sealed class Dashboard : UserControl
 {
-    public const double DashWidth = 600, DashHeight = 340;
+    public const double DashWidth = 680, DashHeight = 340;
 
     readonly Ui _ui;
     readonly IslandSettings _s;
     readonly Dictionary<DashPage, (Button Tab, Control View)> _pages = [];
-    readonly TextBlock _time, _date, _greeting, _battery, _volumeText, _weatherText;
+    readonly TextBlock _time, _date, _greeting, _battery, _weatherText;
     readonly ContentControl _weatherIcon = new();
     readonly StackPanel _weatherLine;
     readonly MusicCard _homeMusic, _music;
-    readonly LevelBar _volume;
-    readonly Button _mute;
+    readonly LevelRow _volume;
     readonly Border _volumeRow;
 
+    public ControlsPage ControlsView { get; }
     public FocusPage FocusView { get; }
     public NotesPage NotesView { get; }
     public WeatherPage WeatherView { get; }
@@ -38,7 +37,7 @@ sealed class Dashboard : UserControl
 
     public event Action? CloseClicked, SettingsClicked, PageChanged;
 
-    public Dashboard(Ui ui, IslandSettings s, MediaPlayers players, VolumeControl volume, NotesStore notes)
+    public Dashboard(Ui ui, IslandSettings s, MediaPlayers players, VolumeControl volume, NotesStore notes, Machine machine, Action<string> openSettings)
     {
         (_ui, _s) = (ui, s);
         Width = DashWidth;
@@ -52,16 +51,8 @@ sealed class Dashboard : UserControl
         _weatherLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 6, 0, 0), Children = { _weatherIcon, _weatherText } };
         _battery = ui.Label(12, ui.Secondary);
         _homeMusic = new MusicCard(ui, players, 84);
-        _mute = ui.IconButton(Icons.Speaker, "Mute", volume.ToggleMute, 32);
-        _volume = new LevelBar { Fill = ui.Text, Track = ui.Hover, Margin = new Thickness(12, 0) };
-        _volume.Picked += v => volume.Set((int)Math.Round(v * 100));
-        AutomationProperties.SetName(_volume, "Volume");
-        _volumeText = ui.Label(12, ui.Secondary);
-        _volumeText.Width = 38;
-        _volumeText.TextAlignment = TextAlignment.Right;
-        DockPanel.SetDock(_mute, Dock.Left);
-        DockPanel.SetDock(_volumeText, Dock.Right);
-        _volumeRow = ui.Card(new DockPanel { Children = { _mute, _volumeText, _volume } });
+        _volume = new LevelRow(ui, Icons.Speaker, "Volume", volume.Set, volume.ToggleMute, Icons.Muted);
+        _volumeRow = ui.Card(_volume);
         _volumeRow.Padding = new Thickness(12, 8);
         _volumeRow.Margin = new Thickness(0, 12, 0, 0);
         var clock = ui.Card(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children = { _greeting, _time, _date, _weatherLine, _battery } });
@@ -72,6 +63,7 @@ sealed class Dashboard : UserControl
         var home = new Grid { ColumnDefinitions = new("200,12,*"), RowDefinitions = new("*,Auto"), Children = { clock, homeMusic, _volumeRow } };
 
         _music = new MusicCard(ui, players, 190);
+        ControlsView = new ControlsPage(ui, machine, openSettings);
         FocusView = new FocusPage(ui);
         NotesView = new NotesPage(ui, notes);
         WeatherView = new WeatherPage(ui, s);
@@ -83,7 +75,7 @@ sealed class Dashboard : UserControl
         var pages = new Panel();
         foreach (var (page, view) in new (DashPage, Control)[]
         {
-            (DashPage.Home, home), (DashPage.Music, ui.Card(_music)), (DashPage.Focus, FocusView), (DashPage.Notes, NotesView),
+            (DashPage.Home, home), (DashPage.Controls, ControlsView), (DashPage.Music, ui.Card(_music)), (DashPage.Focus, FocusView), (DashPage.Notes, NotesView),
             (DashPage.Weather, WeatherView), (DashPage.Units, _units), (DashPage.System, SystemView),
         })
         {
@@ -116,6 +108,7 @@ sealed class Dashboard : UserControl
         }
         switch (page)
         {
+            case DashPage.Controls: ControlsView.Enter(); break;
             case DashPage.Notes: NotesView.Enter(); break;
             case DashPage.Weather: WeatherView.Enter(); break;
             case DashPage.Units: _units.Enter(); break;
@@ -152,9 +145,7 @@ sealed class Dashboard : UserControl
     public void SetVolume(int? level, bool muted)
     {
         _volumeRow.IsVisible = level is not null;
-        _volume.Value = muted ? 0 : (level ?? 0) / 100.0;
-        _volumeText.Text = muted ? "Muted" : $"{level}%";
-        Ui.SetIcon(_mute, muted ? Icons.Muted : Icons.Speaker, muted ? "Unmute" : "Mute");
+        _volume.Show(level, muted);
     }
 
     public void SetWeather(WeatherNow? w, string? error)

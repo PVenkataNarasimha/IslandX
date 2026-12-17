@@ -71,19 +71,26 @@ sealed class SettingsWindow : Window
                     Heading("Messages on the island"),
                     Check("Volume changes", _s.VolumeActivity, v => _s.VolumeActivity = v),
                     Check("Charging and low battery", _s.BatteryActivities, v => _s.BatteryActivities = v),
+                    Check("The battery is charged", _s.ChargedActivity, v => _s.ChargedActivity = v),
+                    Row("Charged at (%)", Number(_s.ChargedPercent, 50, 100, v => _s.ChargedPercent = v)),
+                    Check("Screen brightness changes", _s.BrightnessActivity, v => _s.BrightnessActivity = v),
+                    Check("The internet connection drops or comes back", _s.NetworkActivity, v => _s.NetworkActivity = v),
+                    Check("A Bluetooth device connects or disconnects", _s.BluetoothActivity, v => _s.BluetoothActivity = v),
+                    Check("A browser finishes a download", _s.DownloadActivity, v => _s.DownloadActivity = v),
+                    Check("A screenshot is saved", _s.ScreenshotActivity, v => _s.ScreenshotActivity = v),
 
                     Heading("Focus"),
-                    Row("Focus (minutes)", Minutes(_s.FocusMinutes, 1, 180, v => _s.FocusMinutes = v)),
-                    Row("Break (minutes)", Minutes(_s.BreakMinutes, 1, 60, v => _s.BreakMinutes = v)),
-                    Row("Timer (minutes)", Minutes(_s.TimerMinutes, 1, 600, v => _s.TimerMinutes = v)),
+                    Row("Focus (minutes)", Number(_s.FocusMinutes, 1, 180, v => _s.FocusMinutes = v)),
+                    Row("Break (minutes)", Number(_s.BreakMinutes, 1, 60, v => _s.BreakMinutes = v)),
+                    Row("Timer (minutes)", Number(_s.TimerMinutes, 1, 600, v => _s.TimerMinutes = v)),
                     Check("Show the running timer on the closed island", _s.FocusOnIsland, v => _s.FocusOnIsland = v),
 
                     Heading("Breaks and water"),
                     Check("Remind me to rest my eyes and to stretch", _s.BreakReminders, v => _s.BreakReminders = v),
-                    Row("Eyes (minutes)", Minutes(_s.EyeBreakMinutes, 0, 120, v => _s.EyeBreakMinutes = v)),
-                    Row("Stretch (minutes)", Minutes(_s.StretchBreakMinutes, 0, 240, v => _s.StretchBreakMinutes = v)),
+                    Row("Eyes (minutes)", Number(_s.EyeBreakMinutes, 0, 120, v => _s.EyeBreakMinutes = v)),
+                    Row("Stretch (minutes)", Number(_s.StretchBreakMinutes, 0, 240, v => _s.StretchBreakMinutes = v)),
                     Hint("They count time at the keyboard and mouse without a pause. 0 turns one off."),
-                    Row("Water (glasses)", Minutes(_s.WaterGoal, 1, 30, v => _s.WaterGoal = v, step: 1)),
+                    Row("Water (glasses)", Number(_s.WaterGoal, 1, 30, v => _s.WaterGoal = v, step: 1)),
 
                     Heading("Weather"),
                     _weather,
@@ -153,7 +160,7 @@ sealed class SettingsWindow : Window
         return box;
     }
 
-    NumericUpDown Minutes(int value, int min, int max, Action<int> set, int step = 5)
+    NumericUpDown Number(int value, int min, int max, Action<int> set, int step = 5)
     {
         var box = new NumericUpDown { Value = value, Minimum = min, Maximum = max, Increment = step, FormatString = "0" };
         box.ValueChanged += (_, e) =>

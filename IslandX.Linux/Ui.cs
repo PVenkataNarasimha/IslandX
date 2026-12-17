@@ -74,12 +74,18 @@ sealed class Ui(IslandTheme theme)
     /// <summary>Shows a <see cref="TextButton"/> as the chosen one of its row, or not.</summary>
     public void Mark(Button b, bool on)
     {
+        Fill(b, on);
+        ((TextBlock)b.Content!).Foreground = on ? Back : Text;
+    }
+
+    /// <summary>A button's background: full of colour when it is on.</summary>
+    public void Fill(Button b, bool on)
+    {
         b.Background = on ? Text : Tile;
         foreach (string state in new[] { "PointerOver", "Pressed" })
         {
             b.Resources["ButtonBackground" + state] = on ? Text : Hover;
         }
-        ((TextBlock)b.Content!).Foreground = on ? Back : Text;
     }
 
     /// <summary>A text box in the theme's colours. Without a background it is the paper of a note.</summary>
@@ -110,7 +116,8 @@ sealed class Ui(IslandTheme theme)
         return box;
     }
 
-    Button Plain(object content, string name, Action click, bool filled)
+    /// <summary>A button around anything, in the theme's colours.</summary>
+    public Button Plain(object content, string name, Action click, bool filled = false)
     {
         var b = new Button
         {
@@ -182,7 +189,52 @@ static class Icons
     public const string Snow = HighCloud + "M8,17 A1.3,1.3 0 1 0 8.01,17 Z M12,19 A1.3,1.3 0 1 0 12.01,19 Z M16,17 A1.3,1.3 0 1 0 16.01,17 Z";
     public const string Storm = HighCloud + "M11.5,16.5 L9,20 H11.3 L10.5,23.5 L14.5,18.8 H12.2 L13.3,16.5 Z";
     public const string Fog = HighCloud + "M5,17 H19 V18.5 H5 Z M7,20 H17 V21.5 H7 Z";
+    public const string Wifi = "M1.4,8.4 A15,15 0 0 1 22.6,8.4 L20.9,10.1 A12.6,12.6 0 0 0 3.1,10.1 Z M5.2,12.2 A9.6,9.6 0 0 1 18.8,12.2 L17.1,13.9 A7.2,7.2 0 0 0 6.9,13.9 Z M9,16 A4.2,4.2 0 0 1 15,16 L12,19 Z";
+    public const string Bluetooth = "M11,2 H12.2 L18,7.8 L13.8,12 L18,16.2 L12.2,22 H11 V14.8 L6.4,19.4 L5,18 L11,12 L5,6 L6.4,4.6 L11,9.2 Z M13,5.6 V9.9 L15.2,7.8 Z M13,14.1 V18.4 L15.2,16.2 Z";
+    public const string Plane = "M21,15.5 V13.5 L13.5,8.8 V4 A1.5,1.5 0 0 0 10.5,4 V8.8 L3,13.5 V15.5 L10.5,13.2 V18 L8.5,19.6 V21 L12,20 L15.5,21 V19.6 L13.5,18 V13.2 Z";
+    public const string Microphone = "M12,2.5 A3,3 0 0 0 9,5.5 V11.5 A3,3 0 0 0 15,11.5 V5.5 A3,3 0 0 0 12,2.5 Z M5.5,11 H7.3 A4.7,4.7 0 0 0 16.7,11 H18.5 A6.5,6.5 0 0 1 13,17.4 V21 H11 V17.4 A6.5,6.5 0 0 1 5.5,11 Z";
+    public const string MicrophoneOff = Microphone + " M4.2,3 L21,19.8 L19.8,21 L3,4.2 Z";
+    public const string Download = "M11,3 H13 V11.5 H17 L12,17 L7,11.5 H11 Z M5,19 H19 V21 H5 Z";
+    public const string Picture = "M3,5 H21 V19 H3 Z M5,17 H19 L14.5,10.5 L11,15 L8.8,12.6 Z M8,7.4 A1.6,1.6 0 1 0 8.01,7.4 Z";
+    public const string Warning = "M12,3 L22.5,21 H1.5 Z M11,9.5 H13 V15.5 H11 Z M11,17 H13 V19 H11 Z";
     public const string Reset = "M12,5 V1.5 L7,6 L12,10.5 V7 A5.5,5.5 0 1 1 6.5,12.5 H4.5 A7.5,7.5 0 1 0 12,5 Z";
+}
+
+/// <summary>An icon, a bar for the level, and the level in words. For sound the icon is a button that mutes.</summary>
+sealed class LevelRow : DockPanel
+{
+    readonly Button? _mute;
+    readonly string _icon, _mutedIcon;
+    readonly LevelBar _bar;
+    readonly TextBlock _text;
+
+    public LevelRow(Ui ui, string icon, string name, Action<int> set, Action? mute = null, string mutedIcon = "")
+    {
+        (_icon, _mutedIcon) = (icon, mutedIcon);
+        _mute = mute is null ? null : ui.IconButton(icon, "Mute", mute, 32);
+        Control start = _mute ?? (Control)new Border { Width = 32, Height = 32, Child = Ui.Icon(icon, ui.Text, 15) };
+        _bar = new LevelBar { Fill = ui.Text, Track = ui.Hover, Margin = new Thickness(12, 0) };
+        _bar.Picked += v => set((int)Math.Round(v * 100));
+        AutomationProperties.SetName(_bar, name);
+        _text = ui.Label(12, ui.Secondary);
+        _text.Width = 38;
+        _text.TextAlignment = TextAlignment.Right;
+        SetDock(start, Dock.Left);
+        SetDock(_text, Dock.Right);
+        Children.AddRange([start, _text, _bar]);
+    }
+
+    /// <param name="level">In percent; null hides the row: this PC has no such thing.</param>
+    public void Show(int? level, bool muted = false)
+    {
+        IsVisible = level is not null;
+        _bar.Value = muted ? 0 : (level ?? 0) / 100.0;
+        _text.Text = muted ? "Muted" : $"{level}%";
+        if (_mute is not null)
+        {
+            Ui.SetIcon(_mute, muted ? _mutedIcon : _icon, muted ? "Unmute" : "Mute");
+        }
+    }
 }
 
 /// <summary>A thin bar that shows a level and takes it: drag, click, or the arrow keys.</summary>

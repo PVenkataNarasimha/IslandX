@@ -1,8 +1,8 @@
-namespace IslandX.Services;
+namespace IslandX.Core;
 
 /// <summary>
-/// Raises <see cref="Saved"/> when a screenshot lands in the Screenshots folder (Pictures\Screenshots):
-/// Win+PrtScn, and the Snipping Tool (Win+Shift+S, PrtScn) when it saves screenshots automatically.
+/// Raises <see cref="Saved"/> when a screenshot lands in the Screenshots folder. On Windows: Win+PrtScn, and the
+/// Snipping Tool (Win+Shift+S, PrtScn) when it saves screenshots automatically. On Ubuntu: PrtScn.
 /// Event driven (FileSystemWatcher).
 /// </summary>
 public sealed class ScreenshotWatcher : IDisposable
@@ -16,10 +16,9 @@ public sealed class ScreenshotWatcher : IDisposable
     /// <summary>The new screenshot's full path, once it can be read. Raised on a background thread.</summary>
     public event Action<string>? Saved;
 
-    /// <exception cref="DirectoryNotFoundException">There is no Screenshots folder (no screenshot was ever saved).</exception>
-    public ScreenshotWatcher()
+    /// <param name="folder">The Screenshots folder; it has to exist.</param>
+    public ScreenshotWatcher(string folder)
     {
-        string folder = KnownFolders.Path(KnownFolders.Screenshots) ?? throw new DirectoryNotFoundException("No Screenshots folder");
         _watcher = new FileSystemWatcher(folder) { NotifyFilter = NotifyFilters.FileName, IncludeSubdirectories = false };
         _watcher.Created += (_, e) => OnFile(e.FullPath);
         _watcher.Renamed += (_, e) => OnFile(e.FullPath); // Written under a temporary name first.

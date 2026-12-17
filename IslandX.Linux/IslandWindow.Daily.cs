@@ -10,15 +10,12 @@ partial class IslandWindow
 {
     static readonly string WaterPath = Path.Combine(SettingsStore.DefaultDirectory, "water.json");
 
-    readonly DesktopSession _desktop = new();
     readonly BreakTracker _breaks = new();
     readonly WaterDay _water = SafeFile.Read<WaterDay>(WaterPath) ?? new();
 
     /// <summary>Runs only while a reminder is to come, or breaks are on.</summary>
     readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromSeconds(15) };
 
-    /// <summary>The line of the reminder on the island now; a click on it opens its note.</summary>
-    string? _reminderLine;
     bool _askingLock, _askingIdle;
 
     void StartDaily()
@@ -53,23 +50,22 @@ partial class IslandWindow
     /// </summary>
     async void ShowReminderIfDue()
     {
-        bool Free() => _face is Face.Compact or Face.Message && _reminderLine is null;
+        bool Free() => _face is Face.Compact or Face.Message && !_isReminder;
         if (_askingLock || !Free() || !_notes.IsReminderDue)
         {
             return;
         }
         _askingLock = true;
-        bool locked = await _desktop.IsLockedAsync();
+        bool locked = await _machine.Desktop.IsLockedAsync();
         _askingLock = false;
         if (locked || !Free() || _notes.TakeDueReminder() is not var (line, text))
         {
             return;
         }
-        _hoverTimer.Stop(); // The small panel would cover it.
-        Say(Icons.Bell, $"Reminder · {ClipboardHistory.Preview(text, 60)}", seconds: 20);
-        _reminderLine = line;
+        Say(Icons.Bell, $"Reminder · {ClipboardHistory.Preview(text, 60)}", seconds: 20, click: () => OpenReminder(line));
+        _isReminder = true;
         DesktopSettings.Ding();
-        await _desktop.NotifyAsync("Reminder", text, () => OpenReminder(line));
+        await _machine.Desktop.NotifyAsync("Reminder", text, () => OpenReminder(line));
     }
 
     void OpenReminder(string line)
@@ -88,8 +84,8 @@ partial class IslandWindow
             return; // Open: the next look, in a few seconds, finds the same break due.
         }
         _askingIdle = true;
-        var idle = await _desktop.IdleAsync();
-        bool away = await _desktop.IsLockedAsync() || (_focus is { Mode: FocusMode.Pomodoro, OnBreak: true, IsRunning: true }); // That is already a break.
+        var idle = await _machine.Desktop.IdleAsync();
+        bool away = await _machine.Desktop.IsLockedAsync() || (_focus is { Mode: FocusMode.Pomodoro, OnBreak: true, IsRunning: true }); // That is already a break.
         _askingIdle = false;
         if (idle is not { } still || _face != Face.Compact
             || _breaks.Update(DateTimeOffset.Now, still, away, TimeSpan.FromMinutes(_s.EyeBreakMinutes), TimeSpan.FromMinutes(_s.StretchBreakMinutes)) is not { } due)
@@ -169,7 +165,6 @@ partial class IslandWindow
     void StopDaily()
     {
         _watch.Stop();
-        _desktop.Dispose();
         _weatherService?.Dispose();
     }
 }
