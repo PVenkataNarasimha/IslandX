@@ -71,6 +71,19 @@ sealed class Ui(IslandTheme theme)
         return b;
     }
 
+    /// <summary>What a page shows while its feature is off: what it does, and a button that turns it on.</summary>
+    public Border Off(string text, string button, Action click)
+    {
+        var label = Label(14, Secondary);
+        label.Text = text;
+        label.TextWrapping = TextWrapping.Wrap;
+        label.TextAlignment = TextAlignment.Center;
+        label.MaxWidth = 460;
+        var on = TextButton(button, click, filled: true);
+        on.HorizontalAlignment = HorizontalAlignment.Center;
+        return Card(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 16, Children = { label, on } });
+    }
+
     /// <summary>Shows a <see cref="TextButton"/> as the chosen one of its row, or not.</summary>
     public void Mark(Button b, bool on)
     {
@@ -197,6 +210,16 @@ static class Icons
     public const string Download = "M11,3 H13 V11.5 H17 L12,17 L7,11.5 H11 Z M5,19 H19 V21 H5 Z";
     public const string Picture = "M3,5 H21 V19 H3 Z M5,17 H19 L14.5,10.5 L11,15 L8.8,12.6 Z M8,7.4 A1.6,1.6 0 1 0 8.01,7.4 Z";
     public const string Warning = "M12,3 L22.5,21 H1.5 Z M11,9.5 H13 V15.5 H11 Z M11,17 H13 V19 H11 Z";
+    public const string Home = "M12,3 L22,11.5 H19 V20.5 H14 V14.5 H10 V20.5 H5 V11.5 H2 Z";
+    public const string Toggle = "M7,6 H17 A6,6 0 0 1 17,18 H7 A6,6 0 0 1 7,6 Z M17,8.2 A3.8,3.8 0 1 0 17.01,8.2 Z";
+    public const string Pencil = "M4,16.5 L15,5.5 L18.5,9 L7.5,20 H4 Z M16.2,4.3 L17.8,2.7 L21.3,6.2 L19.7,7.8 Z";
+    public const string Calendar = "M4,5 H7 V3 H9 V5 H15 V3 H17 V5 H20 V21 H4 Z M6,10 V19 H18 V10 Z M8,12 H11.5 V15.5 H8 Z";
+    public const string Clipboard = "M9,2.5 H15 V4 H19 V21.5 H5 V4 H9 Z M8,9 H16 V10.6 H8 Z M8,12.5 H16 V14.1 H8 Z M8,16 H13 V17.6 H8 Z";
+    public const string Swap = "M7,4 L11,8.5 H8 V14 H6 V8.5 H3 Z M17,20 L13,15.5 H16 V10 H18 V15.5 H21 Z";
+    public const string Chart = "M4,13 H8 V20 H4 Z M10,8 H14 V20 H10 Z M16,4 H20 V20 H16 Z";
+    public const string Lines = "M4,6 H20 V8 H4 Z M4,11 H20 V13 H4 Z M4,16 H14 V18 H4 Z";
+    public const string File = "M6,2.5 H14 L19,7.5 V21.5 H6 Z M13.5,4.5 V8.5 H17.5 Z";
+    public const string Pin = "M8,3 H16 V5 H15 V11 L18,14 V16 H13 V22 H11 V16 H6 V14 L9,11 V5 H8 Z";
     public const string Reset = "M12,5 V1.5 L7,6 L12,10.5 V7 A5.5,5.5 0 1 1 6.5,12.5 H4.5 A7.5,7.5 0 1 0 12,5 Z";
 }
 

@@ -9,7 +9,10 @@ using IslandX.Linux.Services;
 
 namespace IslandX.Linux;
 
-/// <summary>The closed island: the time, or the playing song, and a running focus timer or the battery's dot beside it.</summary>
+/// <summary>How urgent what stays on the island is: a meeting to come, a call, a call with the microphone off.</summary>
+enum LiveTone { Accent, Busy, Bad }
+
+/// <summary>The closed island: the time, the playing song, or a call or meeting (see <see cref="SetLive"/>), and a running focus timer or the battery's dot beside it.</summary>
 sealed class CompactView : Grid
 {
     readonly Ui _ui;
@@ -17,6 +20,10 @@ sealed class CompactView : Grid
     readonly TextBlock _text, _focus;
     readonly StackPanel _bars;
     readonly Ellipse _dot = new() { Width = 7, Height = 7, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
+    readonly Ellipse _unread;
+    readonly ContentControl _icon = new() { Margin = new Thickness(2, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
+    readonly TextBlock _value;
+    (string Icon, string Text, LiveTone Tone)? _live;
     string _time = "";
     Track? _track;
 
@@ -35,16 +42,20 @@ sealed class CompactView : Grid
         {
             _bars.Children.Add(new Rectangle { Width = 2.5, Height = h, RadiusX = 1.2, RadiusY = 1.2, VerticalAlignment = VerticalAlignment.Center });
         }
-        var end = new StackPanel { Orientation = Orientation.Horizontal, Children = { _bars, _focus, _dot } };
+        _value = ui.Label(13, ui.Accent, FontWeight.SemiBold);
+        _value.Margin = new Thickness(8, 0, 0, 0);
+        _value.IsVisible = false;
+        _unread = new Ellipse { Width = 7, Height = 7, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Fill = ui.Accent };
+        var end = new StackPanel { Orientation = Orientation.Horizontal, Children = { _bars, _value, _focus, _unread, _dot } };
         SetColumn(_text, 1);
         SetColumn(end, 2);
-        Children.AddRange([_art, _text, end]);
+        Children.AddRange([_art, _icon, _text, end]);
         SetMusic(null, null, ui.Accent);
         SetFocus(null);
     }
 
     /// <summary>The width that fits what it shows now.</summary>
-    public double NeededWidth => (_track is null ? _ui.Theme.CompactWidth : Math.Max(_ui.Theme.CompactWidth, 220)) + (_focus.IsVisible ? 52 : 0);
+    public double NeededWidth => (_live is not null ? Math.Max(_ui.Theme.CompactWidth, 250) : _track is null ? _ui.Theme.CompactWidth : Math.Max(_ui.Theme.CompactWidth, 220)) + (_focus.IsVisible ? 52 : 0);
 
     public void SetTime(string time)
     {
@@ -55,9 +66,7 @@ sealed class CompactView : Grid
     public void SetMusic(Track? t, Bitmap? art, IBrush color)
     {
         _track = t;
-        _art.IsVisible = t is not null;
         _art.Background = art is null ? _ui.Hover : new ImageBrush(art) { Stretch = Stretch.UniformToFill };
-        _bars.IsVisible = t is not null;
         _bars.Opacity = t?.IsPlaying == true ? 1 : 0.35;
         foreach (Rectangle bar in _bars.Children.Cast<Rectangle>())
         {
@@ -65,6 +74,25 @@ sealed class CompactView : Grid
         }
         ShowText();
     }
+
+    /// <summary>A call, or the next meeting, instead of the song or the time; null when there is none.</summary>
+    /// <param name="value">How long, or how soon.</param>
+    public void SetLive(string? icon, string text = "", string value = "", LiveTone tone = LiveTone.Accent)
+    {
+        var before = _live;
+        _live = icon is null ? null : (icon, text, tone);
+        _value.Text = value;
+        if (_live == before)
+        {
+            return; // Every second of a call.
+        }
+        _value.Foreground = tone switch { LiveTone.Busy => Brushes.Orange, LiveTone.Bad => Brushes.IndianRed, _ => _ui.Accent };
+        _icon.Content = icon is null ? null : Ui.Icon(icon, _value.Foreground, 15);
+        ShowText();
+    }
+
+    /// <summary>A dot for notifications nobody saw yet.</summary>
+    public void SetUnread(bool any) => _unread.IsVisible = any;
 
     /// <summary>"24:59" while a timer runs, else null.</summary>
     public void SetFocus(string? time)
@@ -82,8 +110,11 @@ sealed class CompactView : Grid
 
     void ShowText()
     {
-        _text.Text = _track is null ? _time : _track.Title.Length > 0 ? _track.Title : _track.Artist;
-        _text.HorizontalAlignment = _track is null ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        bool live = _live is not null, song = !live && _track is not null;
+        _art.IsVisible = _bars.IsVisible = song;
+        _icon.IsVisible = _value.IsVisible = live;
+        _text.Text = _live is { } l ? l.Text : _track is null ? _time : _track.Title.Length > 0 ? _track.Title : _track.Artist;
+        _text.HorizontalAlignment = live || song ? HorizontalAlignment.Left : HorizontalAlignment.Center;
     }
 }
 

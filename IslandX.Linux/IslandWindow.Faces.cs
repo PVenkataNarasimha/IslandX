@@ -104,6 +104,10 @@ partial class IslandWindow
         ShowFocus();
         ShowWater();
         ShowWeather();
+        ShowLive();
+        ShowCalendar();
+        ShowClips();
+        ShowNotifications();
         _dash.SetVolume(_volume.Level, _volume.Muted);
         SetTargets();
         Snap();
@@ -134,7 +138,7 @@ partial class IslandWindow
 
     Dashboard BuildDashboard(DashPage page)
     {
-        var d = new Dashboard(_ui, _s, _players, _volume, _notes, _machine, OpenUbuntuSettings);
+        var d = new Dashboard(_ui, _s, _players, _volume, _notes, _machine, OpenUbuntuSettings, ChangeSettings);
         d.CloseClicked += () => Show(Face.Compact);
         d.SettingsClicked += OpenSettings;
         var f = d.FocusView;
@@ -145,8 +149,25 @@ partial class IslandWindow
         f.ModePicked += m => ChangeFocus(_ => _focus.SetMode(m, FocusLength(m)));
         f.WaterAdded += AddWater;
         d.WeatherView.CityPicked += city => ChangeSettings(s => (s.WeatherCity, s.WeatherEnabled) = (city, true));
+        d.CalendarView.RangeChanged += RefreshCalendar;
+        d.CalendarView.Joined += Join;
+        d.NotificationsView.Cleared += () =>
+        {
+            _history.Clear();
+            ShowNotifications();
+        };
+        d.NotificationsView.QuietToggled += () => ChangeSettings(s => s.NotificationsQuiet = !s.NotificationsQuiet);
+        d.NotificationsView.AppMuted += app => ChangeSettings(s => s.NotificationMutedApps.Add(app));
+        d.ClipboardView.Copied += CopyAgain;
+        d.ClipboardView.PinToggled += item => ChangeClips(() => _ = item.Pinned ? _clips.Unpin(item) : _clips.Pin(item));
+        d.ClipboardView.Removed += item => ChangeClips(() => _clips.Remove(item));
+        d.ClipboardView.Cleared += () => ChangeClips(_clips.ClearUnpinned);
         d.ShowPage(page);
-        d.PageChanged += UpdateSecondTimer;
+        d.PageChanged += () =>
+        {
+            UpdateSecondTimer();
+            EnterLists();
+        };
         return d;
     }
 
@@ -275,7 +296,7 @@ partial class IslandWindow
             {
                 _messageTimer.Stop(); // It stays to be read or clicked.
             }
-            else if (_face is Face.Compact or Face.Message)
+            else if (_face is Face.Compact or Face.Message && !_calls.Any) // A call stays on it: a click mutes.
             {
                 Start(_hoverTimer, _s.HoverDelayMs);
             }
@@ -304,6 +325,14 @@ partial class IslandWindow
             {
                 Show(Face.Compact); // Done with it.
                 click();
+            }
+            else if (_calls.Any)
+            {
+                MuteCall();
+            }
+            else if (_meeting is not null)
+            {
+                OpenPage(DashPage.Calendar);
             }
             else
             {
@@ -347,9 +376,27 @@ partial class IslandWindow
         {
             _dash.ControlsView.Enter();
         }
+        EnterLists();
         TickMusic();
         UpdateSecondTimer();
         Move();
+    }
+
+    /// <summary>The pages that say how long ago something was, or read it anew.</summary>
+    void EnterLists()
+    {
+        if (IsOpen(DashPage.Calendar))
+        {
+            RefreshCalendar();
+        }
+        else if (IsOpen(DashPage.Notifications))
+        {
+            ShowNotifications();
+        }
+        else if (IsOpen(DashPage.Clipboard))
+        {
+            ShowClips();
+        }
     }
 
     /// <summary>

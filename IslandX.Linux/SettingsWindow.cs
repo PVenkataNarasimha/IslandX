@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -12,7 +14,11 @@ namespace IslandX.Linux;
 /// <summary>An ordinary window with IslandX's options. Every change applies and is saved at once.</summary>
 sealed class SettingsWindow : Window
 {
-    readonly CheckBox _weather;
+    /// <summary>Options the island changes itself too, and where they are kept.</summary>
+    readonly List<(CheckBox Box, Func<IslandSettings, bool> Value)> _shared = [];
+    readonly StackPanel _ignored = new() { Spacing = 6 };
+    readonly StackPanel _shortcuts = new() { Spacing = 8 };
+    bool _takingOver;
     IslandSettings _s;
     readonly Action<IslandSettings> _changed;
 
@@ -37,7 +43,8 @@ sealed class SettingsWindow : Window
             note.Text = $"That didn't work: {error}";
         };
 
-        _weather = Check("Show the weather (type your city on the island's Weather page)", _s.WeatherEnabled, v => _s.WeatherEnabled = v);
+        ShowIgnored();
+        ShowShortcuts();
 
         Content = new ScrollViewer
         {
@@ -79,6 +86,33 @@ sealed class SettingsWindow : Window
                     Check("A browser finishes a download", _s.DownloadActivity, v => _s.DownloadActivity = v),
                     Check("A screenshot is saved", _s.ScreenshotActivity, v => _s.ScreenshotActivity = v),
 
+                    Check("How long a call runs (an app uses the microphone); a click on it mutes", _s.CallTimer, v => _s.CallTimer = v),
+                    Check("Something is copied", _s.CopiedActivity, v => _s.CopiedActivity = v),
+
+                    Heading("Notifications"),
+                    Shared("Keep other apps' notifications on the Notifications page", s => s.NotificationsEnabled, v => _s.NotificationsEnabled = v),
+                    Check("Show them on the island instead of Ubuntu's own pop-ups", _s.NotificationsOnIsland, v =>
+                    {
+                        _s.NotificationsOnIsland = v;
+                        _s.NotificationsEnabled |= v; // Nothing to show without.
+                    }),
+                    Hint("Ubuntu's Do Not Disturb is on while the island shows them, and off again when IslandX closes."),
+                    Shared("Quiet: none on the island", s => s.NotificationsQuiet, v => _s.NotificationsQuiet = v),
+                    Check("Quiet while a round of focus runs", _s.NotificationsQuietDuringFocus, v => _s.NotificationsQuietDuringFocus = v),
+                    _ignored,
+
+                    Heading("Calendar"),
+                    Shared("Show the calendars of Ubuntu's own Calendar app", s => s.CalendarEnabled, v => _s.CalendarEnabled = v),
+                    Check("Count down to the next meeting on the closed island", _s.CalendarReminders, v => _s.CalendarReminders = v),
+                    Row("Minutes before", Number(_s.CalendarReminderMinutes, 1, 120, v => _s.CalendarReminderMinutes = v)),
+
+                    Heading("Clipboard"),
+                    Shared("Keep what I copy on the Clipboard page", s => s.ClipboardHistoryEnabled, v => _s.ClipboardHistoryEnabled = v),
+                    Hint("In memory only, until IslandX closes. What you pin is saved on this PC. Off forgets all of it."),
+
+                    Heading("Keyboard shortcuts"),
+                    _shortcuts,
+
                     Heading("Focus"),
                     Row("Focus (minutes)", Number(_s.FocusMinutes, 1, 180, v => _s.FocusMinutes = v)),
                     Row("Break (minutes)", Number(_s.BreakMinutes, 1, 60, v => _s.BreakMinutes = v)),
@@ -93,7 +127,7 @@ sealed class SettingsWindow : Window
                     Row("Water (glasses)", Number(_s.WaterGoal, 1, 30, v => _s.WaterGoal = v, step: 1)),
 
                     Heading("Weather"),
-                    _weather,
+                    Shared("Show the weather (type your city on the island's Weather page)", s => s.WeatherEnabled, v => _s.WeatherEnabled = v),
                     Row("Temperature", Choice([(TemperatureUnit.Auto, "As Ubuntu's region"), (TemperatureUnit.Celsius, "Celsius"), (TemperatureUnit.Fahrenheit, "Fahrenheit")],
                         _s.TemperatureUnit, v => _s.TemperatureUnit = v)),
                     Hint("From Open-Meteo, a free weather service. Only the city's name and place are sent."),
@@ -108,7 +142,126 @@ sealed class SettingsWindow : Window
     public void TakeOver(IslandSettings current)
     {
         _s = IslandJson.Clone(current);
-        _weather.IsChecked = _s.WeatherEnabled;
+        ShowShared();
+        ShowIgnored();
+    }
+
+    void ShowShared()
+    {
+        _takingOver = true;
+        foreach (var (box, value) in _shared)
+        {
+            box.IsChecked = value(_s);
+        }
+        _takingOver = false;
+    }
+
+    CheckBox Shared(string label, Func<IslandSettings, bool> value, Action<bool> set)
+    {
+        var box = Check(label, value(_s), set);
+        _shared.Add((box, value));
+        return box;
+    }
+
+    /// <summary>The apps whose notifications are ignored, each with a way back.</summary>
+    void ShowIgnored()
+    {
+        _ignored.Children.Clear();
+        _ignored.IsVisible = _s.NotificationMutedApps.Count > 0;
+        foreach (string app in _s.NotificationMutedApps)
+        {
+            var again = new Button { Content = "Allow again" };
+            AutomationProperties.SetName(again, $"Allow {app} again");
+            again.Click += (_, _) =>
+            {
+                Change(() => _s.NotificationMutedApps.Remove(app));
+                ShowIgnored();
+            };
+            _ignored.Children.Add(Beside($"Ignored: {app}", again));
+        }
+    }
+
+    static DockPanel Beside(string text, params Control[] end)
+    {
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        buttons.Children.AddRange(end);
+        DockPanel.SetDock(buttons, Dock.Right);
+        return new DockPanel { Children = { buttons, new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis } } };
+    }
+
+    // Keyboard shortcuts: kept by GNOME, so they are read from there
+
+    async void ShowShortcuts()
+    {
+        var keys = await DesktopShortcuts.ReadAsync();
+        _shortcuts.Children.Clear();
+        if (keys is null)
+        {
+            _shortcuts.Children.Add(Hint("They need the GNOME desktop. On another one, add shortcuts in its own settings that run a command such as \"islandx open\"."));
+            return;
+        }
+        var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false, Foreground = Brushes.IndianRed };
+        _shortcuts.Children.AddRange([Hint("Click one, then press the keys: Ctrl, Alt or Super with a letter, a digit, Space or F1 to F12. They are added to Ubuntu's own shortcuts; keys that Ubuntu uses already don't arrive here."), problem]);
+        foreach (var action in DesktopShortcuts.Actions)
+        {
+            var set = new Button { Width = 170, HorizontalContentAlignment = HorizontalAlignment.Center };
+            var none = new Button { Content = "None" };
+            AutomationProperties.SetName(none, $"No keys for {action.Name}");
+            ShowKeys();
+            set.Click += (_, _) => set.Content = "Press the keys…";
+            set.LostFocus += (_, _) => ShowKeys();
+            set.AddHandler(KeyDownEvent, (_, e) =>
+            {
+                if (set.Content is not "Press the keys…")
+                {
+                    return;
+                }
+                e.Handled = true;
+                if (e.Key == Key.Escape)
+                {
+                    ShowKeys();
+                }
+                else if (ToHotkey(e) is { } hotkey)
+                {
+                    Assign(hotkey);
+                }
+            }, RoutingStrategies.Tunnel);
+            none.Click += (_, _) => Assign(null);
+            _shortcuts.Children.Add(Beside(action.Name, set, none));
+
+            void ShowKeys()
+            {
+                string text = keys.GetValueOrDefault(action.Id, "");
+                text = text.Replace("Win+", "Super+"); // Its name on Ubuntu.
+                set.Content = text.Length > 0 ? text : "Set…";
+                none.IsVisible = text.Length > 0;
+                AutomationProperties.SetName(set, $"{action.Name}: {(text.Length > 0 ? text : "no keys")}");
+            }
+
+            async void Assign(Hotkey? hotkey)
+            {
+                string text = hotkey?.ToString() ?? "";
+                string? other = text.Length == 0 ? null : DesktopShortcuts.Actions.FirstOrDefault(a => a != action && keys.GetValueOrDefault(a.Id) == text)?.Name;
+                string? error = other is not null ? $"{text} is already \"{other}\"." : await DesktopShortcuts.SetAsync(action, hotkey);
+                problem.IsVisible = error is not null;
+                problem.Text = error;
+                if (error is null)
+                {
+                    keys[action.Id] = text;
+                }
+                ShowKeys();
+            }
+        }
+    }
+
+    /// <summary>Null while only Ctrl or the like is down, and for keys a shortcut can't have.</summary>
+    static Hotkey? ToHotkey(KeyEventArgs e)
+    {
+        var m = e.KeyModifiers;
+        string text = (m.HasFlag(KeyModifiers.Control) ? "Ctrl+" : "") + (m.HasFlag(KeyModifiers.Alt) ? "Alt+" : "") + (m.HasFlag(KeyModifiers.Shift) ? "Shift+" : "") + (m.HasFlag(KeyModifiers.Meta) ? "Win+" : "")
+            + (e.Key is >= Key.D0 and <= Key.D9 ? (e.Key - Key.D0).ToString() : e.Key.ToString());
+        // Shift alone types: it would take a letter from every app.
+        return Hotkey.TryParse(text, out var h) && h.Modifiers != HotkeyModifiers.Shift ? h : null;
     }
 
     static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap };
@@ -175,7 +328,12 @@ sealed class SettingsWindow : Window
 
     void Change(Action change)
     {
+        if (_takingOver)
+        {
+            return;
+        }
         change();
+        ShowShared(); // One option can switch another.
         _changed(_s);
     }
 }

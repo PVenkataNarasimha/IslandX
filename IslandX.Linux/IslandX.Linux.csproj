@@ -17,6 +17,8 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <!-- The version Avalonia itself uses. -->
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
+    <!-- Repeating meetings in calendars, with their time zones. -->
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
     <ProjectReference Include="..\IslandX.Core\IslandX.Core.csproj" />
   </ItemGroup>
 </Project>

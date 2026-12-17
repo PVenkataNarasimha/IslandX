@@ -5,7 +5,9 @@ namespace IslandX.Linux.Services;
 /// <summary>The PC's switches and what its desktop tells, over one connection to each D-Bus. Use it on the UI thread.</summary>
 sealed class Machine : IDisposable
 {
-    readonly Bus _session = new(DBusAddress.Session), _system = new(DBusAddress.System);
+    readonly Bus _system = new(DBusAddress.System);
+
+    public Bus Session { get; } = new(DBusAddress.Session);
 
     public DesktopSession Desktop { get; }
     public Network Network { get; }
@@ -23,9 +25,9 @@ sealed class Machine : IDisposable
 
     public Machine()
     {
-        Desktop = new(_session);
+        Desktop = new(Session);
         Network = new(_system);
-        Radios = new(_session);
+        Radios = new(Session);
         Bluetooth = new(_system, Radios);
         Power = new(_system);
         Screen = new(_system);
@@ -68,7 +70,7 @@ sealed class Machine : IDisposable
     {
         Screen.Dispose();
         Microphone.Dispose();
-        _session.Dispose();
+        Session.Dispose();
         _system.Dispose();
     }
 }

@@ -25,6 +25,9 @@ sealed class VolumeControl(string kind) : IDisposable
     /// <summary>The argument is true when something else changed the volume (the keyboard, Ubuntu's own menu).</summary>
     public event Action<bool>? Changed;
 
+    /// <summary>An app started or stopped recording, or the microphone changed. Once at the start too.</summary>
+    public event Action? RecordersChanged;
+
     public async void Start()
     {
         await ReadAsync();
@@ -34,11 +37,16 @@ sealed class VolumeControl(string kind) : IDisposable
             {
                 using var p = Process.Start(Command.Info("pactl", "subscribe"))!;
                 _listener = p;
+                RecordersChanged?.Invoke();
                 while (await p.StandardOutput.ReadLineAsync() is { } line)
                 {
                     if (Pactl.IsSpeakerEvent(line))
                     {
                         await ReadAsync();
+                    }
+                    else if (Recorders.IsEvent(line))
+                    {
+                        RecordersChanged?.Invoke();
                     }
                 }
             }

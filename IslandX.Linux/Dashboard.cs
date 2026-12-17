@@ -9,7 +9,7 @@ using IslandX.Linux.Services;
 
 namespace IslandX.Linux;
 
-enum DashPage { Home, Controls, Music, Focus, Notes, Weather, Units, System }
+enum DashPage { Home, Controls, Music, Focus, Notes, Calendar, Notifications, Clipboard, Weather, Units, System }
 
 /// <summary>What opens when the island is clicked: a row of pages, with Home (clock, music, volume) first.</summary>
 sealed class Dashboard : UserControl
@@ -18,7 +18,7 @@ sealed class Dashboard : UserControl
 
     readonly Ui _ui;
     readonly IslandSettings _s;
-    readonly Dictionary<DashPage, (Button Tab, Control View)> _pages = [];
+    readonly Dictionary<DashPage, (Button Tab, string Icon, Control View)> _pages = [];
     readonly TextBlock _time, _date, _greeting, _battery, _weatherText;
     readonly ContentControl _weatherIcon = new();
     readonly StackPanel _weatherLine;
@@ -29,6 +29,9 @@ sealed class Dashboard : UserControl
     public ControlsPage ControlsView { get; }
     public FocusPage FocusView { get; }
     public NotesPage NotesView { get; }
+    public CalendarPage CalendarView { get; }
+    public NotificationsPage NotificationsView { get; }
+    public ClipboardPage ClipboardView { get; }
     public WeatherPage WeatherView { get; }
     public SystemPage SystemView { get; }
     readonly UnitsPage _units;
@@ -37,7 +40,7 @@ sealed class Dashboard : UserControl
 
     public event Action? CloseClicked, SettingsClicked, PageChanged;
 
-    public Dashboard(Ui ui, IslandSettings s, MediaPlayers players, VolumeControl volume, NotesStore notes, Machine machine, Action<string> openSettings)
+    public Dashboard(Ui ui, IslandSettings s, MediaPlayers players, VolumeControl volume, NotesStore notes, Machine machine, Action<string> openSettings, Action<Action<IslandSettings>> change)
     {
         (_ui, _s) = (ui, s);
         Width = DashWidth;
@@ -66,6 +69,9 @@ sealed class Dashboard : UserControl
         ControlsView = new ControlsPage(ui, machine, openSettings);
         FocusView = new FocusPage(ui);
         NotesView = new NotesPage(ui, notes);
+        CalendarView = new CalendarPage(ui, () => change(s => s.CalendarEnabled = true));
+        NotificationsView = new NotificationsPage(ui, () => change(s => s.NotificationsEnabled = true));
+        ClipboardView = new ClipboardPage(ui, () => change(s => s.ClipboardHistoryEnabled = true));
         WeatherView = new WeatherPage(ui, s);
         _units = new UnitsPage(ui);
         SystemView = new SystemPage(ui);
@@ -73,17 +79,19 @@ sealed class Dashboard : UserControl
         // Header
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         var pages = new Panel();
-        foreach (var (page, view) in new (DashPage, Control)[]
+        foreach (var (page, icon, view) in new (DashPage, string, Control)[]
         {
-            (DashPage.Home, home), (DashPage.Controls, ControlsView), (DashPage.Music, ui.Card(_music)), (DashPage.Focus, FocusView), (DashPage.Notes, NotesView),
-            (DashPage.Weather, WeatherView), (DashPage.Units, _units), (DashPage.System, SystemView),
+            (DashPage.Home, Icons.Home, home), (DashPage.Controls, Icons.Toggle, ControlsView), (DashPage.Music, Icons.Note, ui.Card(_music)), (DashPage.Focus, Icons.Timer, FocusView),
+            (DashPage.Notes, Icons.Pencil, NotesView), (DashPage.Calendar, Icons.Calendar, CalendarView), (DashPage.Notifications, Icons.Bell, NotificationsView),
+            (DashPage.Clipboard, Icons.Clipboard, ClipboardView), (DashPage.Weather, Icons.SunCloud, WeatherView), (DashPage.Units, Icons.Swap, _units), (DashPage.System, Icons.Chart, SystemView),
         })
         {
-            var tab = ui.TextButton(page.ToString(), () => ShowPage(page));
-            tab.Padding = new Thickness(10, 0);
+            var tab = ui.IconButton(icon, page.ToString(), () => ShowPage(page));
+            tab.Height = 32;
+            tab.CornerRadius = new CornerRadius(16);
             tabs.Children.Add(tab);
             pages.Children.Add(view);
-            _pages[page] = (tab, view);
+            _pages[page] = (tab, icon, view);
         }
         var end = new StackPanel
         {
@@ -101,10 +109,21 @@ sealed class Dashboard : UserControl
     public void ShowPage(DashPage page)
     {
         Page = page;
-        foreach (var (p, (tab, view)) in _pages)
+        foreach (var (p, (tab, icon, view)) in _pages)
         {
-            view.IsVisible = p == page;
-            _ui.Mark(tab, p == page);
+            // Only the open page's tab has its name on it: there is no room for all of them.
+            bool open = p == page;
+            view.IsVisible = open;
+            _ui.Fill(tab, open);
+            Control shown = Ui.Icon(icon, open ? _ui.Back : _ui.Text, 15);
+            if (open)
+            {
+                var name = _ui.Label(13, _ui.Back, FontWeight.Medium);
+                name.Text = p.ToString();
+                shown = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Margin = new Thickness(12, 0), Children = { shown, name } };
+            }
+            tab.Content = shown;
+            tab.Width = open ? double.NaN : 34;
         }
         switch (page)
         {

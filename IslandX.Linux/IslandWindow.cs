@@ -17,7 +17,8 @@ namespace IslandX.Linux;
 /// The island: hangs from the top of the screen (below GNOME's top bar). Hover shows a small panel, a click
 /// opens the dashboard. The window keeps one size, bigger than the open island; only the pill inside it grows.
 /// This part holds what happens; IslandWindow.Faces.cs how it looks and moves, IslandWindow.Daily.cs reminders,
-/// breaks, water and weather, IslandWindow.Alerts.cs the PC's devices, network and new files.
+/// breaks, water and weather, IslandWindow.Alerts.cs the PC's devices, network and new files,
+/// IslandWindow.Live.cs calls, meetings and shortcuts, IslandWindow.Copies.cs the clipboard and notifications.
 /// </summary>
 sealed partial class IslandWindow : Window
 {
@@ -83,6 +84,7 @@ sealed partial class IslandWindow : Window
 
         _players.Changed += OnMusic;
         _volume.Changed += OnVolume;
+        _volume.RecordersChanged += ReadRecorders;
         Opened += (_, _) =>
         {
             Place();
@@ -92,6 +94,11 @@ sealed partial class IslandWindow : Window
             _volume.Start();
             StartDaily();
             StartAlerts();
+            _machine.Microphone.Changed += _ => ShowLive();
+            ApplyClipboard();
+            ApplyNotifications();
+            RefreshMeeting();
+            _ = Remote.ListenAsync(Run, _stopListening.Token);
             DispatcherTimer.RunOnce(Report, TimeSpan.FromSeconds(1));
         };
         // The dashboard takes the keyboard (for notes); using another window closes it.
@@ -117,6 +124,7 @@ sealed partial class IslandWindow : Window
             _notes.Flush();
             StopDaily();
             StopAlerts();
+            StopCopies();
             _players.Dispose();
             _volume.Dispose();
             _x11.Dispose();
@@ -133,6 +141,8 @@ sealed partial class IslandWindow : Window
         ShowClock();
         ShowWater(); // A new day starts at zero.
         WatchFolders(); // The first screenshot makes its folder.
+        RefreshMeeting();
+        EnterLists();
         if (_battery == before)
         {
             return;
@@ -227,6 +237,10 @@ sealed partial class IslandWindow : Window
             }
             ShowFocus();
         }
+        if (_calls.Any)
+        {
+            ShowLive();
+        }
         TickMusic();
         if (IsMeasuring)
         {
@@ -240,7 +254,7 @@ sealed partial class IslandWindow : Window
 
     /// <summary>Runs only while something on the island changes every second.</summary>
     void UpdateSecondTimer() =>
-        _second.IsEnabled = _focus.IsRunning || IsMeasuring || (_face is Face.Preview or Face.Dashboard && Music?.IsPlaying == true);
+        _second.IsEnabled = _focus.IsRunning || IsMeasuring || _calls.Any || (_face is Face.Preview or Face.Dashboard && Music?.IsPlaying == true);
 
     // Settings
 
@@ -268,6 +282,7 @@ sealed partial class IslandWindow : Window
 
     void ApplySettings(IslandSettings settings)
     {
+        bool calendar = (settings.CalendarEnabled, settings.CalendarReminderMinutes) != (_s.CalendarEnabled, _s.CalendarReminderMinutes);
         bool length = settings.FocusMinutes != _s.FocusMinutes || settings.TimerMinutes != _s.TimerMinutes;
         _s = IslandJson.Clone(settings).Normalize();
         try
@@ -287,7 +302,24 @@ sealed partial class IslandWindow : Window
             _players.FromBrowsers = _s.MusicFromBrowsers;
             _players.Refresh();
         }
+        if (!_s.CallTimer)
+        {
+            _calls.Clear();
+            _recording = null;
+        }
+        else if (_recording is null)
+        {
+            ReadRecorders();
+        }
+        if (calendar)
+        {
+            _upcomingAt = default;
+        }
         Build();
+        ApplyClipboard();
+        ApplyNotifications();
+        RefreshCalendar();
+        RefreshMeeting();
         UpdateWatch();
         WatchFolders();
         RefreshWeather();

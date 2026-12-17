@@ -41,11 +41,29 @@ sealed class Bus(string? address) : IDisposable
         await bus.CallMethodAsync(Message(bus, service, path, from, member, signature, write)).WaitAsync(patience ?? Patience);
     }
 
-    public async Task<T> CallAsync<T>(string service, string path, string from, string member, Read<T> read, string? signature = null, Write? write = null)
+    public async Task<T> CallAsync<T>(string service, string path, string from, string member, Read<T> read, string? signature = null, Write? write = null, TimeSpan? patience = null)
     {
         var bus = await ConnectAsync();
         return await bus.CallMethodAsync(Message(bus, service, path, from, member, signature, write),
-            static (Message m, object? read) => ((Read<T>)read!)(m.GetBodyReader()), read).WaitAsync(Patience);
+            static (Message m, object? read) => ((Read<T>)read!)(m.GetBodyReader()), read).WaitAsync(patience ?? Patience);
+    }
+
+    /// <summary>Reads what GetManagedObjects answers: the properties of each interface of each object.</summary>
+    public static Dictionary<string, Dictionary<string, Dictionary<string, VariantValue>>> ReadObjects(Reader r)
+    {
+        var objects = new Dictionary<string, Dictionary<string, Dictionary<string, VariantValue>>>();
+        var end = r.ReadDictionaryStart();
+        while (r.HasNext(end))
+        {
+            var parts = objects[r.ReadObjectPathAsString()] = [];
+            var partsEnd = r.ReadDictionaryStart();
+            while (r.HasNext(partsEnd))
+            {
+                string name = r.ReadString();
+                parts[name] = r.ReadDictionaryOfStringToVariantValue();
+            }
+        }
+        return objects;
     }
 
     static MessageBuffer Message(DBusConnection bus, string service, string path, string from, string member, string? signature, Write? write)

@@ -103,22 +103,7 @@ sealed class Bluetooth(Bus system, RadioBlocks blocks)
         return new(path, d.TryGetValue("Alias", out var name) ? name.GetString() : "Device", d.TryGetValue("Connected", out var c) && c.GetBool(), battery);
     }
 
-    Task<Dictionary<string, Parts>> ObjectsAsync() => system.CallAsync(Service, "/", ObjectManager, "GetManagedObjects", static r =>
-    {
-        var objects = new Dictionary<string, Parts>();
-        var end = r.ReadDictionaryStart();
-        while (r.HasNext(end))
-        {
-            var parts = objects[r.ReadObjectPathAsString()] = [];
-            var partsEnd = r.ReadDictionaryStart();
-            while (r.HasNext(partsEnd))
-            {
-                string name = r.ReadString();
-                parts[name] = r.ReadDictionaryOfStringToVariantValue();
-            }
-        }
-        return objects;
-    });
+    Task<Dictionary<string, Parts>> ObjectsAsync() => system.CallAsync(Service, "/", ObjectManager, "GetManagedObjects", Bus.ReadObjects);
 
     /// <summary>Null when it worked, else why not.</summary>
     public async Task<string?> SetOnAsync(bool on)
