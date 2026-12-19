@@ -98,6 +98,7 @@ sealed partial class IslandWindow : Window
             ApplyClipboard();
             ApplyNotifications();
             RefreshMeeting();
+            StartUpdates();
             _ = Remote.ListenAsync(Run, _stopListening.Token);
             DispatcherTimer.RunOnce(Report, TimeSpan.FromSeconds(1));
         };
@@ -125,6 +126,7 @@ sealed partial class IslandWindow : Window
             StopDaily();
             StopAlerts();
             StopCopies();
+            _updates.Dispose();
             _players.Dispose();
             _volume.Dispose();
             _x11.Dispose();
@@ -143,6 +145,7 @@ sealed partial class IslandWindow : Window
         WatchFolders(); // The first screenshot makes its folder.
         RefreshMeeting();
         EnterLists();
+        _updates.CheckIfDue(_s);
         if (_battery == before)
         {
             return;
@@ -266,7 +269,7 @@ sealed partial class IslandWindow : Window
             _settingsWindow.Activate();
             return;
         }
-        _settingsWindow = new SettingsWindow(_s, ApplySettings);
+        _settingsWindow = new SettingsWindow(_s, ApplySettings, _updates);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
     }

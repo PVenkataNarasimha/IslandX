@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Xml.Linq;
@@ -11,9 +10,6 @@ namespace IslandX.Services;
 
 /// <summary>A check, download or install that failed; the message is shown to the user.</summary>
 public sealed class UpdateException(string message) : Exception(message);
-
-/// <summary>Result of asking GitHub for releases. <see cref="PausedUntil"/> is set when GitHub's rate limit was hit.</summary>
-public sealed record UpdateCheck(List<ReleaseInfo>? Releases, string? Error, DateTimeOffset? PausedUntil);
 
 /// <summary>
 /// Talks to GitHub Releases over HTTPS and installs MSIX packages with Windows' own
@@ -34,65 +30,13 @@ public sealed class UpdateClient : IDisposable
             AutomaticDecompression = DecompressionMethods.All,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         };
-        _http = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(10) };
-        _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("IslandX-Updater", "1"));
+        _http = ReleaseFeed.NewClient(handler, TimeSpan.FromMinutes(10));
     }
 
     /// <summary>Overrides the release list URL (tests only: a local copy of GitHub's API). Must still be HTTPS or localhost.</summary>
     public string? ApiOverride { get; init; }
 
-    public async Task<UpdateCheck> CheckAsync(UpdateConfig config, CancellationToken cancel)
-    {
-        if (!config.IsValid)
-        {
-            return new(null, "The update source isn't configured.", null);
-        }
-        using var request = new HttpRequestMessage(HttpMethod.Get, ApiOverride ?? config.ReleasesApi);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-        try
-        {
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            cts.CancelAfter(TimeSpan.FromSeconds(30));
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token);
-            if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests && RateLimitReset(response) is { } reset)
-            {
-                return new(null, $"GitHub's limit for anonymous checks was reached. Checking again after {reset.ToLocalTime():t}.", reset);
-            }
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                return new(null, "No releases found. The repository may be private or have no releases yet.", null);
-            }
-            if (!response.IsSuccessStatusCode)
-            {
-                return new(null, $"GitHub answered {(int)response.StatusCode} {response.ReasonPhrase}.", null);
-            }
-            if (response.Content.Headers.ContentLength > 5_000_000)
-            {
-                return new(null, "GitHub's answer was unexpectedly large.", null);
-            }
-            string json = await response.Content.ReadAsStringAsync(cts.Token);
-            return new(Releases.Parse(json, allowLoopback: ApiOverride is not null), null, null);
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or IOException)
-        {
-            return new(null, e is TaskCanceledException ? "GitHub didn't answer in time." : $"Couldn't reach GitHub: {e.Message}", null);
-        }
-    }
-
-    static DateTimeOffset? RateLimitReset(HttpResponseMessage response)
-    {
-        if (response.Headers.RetryAfter?.Delta is { } delta)
-        {
-            return DateTimeOffset.UtcNow + delta;
-        }
-        if (response.Headers.TryGetValues("x-ratelimit-remaining", out var left) && left.FirstOrDefault() == "0"
-            && response.Headers.TryGetValues("x-ratelimit-reset", out var reset) && long.TryParse(reset.FirstOrDefault(), out long epoch))
-        {
-            return DateTimeOffset.FromUnixTimeSeconds(epoch);
-        }
-        return null;
-    }
+    public Task<UpdateCheck> CheckAsync(UpdateConfig config, CancellationToken cancel) => ReleaseFeed.CheckAsync(_http, config, ApiOverride, cancel);
 
     /// <summary>
     /// Downloads the release's package into <paramref name="folder"/> and verifies it: size,

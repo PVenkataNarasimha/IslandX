@@ -12,6 +12,11 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Where new versions are looked for, as in the Windows app. -->
+    <AssemblyMetadata Include="IslandXGitHubOwner" Value="$(IslandXGitHubOwner)" />
+    <AssemblyMetadata Include="IslandXGitHubRepo" Value="$(IslandXGitHubRepo)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />

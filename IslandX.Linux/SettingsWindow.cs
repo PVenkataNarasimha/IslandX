@@ -18,14 +18,21 @@ sealed class SettingsWindow : Window
     readonly List<(CheckBox Box, Func<IslandSettings, bool> Value)> _shared = [];
     readonly StackPanel _ignored = new() { Spacing = 6 };
     readonly StackPanel _shortcuts = new() { Spacing = 8 };
+    readonly UpdateWatcher _updates;
+    readonly TextBlock _updateStatus = new() { TextWrapping = TextWrapping.Wrap };
+    readonly StackPanel _updateButtons = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     bool _takingOver;
     IslandSettings _s;
     readonly Action<IslandSettings> _changed;
 
-    public SettingsWindow(IslandSettings current, Action<IslandSettings> changed)
+    public SettingsWindow(IslandSettings current, Action<IslandSettings> changed, UpdateWatcher updates)
     {
         _s = IslandJson.Clone(current);
         _changed = changed;
+        _updates = updates;
+        updates.Checked += ShowUpdate;
+        Closed += (_, _) => updates.Checked -= ShowUpdate;
+        ShowUpdate();
         Title = "IslandX Settings";
         Width = 520;
         Height = 640;
@@ -132,7 +139,14 @@ sealed class SettingsWindow : Window
                         _s.TemperatureUnit, v => _s.TemperatureUnit = v)),
                     Hint("From Open-Meteo, a free weather service. Only the city's name and place are sent."),
 
-                    Hint($"\nIslandX {typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3)} for Ubuntu. Settings and notes stay on this PC."),
+                    Heading("Updates"),
+                    Check("Look for a new version every six hours", _s.UpdatesAutoCheck, v => _s.UpdatesAutoCheck = v),
+                    Row("Versions", Choice([(UpdateChannel.Stable, "Finished versions"), (UpdateChannel.Preview, "Also previews (may have bugs)")], _s.UpdateChannel, v => _s.UpdateChannel = v)),
+                    _updateStatus,
+                    _updateButtons,
+                    Hint("IslandX asks GitHub, where it is published, and sends nothing about you. It never installs anything itself: download the new .deb and open it to install it."),
+
+                    Hint($"\nIslandX {Releases.Text(UpdateWatcher.Installed)} for Ubuntu. Settings and notes stay on this PC."),
                 },
             },
         };
@@ -154,6 +168,25 @@ sealed class SettingsWindow : Window
             box.IsChecked = value(_s);
         }
         _takingOver = false;
+    }
+
+    void ShowUpdate()
+    {
+        _updateStatus.Text = _updates.Status.Length > 0 ? _updates.Status : "Not checked since IslandX started.";
+        _updateButtons.Children.Clear();
+        _updateButtons.Children.Add(Button("Check now", () => _ = _updates.CheckAsync(_s.UpdateChannel)));
+        if (_updates.Available is { } release)
+        {
+            _updateButtons.Children.Add(Button($"Download {release.VersionText}", () => _updates.Download(release)));
+            _updateButtons.Children.Add(Button("What's new", () => _updates.OpenPage(release)));
+        }
+    }
+
+    static Button Button(string text, Action click)
+    {
+        var b = new Button { Content = text };
+        b.Click += (_, _) => click();
+        return b;
     }
 
     CheckBox Shared(string label, Func<IslandSettings, bool> value, Action<bool> set)
