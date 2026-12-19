@@ -281,19 +281,12 @@ public sealed class UpdateController : IDisposable
     /// </summary>
     string? TestFeed()
     {
-        try
+        string? feed = ReleaseFeed.TestFeed(_folder);
+        if (feed is not null)
         {
-            string path = Path.Combine(_folder, "update-test-feed.txt");
-            if (File.Exists(path) && Uri.TryCreate(File.ReadAllText(path).Trim(), UriKind.Absolute, out var uri) && uri.IsLoopback)
-            {
-                _log($"Updates read from a local test feed: {uri}");
-                return uri.ToString();
-            }
+            _log($"Updates read from a local test feed: {feed}");
         }
-        catch (IOException)
-        {
-        }
-        return null;
+        return feed;
     }
 
     UpdateState LoadState()

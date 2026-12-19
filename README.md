@@ -105,6 +105,11 @@ run commands such as `islandx open`, `islandx page.notes` or `islandx mic.mute`;
 
 Break reminders (rest your eyes, stretch) are opt-in, in Settings.
 
+When a new version is out, the island says so once (click it to see what's new) and Ubuntu's notification
+list keeps it. IslandX looks every six hours; Settings > Updates has Check now, a Download button for the
+new `.deb` and a switch to turn the checks off. It never installs anything itself: open the downloaded
+`.deb` (or `sudo apt install ./islandx_<version>_amd64.deb`) to update. Settings and notes are kept.
+
 1. Download `islandx_<version>_amd64.deb` from the [latest release](../../releases/latest) (from
    0.20.0 on), or build it: `packaging/linux/build-deb.sh`. The newest build of `main` is the
    `islandx-ubuntu-deb` artifact of its [CI run](../../actions/workflows/ci.yml) (GitHub asks you
@@ -116,8 +121,8 @@ Click the island to open it, press Esc or click elsewhere to close it, right-cli
 and Quit. Settings and notes are in `~/.local/share/IslandX`. Notifications and copies are kept in memory
 only, until IslandX closes; what you pin on the Clipboard page is saved there too, and copies that a
 password manager marks as secret are left out. Nothing leaves the PC, except that
-album pictures are downloaded from where the player says they are, and, once you type a city for the
-weather, its name and place go to Open-Meteo.
+album pictures are downloaded from where the player says they are, the update check asks GitHub for the
+list of releases, and, once you type a city for the weather, its name and place go to Open-Meteo.
 
 - Needs Ubuntu 22.04 or later on a 64-bit Intel or AMD PC. Tested on Ubuntu 26.04 with GNOME 50 on
   one screen at 100% scale; other versions, scales and several screens are not tested yet.

@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -35,6 +37,9 @@ public sealed record ReleaseInfo(
 
     /// <summary>The update package: IslandX-1.2.3.msix. Never the source code archive.</summary>
     public ReleaseAsset? Package => Assets.FirstOrDefault(a => a.Name.Equals($"IslandX-{VersionText}.msix", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The Ubuntu package: islandx_1.2.3_amd64.deb (from 0.20.0 on).</summary>
+    public ReleaseAsset? Deb => Assets.FirstOrDefault(a => a.Name.Equals($"islandx_{VersionText}_amd64.deb", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Its SHA-256 checksum file: IslandX-1.2.3.msix.sha256.</summary>
     public ReleaseAsset? Checksum => Assets.FirstOrDefault(a => a.Name.Equals($"IslandX-{VersionText}.msix.sha256", StringComparison.OrdinalIgnoreCase));
@@ -145,12 +150,14 @@ public static class Releases
     /// The update to offer: the highest version above the installed one that has a package
     /// of the right size. Stable never offers a pre-release. Never a lower version (no downgrades).
     /// </summary>
-    public static ReleaseInfo? Pick(IEnumerable<ReleaseInfo> releases, UpdateChannel channel, Version installed)
+    /// <param name="package">Which asset is the package: the Windows one when null.</param>
+    public static ReleaseInfo? Pick(IEnumerable<ReleaseInfo> releases, UpdateChannel channel, Version installed, Func<ReleaseInfo, ReleaseAsset?>? package = null)
     {
         var current = Normalize(installed);
+        package ??= r => r.Package;
         return releases
             .Where(r => channel == UpdateChannel.Preview || !r.Prerelease)
-            .Where(r => r.Version > current && r.Package is { Size: > 0 and <= MaxPackageBytes })
+            .Where(r => r.Version > current && package(r) is { Size: > 0 and <= MaxPackageBytes })
             .OrderByDescending(r => r.Version)
             .FirstOrDefault();
     }
@@ -165,6 +172,96 @@ public static class Releases
     static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
     static string Limit(string s, int max) => s.Length <= max ? s : s[..max];
+}
+
+/// <summary>Result of asking GitHub for releases. <see cref="PausedUntil"/> is set when GitHub's rate limit was hit.</summary>
+public sealed record UpdateCheck(List<ReleaseInfo>? Releases, string? Error, DateTimeOffset? PausedUntil);
+
+/// <summary>Asking GitHub for the release list: no account or token, and no personal data is sent.</summary>
+public static class ReleaseFeed
+{
+    /// <summary>A client for it, with a user agent that names no one.</summary>
+    public static HttpClient NewClient(HttpMessageHandler handler, TimeSpan timeout)
+    {
+        var http = new HttpClient(handler) { Timeout = timeout };
+        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("IslandX-Updater", "1"));
+        return http;
+    }
+
+    /// <param name="feed">A local test feed instead of GitHub (see <see cref="TestFeed"/>), or null.</param>
+    public static async Task<UpdateCheck> CheckAsync(HttpClient http, UpdateConfig config, string? feed, CancellationToken cancel)
+    {
+        if (!config.IsValid)
+        {
+            return new(null, "The update source isn't configured.", null);
+        }
+        using var request = new HttpRequestMessage(HttpMethod.Get, feed ?? config.ReleasesApi);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests && RateLimitReset(response) is { } reset)
+            {
+                return new(null, $"GitHub's limit for anonymous checks was reached. Checking again after {reset.ToLocalTime():t}.", reset);
+            }
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return new(null, "No releases found. The repository may be private or have no releases yet.", null);
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                return new(null, $"GitHub answered {(int)response.StatusCode} {response.ReasonPhrase}.", null);
+            }
+            if (response.Content.Headers.ContentLength > 5_000_000)
+            {
+                return new(null, "GitHub's answer was unexpectedly large.", null);
+            }
+            string json = await response.Content.ReadAsStringAsync(cts.Token);
+            return new(Releases.Parse(json, allowLoopback: feed is not null), null, null);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or IOException)
+        {
+            return new(null, e is TaskCanceledException ? "GitHub didn't answer in time." : $"Couldn't reach GitHub: {e.Message}", null);
+        }
+    }
+
+    static DateTimeOffset? RateLimitReset(HttpResponseMessage response)
+    {
+        if (response.Headers.RetryAfter?.Delta is { } delta)
+        {
+            return DateTimeOffset.UtcNow + delta;
+        }
+        if (response.Headers.TryGetValues("x-ratelimit-remaining", out var left) && left.FirstOrDefault() == "0"
+            && response.Headers.TryGetValues("x-ratelimit-reset", out var reset) && long.TryParse(reset.FirstOrDefault(), out long epoch))
+        {
+            return DateTimeOffset.FromUnixTimeSeconds(epoch);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// For testing the whole update path without publishing: a file "update-test-feed.txt" in the
+    /// settings folder naming a release list on this PC (http://127.0.0.1 or localhost only).
+    /// </summary>
+    public static string? TestFeed(string folder)
+    {
+        try
+        {
+            string path = Path.Combine(folder, "update-test-feed.txt");
+            if (File.Exists(path) && Uri.TryCreate(File.ReadAllText(path).Trim(), UriKind.Absolute, out var uri) && uri.IsLoopback)
+            {
+                return uri.ToString();
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // No test feed.
+        }
+        return null;
+    }
 }
 
 public sealed record UpdateHistoryEntry(DateTimeOffset At, string Version, string Result);
