@@ -5,10 +5,11 @@ using IslandX.Linux.Services;
 
 namespace IslandX.Linux;
 
-/// <summary>The day on the island: reminders from notes, breaks, water and the weather.</summary>
+/// <summary>The day on the island: reminders from notes, breaks, water, the weather and the morning briefing.</summary>
 partial class IslandWindow
 {
     static readonly string WaterPath = Path.Combine(SettingsStore.DefaultDirectory, "water.json");
+    static readonly string TodayPath = Path.Combine(SettingsStore.DefaultDirectory, "today.json");
 
     readonly BreakTracker _breaks = new();
     readonly WaterDay _water = SafeFile.Read<WaterDay>(WaterPath) ?? new();
@@ -63,7 +64,7 @@ partial class IslandWindow
             return;
         }
         Say(Icons.Bell, $"Reminder · {ClipboardHistory.Preview(text, 60)}", seconds: 20, click: () => OpenReminder(line));
-        _isReminder = true;
+        _isReminder = _face == Face.Message; // Not when the island is hidden: then the list of notifications has it.
         DesktopSettings.Ding();
         await _machine.Desktop.NotifyAsync("Reminder", text, () => OpenReminder(line));
     }
@@ -123,8 +124,10 @@ partial class IslandWindow
 
     void ShowWeather() => _dash.SetWeather(_s.WeatherEnabled ? _weather : null, _weatherError);
 
+    void RefreshWeather() => _ = RefreshWeatherAsync();
+
     /// <summary>Asks for the weather when it is on and older than half an hour, or for another city: when the dashboard opens.</summary>
-    async void RefreshWeather()
+    async Task RefreshWeatherAsync()
     {
         // Auto: by Ubuntu's region for measurements, which .NET doesn't read.
         var unit = _s.TemperatureUnit != TemperatureUnit.Auto ? _s.TemperatureUnit
@@ -159,6 +162,78 @@ partial class IslandWindow
         if (_s.WeatherCity != wanted.WeatherCity || (_s.TemperatureUnit != TemperatureUnit.Auto && _s.TemperatureUnit != unit))
         {
             RefreshWeather(); // Changed while it was loading.
+        }
+    }
+
+    // Morning briefing
+
+    readonly TodayLog _today = SafeFile.Read<TodayLog>(TodayPath) ?? new();
+    bool _briefingLoading;
+
+    /// <summary>At the start, and when the screen is unlocked.</summary>
+    void StartMorning()
+    {
+        _ = _machine.Desktop.WatchLockAsync(locked =>
+        {
+            if (!locked)
+            {
+                DispatcherTimer.RunOnce(ShowBriefingIfDue, TimeSpan.FromSeconds(1.5)); // Once the lock screen has gone.
+            }
+        });
+        DispatcherTimer.RunOnce(ShowBriefingIfDue, TimeSpan.FromSeconds(3));
+    }
+
+    bool CanBrief => !_hidden && _face is Face.Compact or Face.Message && !_isReminder;
+
+    /// <summary>The day ahead in one line, the first time the PC is used in the morning (opt-in): meetings and the weather.</summary>
+    async void ShowBriefingIfDue()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        if (!_s.MorningBriefing || _briefingLoading || !CanBrief || !MorningBriefing.IsDue(DateTime.Now, _today.For(today).BriefingShown))
+        {
+            return;
+        }
+        _briefingLoading = true;
+        try
+        {
+            if (await _machine.Desktop.IsLockedAsync())
+            {
+                return;
+            }
+            int? meetings = null;
+            DateTimeOffset? first = null;
+            if (_s.CalendarEnabled)
+            {
+                try
+                {
+                    var now = DateTimeOffset.Now;
+                    var events = await Calendar.GetAsync(new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue)), new DateTimeOffset(today.AddDays(1).ToDateTime(TimeOnly.MinValue)));
+                    var ahead = events.Where(e => !e.AllDay && e.Start.LocalDateTime.Date == now.LocalDateTime.Date && e.End > now).OrderBy(e => e.Start).ToList();
+                    (meetings, first) = (ahead.Count, ahead.FirstOrDefault()?.Start);
+                }
+                catch (InvalidOperationException)
+                {
+                    // The calendar can't be read now: meetings are left out.
+                }
+            }
+            if (_s.WeatherEnabled && _s.WeatherCity.Length > 0)
+            {
+                await Task.WhenAny(RefreshWeatherAsync(), Task.Delay(TimeSpan.FromSeconds(6))); // A slow network: without it.
+            }
+            // Only a fresh reading: last night's would mislead.
+            var weather = _s.WeatherEnabled && _weather is { } w && DateTimeOffset.Now - w.Updated < TimeSpan.FromHours(1) ? w : null;
+            string? text = MorningBriefing.Compose(meetings, first, weather?.Temperature, weather?.Description);
+            if (text is null || _today.For(today).BriefingShown || !CanBrief)
+            {
+                return; // Nothing to say, or the island is busy: the next unlock this morning tries again.
+            }
+            _today.BriefingShown = true;
+            SafeFile.Write(TodayPath, _today);
+            Say(Icons.Sun, $"Today · {text}", seconds: 10, click: meetings > 0 ? () => OpenPage(DashPage.Calendar) : null);
+        }
+        finally
+        {
+            _briefingLoading = false;
         }
     }
 

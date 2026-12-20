@@ -95,6 +95,41 @@ public static class Recorders
     }
 }
 
+/// <summary>Who uses a camera, from the programs that have its device open.</summary>
+public static class CameraUsers
+{
+    /// <summary>Opens cameras only to list them, or for another app.</summary>
+    static readonly HashSet<string> Helpers = ["wireplumber", "xdg-desktop-portal", "xdg-desktop-portal-gnome", "gst-plugin-scanner", "v4l_id", "udevadm", "systemd-udevd"];
+
+    /// <summary>
+    /// Null: nobody uses it. "": an app uses it through PipeWire, which doesn't say which. Otherwise the apps: "Firefox, Zoom".
+    /// </summary>
+    /// <param name="programs">The programs' names, as /proc/&lt;id&gt;/comm gives them.</param>
+    public static string? Name(IEnumerable<string> programs)
+    {
+        var names = programs.Select(p => p.Trim()).Where(p => p.Length > 0 && !Helpers.Contains(p)).ToList();
+        if (names.Count == 0)
+        {
+            return null;
+        }
+        var apps = names.Where(p => p != "pipewire").Select(Pretty).Distinct().Order(StringComparer.Ordinal).ToList();
+        return string.Join(", ", apps);
+    }
+
+    /// <summary>"firefox-bin" to "Firefox".</summary>
+    static string Pretty(string program)
+    {
+        foreach (string end in (string[])["-bin", ".bin", "-wrapped"])
+        {
+            if (program.EndsWith(end, StringComparison.Ordinal) && program.Length > end.Length)
+            {
+                program = program[..^end.Length];
+            }
+        }
+        return char.ToUpperInvariant(program[0]) + program[1..];
+    }
+}
+
 /// <summary>The text of a notification: apps may send it with a little HTML.</summary>
 public static partial class NotificationText
 {

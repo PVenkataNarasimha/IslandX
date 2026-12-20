@@ -65,6 +65,15 @@ sealed class DesktopSession(Bus bus)
     public async Task<bool> IsLockedAsync() =>
         await AskAsync("screen lock", () => bus.CallAsync("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", "org.gnome.ScreenSaver", "GetActive", static r => r.ReadBool())) ?? false;
 
+    /// <summary>Runs <paramref name="changed"/> when the screen is locked (true) or unlocked (false).</summary>
+    public async Task WatchLockAsync(Action<bool> changed) =>
+        await AskAsync("screen lock changes", async () =>
+        {
+            await bus.WatchAsync(new MatchRule { Type = MessageType.Signal, Interface = "org.gnome.ScreenSaver", Member = "ActiveChanged", Path = "/org/gnome/ScreenSaver" },
+                static r => r.ReadBool(), changed);
+            return true;
+        });
+
     /// <summary>Opens the file's folder with the file selected. It never runs the file.</summary>
     public async void ShowInFolder(string path)
     {

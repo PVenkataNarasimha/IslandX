@@ -89,7 +89,7 @@ sealed class NotesPage : UserControl
         var right = ui.Card(new DockPanel { Children = { _reminderBar, _tasksHost, footer, _editor } });
         right.Padding = new Thickness(8);
 
-        var add = ui.TextButton("New note", NewNote);
+        var add = ui.TextButton("New note", () => NewNote());
         add.HorizontalAlignment = HorizontalAlignment.Stretch;
         var remind = ui.IconButton(Icons.Bell, "New reminder", OpenForm, 32);
         remind.Margin = new Thickness(6, 0, 0, 0);
@@ -168,13 +168,19 @@ sealed class NotesPage : UserControl
 
     static string Title(Note n) => NoteSummary.Of(n.Text) is { Total: > 0 } s ? $"{s.Done}/{s.Total} {s.Title}" : NoteSummary.Of(n.Text).Title;
 
-    public void NewNote()
+    /// <summary>Opens a new note, or the empty one already there, starting with <paramref name="text"/>.</summary>
+    public void NewNote(string text = "")
     {
-        if (_note is not { Text: "" } && _notes.Add() is { } note)
+        if ((_note is { Text: "" } ? _note : _notes.Add()) is { } note)
         {
+            if (text.Length > 0)
+            {
+                _notes.Edit(note, text);
+            }
             Open(note);
+            _editor.CaretIndex = text.Length;
         }
-        _editor.Focus(); // Also when an empty one is already there (or the list is full).
+        _editor.Focus(); // Also when the list is full.
     }
 
     void Edited()

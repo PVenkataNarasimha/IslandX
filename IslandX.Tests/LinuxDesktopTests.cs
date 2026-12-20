@@ -142,3 +142,16 @@ public class LinuxDesktopTests
         Assert.Empty(Events("SUMMARY:Off", "STATUS:CANCELLED", "DTSTART:20261215T090000Z", "DTEND:20261215T100000Z"));
     }
 }
+
+public sealed class CameraUsersTests
+{
+    [Theory]
+    [InlineData(new string[0], null)]
+    [InlineData(new[] { "wireplumber" }, null)]                  // Only listing the cameras.
+    [InlineData(new[] { "pipewire" }, "")]                        // Some app, through PipeWire.
+    [InlineData(new[] { "firefox-bin", "pipewire" }, "Firefox")]
+    [InlineData(new[] { "zoom", "chrome", "chrome" }, "Chrome, Zoom")]
+    [InlineData(new[] { " cheese\n" }, "Cheese")]
+    public void Names_who_uses_the_camera(string[] programs, string? expected) =>
+        Assert.Equal(expected, CameraUsers.Name(programs));
+}

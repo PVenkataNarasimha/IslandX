@@ -33,6 +33,7 @@ partial class IslandWindow
     readonly bool _desktopAnimates = DesktopSettings.AnimationsEnabled();
     readonly Spring _w = new(), _h = new(), _r = new() { Damping = 1 };
     readonly Border _pill = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true };
+    readonly EdgeLightView _edge = new();
 
     Ui _ui = null!;
     CompactView _compact = null!;
@@ -86,6 +87,9 @@ partial class IslandWindow
             }
             content.Children.Add(layer.View);
         }
+        (_edge.Parent as Panel)?.Children.Remove(_edge);
+        content.Children.Add(_edge); // Over everything.
+        ApplyEdge();
         _pill.Child = content;
         _pill.Background = Gradient(t);
         _pill.BorderBrush = Ui.Brush(t.BorderColor);
@@ -266,9 +270,10 @@ partial class IslandWindow
     /// </summary>
     void Say(string icon, string text, double seconds = 2.5, double? level = null, Bitmap? picture = null, Action? click = null)
     {
-        if (_face is Face.Compact or Face.Message && !_isReminder)
+        if (_face is Face.Compact or Face.Message && !_isReminder && !_hidden)
         {
             _messageClick = click;
+            FlashEdge();
             if (click is not null)
             {
                 _hoverTimer.Stop(); // The small panel would cover it.
@@ -292,6 +297,7 @@ partial class IslandWindow
             _mouseOver = true;
             TakeMouse();
             _leaveTimer.Stop();
+            FlashEdge();
             if (_messageClick is not null)
             {
                 _messageTimer.Stop(); // It stays to be read or clicked.
@@ -343,6 +349,7 @@ partial class IslandWindow
 
     void OpenDashboard()
     {
+        SetHidden(false);
         Show(Face.Dashboard);
         if (TryGetPlatformHandle() is { } handle)
         {
@@ -410,6 +417,11 @@ partial class IslandWindow
         {
             return;
         }
+        if (_hidden)
+        {
+            _x11.SetInput(handle.Handle, 0, 0, 0, 0); // Clicks go through.
+            return;
+        }
         double k = RenderScaling;
         double w = _mouseOver ? Width : _w.Target, h = _mouseOver ? Height : _h.Target;
         _x11.SetInput(handle.Handle, (int)((Width - w) / 2 * k), 0, (int)Math.Ceiling(w * k), (int)Math.Ceiling(h * k));
@@ -435,8 +447,7 @@ partial class IslandWindow
     void Move()
     {
         SetTargets();
-        bool still = _s.Motion is MotionPreference.Off or MotionPreference.Reduced || (_s.Motion == MotionPreference.System && !_desktopAnimates);
-        if (still)
+        if (Still)
         {
             Snap();
         }
@@ -447,6 +458,15 @@ partial class IslandWindow
             RequestAnimationFrame(OnFrame);
         }
     }
+
+    /// <summary>The user or the desktop turned movement off.</summary>
+    bool Still => _s.Motion is MotionPreference.Off or MotionPreference.Reduced || (_s.Motion == MotionPreference.System && !_desktopAnimates);
+
+    // The edge light
+
+    void ApplyEdge() => _edge.Set(_s.EdgeLight && !_hidden && !Still, _s.EdgeLightStyle, _s.EdgeLightSpeed, _s.EdgeLightWhen == EdgeLightWhen.Always, _s.EdgeLightColor, _s.EdgeLightIntensity);
+
+    void FlashEdge() => _edge.Flash();
 
     void SetTargets()
     {
@@ -494,6 +514,7 @@ partial class IslandWindow
         _pill.Width = Math.Max(1, _w.Value);
         _pill.Height = Math.Max(1, _h.Value);
         _pill.CornerRadius = new CornerRadius(0, 0, _r.Value, _r.Value); // Grows out of the top edge.
+        _edge.Radius = _r.Value;
         foreach (var layer in _layers.Values)
         {
             // The old one is gone before the new one shows, so two texts never lie on each other.

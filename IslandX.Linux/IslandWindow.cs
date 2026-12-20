@@ -18,7 +18,8 @@ namespace IslandX.Linux;
 /// opens the dashboard. The window keeps one size, bigger than the open island; only the pill inside it grows.
 /// This part holds what happens; IslandWindow.Faces.cs how it looks and moves, IslandWindow.Daily.cs reminders,
 /// breaks, water and weather, IslandWindow.Alerts.cs the PC's devices, network and new files,
-/// IslandWindow.Live.cs calls, meetings and shortcuts, IslandWindow.Copies.cs the clipboard and notifications.
+/// IslandWindow.Live.cs calls, meetings and shortcuts, IslandWindow.Copies.cs the clipboard and notifications,
+/// IslandWindow.Tray.cs the icon in the top bar and hiding.
 /// </summary>
 sealed partial class IslandWindow : Window
 {
@@ -99,6 +100,9 @@ sealed partial class IslandWindow : Window
             ApplyNotifications();
             RefreshMeeting();
             StartUpdates();
+            StartTray();
+            StartMorning();
+            SelectedText.Watch();
             _ = Remote.ListenAsync(Run, _stopListening.Token);
             DispatcherTimer.RunOnce(Report, TimeSpan.FromSeconds(1));
         };
@@ -127,6 +131,7 @@ sealed partial class IslandWindow : Window
             StopAlerts();
             StopCopies();
             _updates.Dispose();
+            StopTray();
             _players.Dispose();
             _volume.Dispose();
             _x11.Dispose();
@@ -325,6 +330,7 @@ sealed partial class IslandWindow : Window
         RefreshMeeting();
         UpdateWatch();
         WatchFolders();
+        WatchCameras();
         RefreshWeather();
     }
 
