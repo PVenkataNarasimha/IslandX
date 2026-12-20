@@ -211,7 +211,8 @@ partial class IslandWindow
         {
             case "open" when _face == Face.Dashboard: Show(Face.Compact); break;
             case "open": OpenDashboard(); break;
-            case "capture": OpenPage(DashPage.Notes); _dash.NotesView.NewNote(); break;
+            case "capture": Capture(); break;
+            case "hide": SetHidden(!_hidden); break;
             case "media.playpause": _players.PlayPause(); break;
             case "media.next": _players.Next(); break;
             case "media.previous": _players.Previous(); break;
@@ -219,6 +220,14 @@ partial class IslandWindow
             case "water.add": AddWater(1); Say(Icons.Glass, $"Water · {_water.Today(DateOnly.FromDateTime(DateTime.Now))} of {_s.WaterGoal} glasses"); break;
             case "mic.mute": MuteMicrophone(); break;
         }
+    }
+
+    /// <summary>A new note, starting with the text selected in the app in front, if any.</summary>
+    async void Capture()
+    {
+        string selected = (await SelectedText.ReadAsync()).Trim();
+        OpenPage(DashPage.Notes);
+        _dash.NotesView.NewNote(selected.Length > 0 ? selected + "\n" : "");
     }
 
     async void MuteMicrophone()

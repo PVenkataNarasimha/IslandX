@@ -94,7 +94,7 @@ at login. The dashboard's pages:
 The closed island also tells you for a moment when the volume or screen brightness changes, the charger
 goes in or out, the battery is low or charged, the internet drops or comes back, a Bluetooth device
 connects, a browser finishes a download (click to show it in its folder) and a screenshot is saved to
-`Pictures/Screenshots` (click to open it). Each has its switch in Settings.
+`Pictures/Screenshots` (click to open it), and an app turns the camera on or off. Each has its switch in Settings.
 
 During a call (an app records from the microphone) it shows the app and how long the call has run; a click
 mutes or unmutes the microphone, and a right-click has Open. Before a meeting in your calendar it counts
@@ -102,8 +102,16 @@ down to it; a click opens the Calendar page.
 
 Keyboard shortcuts are in Settings, off until you pick keys. They are Ubuntu's own custom shortcuts, which
 run commands such as `islandx open`, `islandx page.notes` or `islandx mic.mute`; you can use these too.
+The new-note shortcut (`islandx capture`) starts the note with the text you selected in the app in
+front, if you selected it in the last two minutes.
 
-Break reminders (rest your eyes, stretch) are opt-in, in Settings.
+IslandX's icon in the top bar opens the island, hides it or shows it again, and has Settings and Quit
+(Ubuntu shows apps' icons there; on plain GNOME it needs the AppIndicator extension). A hidden island
+lets every click through; opening IslandX from the app list or a shortcut (`islandx hide`) shows it again.
+
+Opt-in, in Settings: break reminders (rest your eyes, stretch), the edge light (a light runs along the
+island's outline when something happens), and the morning briefing (the first time you
+use the PC in the morning: today's meetings and the weather).
 
 When a new version is out, the island says so once (click it to see what's new) and Ubuntu's notification
 list keeps it. IslandX looks every six hours; Settings > Updates has Check now, a Download button for the

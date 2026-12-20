@@ -41,6 +41,29 @@ partial class IslandWindow
         _ = _machine.StartAsync();
         SettleNetwork(); // The first reading is the starting point.
         WatchFolders();
+        _cameras.Changed += OnCamera;
+        WatchCameras();
+    }
+
+    // Cameras
+
+    readonly CameraWatch _cameras = new();
+
+    void WatchCameras()
+    {
+        if (_s.SensorActivity)
+        {
+            _cameras.Start(); // Once; it isn't stopped, only not listened to.
+        }
+    }
+
+    /// <summary>"Camera on · Firefox", and "Camera off" when no app uses one any more.</summary>
+    void OnCamera(string? users)
+    {
+        if (_s.SensorActivity)
+        {
+            Say(Icons.Camera, users is null ? "Camera off" : users.Length > 0 ? $"Camera on · {users}" : "Camera on", seconds: users is null ? 2 : 3);
+        }
     }
 
     void StopAlerts()

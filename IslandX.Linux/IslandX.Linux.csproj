@@ -26,4 +26,8 @@
     <PackageReference Include="Ical.Net" Version="5.2.4" />
     <ProjectReference Include="..\IslandX.Core\IslandX.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The icon in the top bar: the same as the app list's. -->
+    <EmbeddedResource Include="..\packaging\linux\islandx.png" LogicalName="islandx.png" />
+  </ItemGroup>
 </Project>

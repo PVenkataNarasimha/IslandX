@@ -75,6 +75,7 @@ sealed class SettingsWindow : Window
                     })),
                     Row("Motion", Choice([(MotionStyle.Calm, "Calm: slower, no bounce"), (MotionStyle.Smooth, "Smooth: quick, settles softly"), (MotionStyle.Bouncy, "Bouncy: springs past and back")],
                         _s.MotionStyle, v => _s.MotionStyle = v)),
+                    Check("Edge light: a light runs along the island's outline when something happens", _s.EdgeLight, v => _s.EdgeLight = v),
 
                     Heading("Music"),
                     Check("Show what's playing", _s.MusicEnabled, v => _s.MusicEnabled = v),
@@ -92,6 +93,7 @@ sealed class SettingsWindow : Window
                     Check("A Bluetooth device connects or disconnects", _s.BluetoothActivity, v => _s.BluetoothActivity = v),
                     Check("A browser finishes a download", _s.DownloadActivity, v => _s.DownloadActivity = v),
                     Check("A screenshot is saved", _s.ScreenshotActivity, v => _s.ScreenshotActivity = v),
+                    Check("An app turns the camera on or off", _s.SensorActivity, v => _s.SensorActivity = v),
 
                     Check("How long a call runs (an app uses the microphone); a click on it mutes", _s.CallTimer, v => _s.CallTimer = v),
                     Check("Something is copied", _s.CopiedActivity, v => _s.CopiedActivity = v),
@@ -112,6 +114,8 @@ sealed class SettingsWindow : Window
                     Shared("Show the calendars of Ubuntu's own Calendar app", s => s.CalendarEnabled, v => _s.CalendarEnabled = v),
                     Check("Count down to the next meeting on the closed island", _s.CalendarReminders, v => _s.CalendarReminders = v),
                     Row("Minutes before", Number(_s.CalendarReminderMinutes, 1, 120, v => _s.CalendarReminderMinutes = v)),
+                    Check("Morning briefing: the day's meetings and the weather, the first time I use the PC in the morning", _s.MorningBriefing, v => _s.MorningBriefing = v),
+                    Hint("Meetings when the calendar is on, the weather when it is on. Once a day, before noon."),
 
                     Heading("Clipboard"),
                     Shared("Keep what I copy on the Clipboard page", s => s.ClipboardHistoryEnabled, v => _s.ClipboardHistoryEnabled = v),

@@ -207,6 +207,7 @@ static class Icons
     public const string Plane = "M21,15.5 V13.5 L13.5,8.8 V4 A1.5,1.5 0 0 0 10.5,4 V8.8 L3,13.5 V15.5 L10.5,13.2 V18 L8.5,19.6 V21 L12,20 L15.5,21 V19.6 L13.5,18 V13.2 Z";
     public const string Microphone = "M12,2.5 A3,3 0 0 0 9,5.5 V11.5 A3,3 0 0 0 15,11.5 V5.5 A3,3 0 0 0 12,2.5 Z M5.5,11 H7.3 A4.7,4.7 0 0 0 16.7,11 H18.5 A6.5,6.5 0 0 1 13,17.4 V21 H11 V17.4 A6.5,6.5 0 0 1 5.5,11 Z";
     public const string MicrophoneOff = Microphone + " M4.2,3 L21,19.8 L19.8,21 L3,4.2 Z";
+    public const string Camera = "M2.5,7 H15.5 V17 H2.5 Z M16.5,10.5 L21.5,7.5 V16.5 L16.5,13.5 Z";
     public const string Download = "M11,3 H13 V11.5 H17 L12,17 L7,11.5 H11 Z M5,19 H19 V21 H5 Z";
     public const string Picture = "M3,5 H21 V19 H3 Z M5,17 H19 L14.5,10.5 L11,15 L8.8,12.6 Z M8,7.4 A1.6,1.6 0 1 0 8.01,7.4 Z";
     public const string Warning = "M12,3 L22.5,21 H1.5 Z M11,9.5 H13 V15.5 H11 Z M11,17 H13 V19 H11 Z";
