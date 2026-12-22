@@ -81,10 +81,16 @@ the time or the playing song, a hover panel, and a dashboard. All themes and mot
 at login. The dashboard's pages:
 
 - **Home** and **Music**: the time, weather, battery and volume; the playing song with its controls.
-- **Controls**: switches for Wi-Fi, Bluetooth and airplane mode, screen brightness, microphone, power
-  mode, and the Wi-Fi networks and paired Bluetooth devices to connect to. A network that needs a new
-  password opens Ubuntu's own settings. What your PC doesn't have isn't shown.
+- **Controls**: switches for Wi-Fi, Bluetooth, airplane mode and Night Light, screen brightness, microphone,
+  power mode, and the Wi-Fi networks and paired Bluetooth devices to connect to. A network that needs a new
+  password opens Ubuntu's own settings. The Display tab has the screen's refresh rates and, with a second
+  screen, Extend, Mirror, Built-in only and External only (as Windows' Win+P). What your PC doesn't have
+  isn't shown.
 - **Focus**: the focus timer, and the glasses of water you drank today.
+- **Screen time** (needs IslandX's GNOME extension, below): today's total against yesterday, the apps that
+  were in front longest, the hours of the day and the last seven days. Apps and websites you list as
+  distracting get a nudge when they come to the front during a focus round, and can share a daily limit;
+  screen time itself can have one too. A daily summary (and on Sundays the week) is opt-in.
 - **Notes**: `[ ]` lines are checkboxes, and a line such as `remind 3pm call Ravi` (or the bell button)
   reminds you on the island, with a sound, and stays in GNOME's notification list. Click it to open its
   note with Snooze and Done. It writes reminders the same way as on Windows.
@@ -100,7 +106,8 @@ at login. The dashboard's pages:
 The closed island also tells you for a moment when the volume or screen brightness changes, the charger
 goes in or out, the battery is low or charged, the internet drops or comes back, a Bluetooth device
 connects, a browser finishes a download (click to show it in its folder) and a screenshot is saved to
-`Pictures/Screenshots` (click to open it), and an app turns the camera on or off. Each has its switch in Settings.
+`Pictures/Screenshots` (click to open it), an app turns the camera on or off, and (opt-in) Caps Lock or Num
+Lock is pressed. Each has its switch in Settings. When the charger goes in, the battery bar fills up.
 
 During a call (an app records from the microphone) it shows the app and how long the call has run; a click
 mutes or unmutes the microphone, and a right-click has Open. Before a meeting in your calendar it counts
@@ -116,8 +123,10 @@ IslandX's icon in the top bar opens the island, hides it or shows it again, and 
 lets every click through; opening IslandX from the app list or a shortcut (`islandx hide`) shows it again.
 
 Opt-in, in Settings: break reminders (rest your eyes, stretch), the edge light (a light runs along the
-island's outline when something happens), and the morning briefing (the first time you
-use the PC in the morning: today's meetings and the weather).
+island's outline when something happens), the morning briefing (the first time you
+use the PC in the morning: today's meetings and the weather), fading the closed island when nothing is on
+it, dragging it along the top of the screen, hiding it while apps you list are in front (a game, say), and
+your own message, shown from Settings, the top bar's icon or a shortcut (`islandx message.flash`).
 
 Scrolling over the island changes the volume, and a sideways swipe (a touchpad or a tilt wheel) skips the song.
 In the dashboard, Ctrl+1 to Ctrl+9 and the arrow keys move between pages. The theme can follow Ubuntu's
@@ -155,7 +164,16 @@ list of releases, and, once you type a city for the weather, its name and place 
 - Brightness is for the built-in screen only. Wi-Fi needs NetworkManager and power modes need
   power-profiles-daemon; Ubuntu's desktop has both. The switches are tested with stand-ins for this
   hardware, not yet on a real laptop.
-- Not there yet: camera alerts, screen time, and updating itself (install the new `.deb` instead).
+- Screen time, the focus nudge, the daily limits and hiding the island for an app need IslandX's small
+  GNOME extension (GNOME 45 or later, so Ubuntu 23.10 or later): on Wayland only the desktop knows which app
+  is in front. The `.deb` installs it; the Screen time page or Settings turns it on, and it starts at your
+  next login. It tells IslandX the app in front, and window titles only while distracting websites are
+  listed (to tell them apart). Screen time stays on this PC, in `screentime.json`, as on Windows.
+- Night Light and the Display tab need GNOME. Extend, Mirror and the one-screen choices are not tested with
+  a second screen yet.
+- The music bars move while a song plays but don't follow its sound: that would mean recording what the
+  speakers play, and Ubuntu would show that something is recording.
+- Not there yet: updating itself (install the new `.deb` instead).
 
 ## Build
 

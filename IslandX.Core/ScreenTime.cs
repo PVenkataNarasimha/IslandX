@@ -181,9 +181,12 @@ public static class SiteMatch
     /// The listed site the window shows, or null: the window must be a browser's, and its title must
     /// contain the site's name as a word ("youtube" matches "Cats - YouTube" but not "MyYouTuber").
     /// </summary>
-    public static string? Find(string process, string title, IEnumerable<string> sites)
+    public static string? Find(string process, string title, IEnumerable<string> sites) => IsBrowser(process) ? InTitle(title, sites) : null;
+
+    /// <summary>The listed site whose name is a word of a browser window's title, or null.</summary>
+    public static string? InTitle(string title, IEnumerable<string> sites)
     {
-        if (!IsBrowser(process) || string.IsNullOrWhiteSpace(title))
+        if (string.IsNullOrWhiteSpace(title))
         {
             return null;
         }

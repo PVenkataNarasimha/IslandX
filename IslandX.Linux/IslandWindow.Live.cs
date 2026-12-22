@@ -219,7 +219,21 @@ partial class IslandWindow
             case "focus.toggle": ChangeFocus(ToggleFocus); Say(Icons.Timer, _focus.IsRunning ? "Focus timer started" : "Focus timer paused"); break;
             case "water.add": AddWater(1); Say(Icons.Glass, $"Water · {_water.Today(DateOnly.FromDateTime(DateTime.Now))} of {_s.WaterGoal} glasses"); break;
             case "mic.mute": MuteMicrophone(); break;
+            case "message.flash": FlashMessage(); break;
         }
+    }
+
+    /// <summary>The user's own message (Settings > Your message), in its colour; it can stay until the island is hovered or clicked.</summary>
+    void FlashMessage()
+    {
+        string text = _s.MessageText.Trim();
+        if (text.Length == 0)
+        {
+            Say(Icons.Pencil, "Type your message in Settings first", seconds: 3);
+            return;
+        }
+        Show(Face.Compact); // Over an open island too: it was asked for.
+        Say(Icons.Bell, text, _s.MessageUntilTaken ? TimeSpan.FromDays(1).TotalSeconds : _s.MessageSeconds, click: _s.MessageUntilTaken ? () => { } : null, color: _s.MessageColor);
     }
 
     /// <summary>A new note, starting with the text selected in the app in front, if any.</summary>
