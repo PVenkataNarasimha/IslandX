@@ -224,6 +224,8 @@ static class Icons
     public const string Search = "M10.5,3 A7.5,7.5 0 1 0 10.51,3 Z M10.5,5.2 A5.3,5.3 0 1 1 10.49,5.2 Z M15.2,16.8 L16.8,15.2 L21.6,20 L20,21.6 Z";
     public const string Apps = "M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z";
     public new const string Equals = "M4,8 H20 V10.5 H4 Z M4,13.5 H20 V16 H4 Z";
+    public const string Hourglass = "M6,2.5 H18 V4.5 H17 V7 L13.6,12 L17,17 V19.5 H18 V21.5 H6 V19.5 H7 V17 L10.4,12 L7,7 V4.5 H6 Z M9,4.5 V6.4 L12,10.8 L15,6.4 V4.5 Z M12,13.2 L9,17.6 V19.5 H15 V17.6 Z";
+    public const string Lock = "M7,10 V7.5 A5,5 0 0 1 17,7.5 V10 H19 V21 H5 V10 Z M9,10 H15 V7.5 A3,3 0 0 0 9,7.5 Z";
     public const string Reset = "M12,5 V1.5 L7,6 L12,10.5 V7 A5.5,5.5 0 1 1 6.5,12.5 H4.5 A7.5,7.5 0 1 0 12,5 Z";
 }
 

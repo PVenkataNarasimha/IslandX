@@ -89,7 +89,7 @@ static class DesktopSettings
     public static void GiveBannersBack() { }
 
     /// <summary>False when the user turned movement off (System Settings > Accessibility > Display > Reduce motion).</summary>
-    public static bool AnimationsEnabled() => !ObjC.Is(ObjC.Call(ObjC.Class("NSWorkspace"), "sharedWorkspace"), "accessibilityDisplayShouldReduceMotion");
+    public static bool AnimationsEnabled() => !ObjC.Is(Workspace.Shared, "accessibilityDisplayShouldReduceMotion");
 
     public static void Ding() => Command.Open("/usr/bin/afplay", "/System/Library/Sounds/Glass.aiff");
 }
@@ -160,45 +160,13 @@ static class ClipboardWatch
 }
 
 /// <summary>The text selected in the app in front, for a new note. Only when the user lets IslandX under Accessibility.</summary>
-static partial class SelectedText
+static class SelectedText
 {
     public const int MaxLength = 10_000;
 
     public static void Watch() { }
 
-    /// <summary>"" when nothing is selected, or macOS doesn't let IslandX see it.</summary>
-    public static Task<string> ReadAsync() => Task.Run(() =>
-    {
-        if (AXIsProcessTrusted() == 0)
-        {
-            return "";
-        }
-        using var pool = new ObjC.Pool();
-        nint all = AXUIElementCreateSystemWide(), focused = 0, text = 0;
-        try
-        {
-            return AXUIElementCopyAttributeValue(all, ObjC.String("AXFocusedUIElement"), out focused) == 0
-                && AXUIElementCopyAttributeValue(focused, ObjC.String("AXSelectedText"), out text) == 0
-                && ObjC.Text(text) is var selected ? selected[..Math.Min(selected.Length, MaxLength)] : "";
-        }
-        finally
-        {
-            CF.Release(text);
-            CF.Release(focused);
-            CF.Release(all);
-        }
-    });
-
-    const string Library = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
-
-    [LibraryImport(Library)]
-    private static partial byte AXIsProcessTrusted();
-
-    [LibraryImport(Library)]
-    private static partial nint AXUIElementCreateSystemWide();
-
-    [LibraryImport(Library)]
-    private static partial int AXUIElementCopyAttributeValue(nint element, nint name, out nint value);
+    public static Task<string> ReadAsync() => Task.Run(() => Accessibility.SelectedText() is var text ? text[..Math.Min(text.Length, MaxLength)] : "");
 }
 
 /// <summary>macOS has no way to see other apps' notifications: the page for them isn't shown.</summary>

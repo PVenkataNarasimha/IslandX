@@ -10,7 +10,7 @@ using IslandX.Linux.Services;
 
 namespace IslandX.Linux;
 
-enum DashPage { Home, Controls, Music, Focus, Notes, Calendar, Notifications, Clipboard, Weather, Units, System, Search }
+enum DashPage { Home, Controls, Music, Focus, ScreenTime, Notes, Calendar, Notifications, Clipboard, Weather, Units, System, Search }
 
 /// <summary>What opens when the island is clicked: a row of pages, with Home (clock, music, volume) first.</summary>
 sealed class Dashboard : UserControl
@@ -29,6 +29,7 @@ sealed class Dashboard : UserControl
 
     public ControlsPage ControlsView { get; }
     public FocusPage FocusView { get; }
+    public ScreenTimePage ScreenTimeView { get; }
     public NotesPage NotesView { get; }
     public CalendarPage CalendarView { get; }
     public NotificationsPage NotificationsView { get; }
@@ -70,6 +71,7 @@ sealed class Dashboard : UserControl
         _music = new MusicCard(ui, players, 190);
         ControlsView = new ControlsPage(ui, machine, openSettings);
         FocusView = new FocusPage(ui);
+        ScreenTimeView = new ScreenTimePage(ui);
         NotesView = new NotesPage(ui, notes);
         CalendarView = new CalendarPage(ui, () => change(s => s.CalendarEnabled = true));
         NotificationsView = new NotificationsPage(ui, () => change(s => s.NotificationsEnabled = true));
@@ -80,11 +82,11 @@ sealed class Dashboard : UserControl
         SearchView = new SearchPage(ui);
 
         // Header
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
         var pages = new Panel();
         foreach (var (page, icon, view) in new (DashPage, string, Control)[]
         {
-            (DashPage.Home, Icons.Home, home), (DashPage.Controls, Icons.Toggle, ControlsView), (DashPage.Music, Icons.Note, ui.Card(_music)), (DashPage.Focus, Icons.Timer, FocusView),
+            (DashPage.Home, Icons.Home, home), (DashPage.Controls, Icons.Toggle, ControlsView), (DashPage.Music, Icons.Note, ui.Card(_music)), (DashPage.Focus, Icons.Timer, FocusView), (DashPage.ScreenTime, Icons.Hourglass, ScreenTimeView),
             (DashPage.Notes, Icons.Pencil, NotesView), (DashPage.Calendar, Icons.Calendar, CalendarView), (DashPage.Notifications, Icons.Bell, NotificationsView),
             (DashPage.Clipboard, Icons.Clipboard, ClipboardView), (DashPage.Weather, Icons.SunCloud, WeatherView), (DashPage.Units, Icons.Swap, _units), (DashPage.System, Icons.Chart, SystemView), (DashPage.Search, Icons.Search, SearchView),
         })
@@ -174,11 +176,11 @@ sealed class Dashboard : UserControl
             if (open)
             {
                 var name = _ui.Label(13, _ui.Back, FontWeight.Medium);
-                name.Text = p.ToString();
+                name.Text = p == DashPage.ScreenTime ? "Screen time" : p.ToString();
                 shown = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Margin = new Thickness(12, 0), Children = { shown, name } };
             }
             tab.Content = shown;
-            tab.Width = open ? double.NaN : 34;
+            tab.Width = open ? double.NaN : 31; // All of them and the longest name just fit.
         }
         switch (page)
         {

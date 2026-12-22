@@ -27,6 +27,12 @@ static partial class Os
     /// <summary>Spotify and Music tell what they play; web browsers don't.</summary>
     public static bool FollowsBrowsers => false;
 
+    /// <summary>macOS tells which app is in front; nothing to set up.</summary>
+    public static bool TellsFrontApp => true;
+
+    /// <summary>What Settings adds about telling websites apart.</summary>
+    public const string TitlesHint = " For websites, allow IslandX in System Settings > Privacy & Security > Accessibility.";
+
     /// <summary>For the line in the log.</summary>
     public static string Desktop => $"macOS {Environment.OSVersion.Version} ({RuntimeInformation.ProcessArchitecture})";
 

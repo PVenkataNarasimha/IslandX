@@ -64,6 +64,7 @@ partial class IslandWindow
         {
             page = _dash.Page;
             _dash.ControlsView.Leave();
+            _compact.Animate(false); // Its bars would go on moving, unseen.
         }
         var t = _s.Theme;
         _ui = new Ui(t);
@@ -120,6 +121,7 @@ partial class IslandWindow
         ShowCalendar();
         ShowClips();
         ShowNotifications();
+        ShowScreenTime();
         _dash.SetVolume(_volume.Level, _volume.Muted);
         SetTargets();
         Snap();
@@ -227,6 +229,7 @@ partial class IslandWindow
         string? hex = _s.MusicArtColors && Music is not null ? _players.ArtHex : null;
         var color = _ui.SongColor(hex);
         _compact.SetMusic(Music, art, color);
+        AnimateBars();
         _previewMusic.Show(Music, art, color);
         _previewMusic.IsVisible = Music is not null;
         _previewClock.IsVisible = Music is null;
@@ -278,7 +281,8 @@ partial class IslandWindow
     /// A message for a moment, unless the island is open: then it would cover what the user is doing.
     /// One with a <paramref name="click"/> stays while the mouse is on it.
     /// </summary>
-    void Say(string icon, string text, double seconds = 2.5, double? level = null, Bitmap? picture = null, Action? click = null)
+    /// <param name="color">The text's colour, made readable on the theme; else the theme's.</param>
+    void Say(string icon, string text, double seconds = 2.5, double? level = null, Bitmap? picture = null, Action? click = null, string? color = null)
     {
         if (_face is Face.Compact or Face.Message && !_isReminder && !_hidden)
         {
@@ -288,7 +292,7 @@ partial class IslandWindow
             {
                 _hoverTimer.Stop(); // The small panel would cover it.
             }
-            _message.Show(icon, text, level, picture);
+            _message.Show(icon, text, level, picture, color);
             if (_face == Face.Message)
             {
                 Move(); // To the new text's width.
@@ -307,6 +311,7 @@ partial class IslandWindow
         {
             _mouseOver = true;
             TakeMouse();
+            UpdatePresence();
             _leaveTimer.Stop();
             FlashEdge();
             if (_messageClick is not null)
@@ -322,6 +327,7 @@ partial class IslandWindow
         {
             _mouseOver = false;
             TakeMouse();
+            UpdatePresence();
             _hoverTimer.Stop();
             if (_messageClick is not null)
             {
@@ -334,28 +340,43 @@ partial class IslandWindow
         };
         _pill.PointerPressed += (_, e) =>
         {
-            if (_face == Face.Dashboard || !e.GetCurrentPoint(_pill).Properties.IsLeftButtonPressed)
+            if (_face == Face.Dashboard || !e.GetCurrentPoint(_pill).Properties.IsLeftButtonPressed || StartDrag(e))
             {
                 return;
             }
-            if (_messageClick is { } click)
+            Click();
+        };
+        _pill.PointerMoved += (_, e) => OnDragMove(e);
+        _pill.PointerReleased += (_, _) =>
+        {
+            if (_pressedAt is not null && !EndDrag())
             {
-                Show(Face.Compact); // Done with it.
-                click();
-            }
-            else if (_calls.Any)
-            {
-                MuteCall();
-            }
-            else if (_meeting is not null)
-            {
-                OpenPage(DashPage.Calendar);
-            }
-            else
-            {
-                OpenDashboard();
+                Click();
             }
         };
+        _pill.PointerCaptureLost += (_, _) => EndDrag();
+    }
+
+    /// <summary>A click on the closed island or its message.</summary>
+    void Click()
+    {
+        if (_messageClick is { } click)
+        {
+            Show(Face.Compact); // Done with it.
+            click();
+        }
+        else if (_calls.Any)
+        {
+            MuteCall();
+        }
+        else if (_meeting is not null)
+        {
+            OpenPage(DashPage.Calendar);
+        }
+        else
+        {
+            OpenDashboard();
+        }
     }
 
     public void OpenDashboard()
@@ -402,8 +423,13 @@ partial class IslandWindow
         EnterLists();
         TickMusic();
         UpdateSecondTimer();
+        UpdatePresence();
+        AnimateBars();
         Move();
     }
+
+    /// <summary>The music bars move only while they can be seen and a song plays.</summary>
+    void AnimateBars() => _compact.Animate(_s.MusicWaveform && !Still && !_hidden && _face == Face.Compact && Music?.IsPlaying == true);
 
     /// <summary>The pages that say how long ago something was, or read it anew.</summary>
     void EnterLists()
@@ -420,6 +446,10 @@ partial class IslandWindow
         else if (IsOpen(DashPage.Clipboard))
         {
             ShowClips();
+        }
+        else if (IsOpen(DashPage.ScreenTime))
+        {
+            ReadFrontState(); // The extension may have started since.
         }
     }
 
@@ -439,15 +469,19 @@ partial class IslandWindow
         _native.SetInput(new Rect((Width - w) / 2, 0, w, h));
     }
 
-    /// <summary>Top centre of the main screen, below the desktop's own bar.</summary>
+    /// <summary>Top centre of the main screen (or where it was dragged to), below the desktop's own bar.</summary>
     void Place()
     {
         if ((Screens.Primary ?? Screens.All.FirstOrDefault()) is not { } screen)
         {
             return;
         }
-        int width = (int)Math.Round(Width * Os.PlacingScale(this, screen));
-        var place = new PixelPoint(screen.Bounds.X + (screen.Bounds.Width - width) / 2, screen.WorkingArea.Y);
+        double k = _placing = Os.PlacingScale(this, screen);
+        int width = (int)Math.Round(Width * k);
+        // Moved along the top by dragging; never so far that the closed island leaves the screen.
+        int room = Math.Max(0, (int)((screen.Bounds.Width - _compact.NeededWidth * k) / 2));
+        int offset = _s.AllowDrag ? Math.Clamp((int)Math.Round(_s.OffsetX * k), -room, room) : 0;
+        var place = new PixelPoint(screen.Bounds.X + (screen.Bounds.Width - width) / 2 + offset, screen.WorkingArea.Y);
         if (place != Position)
         {
             Position = place;

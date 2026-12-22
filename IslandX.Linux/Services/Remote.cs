@@ -12,7 +12,7 @@ static class IslandActions
         new("open", "Open or close the island", "Island"),
         new("capture", "New note, with the selected text", "Island"),
         new("hide", "Hide or show the island", "Island"),
-        .. Shortcuts.All.Where(a => a.Id is not ("page.screentime" or "message.flash"))
+        .. Shortcuts.All.Where(a => Os.ReadsNotifications || a.Id != "page.notifications")
             .Select(a => a.Id.StartsWith(Shortcuts.PagePrefix, StringComparison.Ordinal) ? a with { Name = $"{a.Name} page" } : a),
     ];
 }

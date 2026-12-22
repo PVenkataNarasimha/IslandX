@@ -29,6 +29,10 @@ chmod 755 "$pkg/usr/lib/islandx/islandx"
 ln -s ../lib/islandx/islandx "$pkg/usr/bin/islandx"
 install -D -m 644 "$here/islandx.desktop" "$pkg/usr/share/applications/islandx.desktop"
 install -D -m 644 "$here/islandx.png" "$pkg/usr/share/icons/hicolor/256x256/apps/islandx.png"
+# The GNOME extension that tells IslandX the app in front, for everyone; each user turns it on in Settings.
+for f in "$here"/gnome-extension/front-app@islandx/*; do
+    install -D -m 644 "$f" "$pkg/usr/share/gnome-shell/extensions/front-app@islandx/$(basename "$f")"
+done
 
 cat > "$pkg/DEBIAN/control" <<CONTROL
 Package: islandx
@@ -45,8 +49,8 @@ Description: Dynamic island for the Ubuntu desktop
  A small island at the top of the screen with the time and the music that is
  playing. It opens on hover or click: music controls, volume, Wi-Fi, Bluetooth,
  brightness and power mode, a focus timer, notes with reminders, calendar,
- notifications, clipboard history, weather, a unit converter and a system
- monitor.
+ notifications, clipboard history, weather, a unit converter, a system
+ monitor and screen time.
 CONTROL
 
 mkdir -p "$root/artifacts"

@@ -27,7 +27,10 @@ sealed class SettingsWindow : Window
     IslandSettings _s;
     readonly Action<IslandSettings> _changed;
 
-    public SettingsWindow(IslandSettings current, Action<IslandSettings> changed, UpdateWatcher updates)
+    /// <param name="flash">Shows the user's message on the island now.</param>
+    /// <param name="setUpScreenTime">Turns on IslandX's GNOME extension, which tells the app in front.</param>
+    /// <param name="clearScreenTime">Forgets today's and the week's screen time.</param>
+    public SettingsWindow(IslandSettings current, Action<IslandSettings> changed, UpdateWatcher updates, Action flash, Action setUpScreenTime, Action clearScreenTime)
     {
         _s = IslandJson.Clone(current);
         _changed = changed;
@@ -85,16 +88,25 @@ sealed class SettingsWindow : Window
                         _s.MotionStyle, v => _s.MotionStyle = v)),
                     Check("Edge light: a light runs along the island's outline when something happens", _s.EdgeLight, v => _s.EdgeLight = v),
                     Check("Scroll over the island to change the volume; swipe sideways on it to skip songs", _s.IslandScroll, v => _s.IslandScroll = v),
+                    Check("Fade the closed island when nothing is on it", _s.AutoHide, v => _s.AutoHide = v),
+                    Row("Fade after (seconds)", Number(_s.AutoHideDelaySeconds, 1, 600, v => _s.AutoHideDelaySeconds = v, step: 1)),
+                    Row("Faded to (%)", Number(_s.AutoHideOpacity, 5, 100, v => _s.AutoHideOpacity = v)),
+                    Check("Drag the closed island to move it along the top of the screen", _s.AllowDrag, v => _s.AllowDrag = v),
+                    Row("Hide it while in front", List(_s.ExcludedApps, "steam, vlc", v => _s.ExcludedApps = v)),
+                    Hint("Apps (a game, a video player) that hide the island while they are in front. Full-screen apps cover it anyway." + (Os.TellsFrontApp ? "" : " Needs the GNOME extension (Screen time, below).")),
 
                     Heading("Music"),
                     Check("Show what's playing", _s.MusicEnabled, v => _s.MusicEnabled = v),
                     Check("Open the island for a moment when a new song starts", _s.MusicShowOnTrackChange, v => _s.MusicShowOnTrackChange = v),
                     Check("Take colours from the album picture", _s.MusicArtColors, v => _s.MusicArtColors = v),
+                    Check("Move the bars while a song plays", _s.MusicWaveform, v => _s.MusicWaveform = v),
+                    Hint("They move with the song, not with its sound: following the sound would mean recording what the speakers play."),
                     When(Os.FollowsBrowsers, Check("Also from web browsers", _s.MusicFromBrowsers, v => _s.MusicFromBrowsers = v)),
 
                     Heading("Messages on the island"),
                     Check("Volume changes", _s.VolumeActivity, v => _s.VolumeActivity = v),
                     Check("Charging and low battery", _s.BatteryActivities, v => _s.BatteryActivities = v),
+                    Check("The battery bar fills up when the charger is plugged in", _s.ChargingAnimation, v => _s.ChargingAnimation = v),
                     Check("The battery is charged", _s.ChargedActivity, v => _s.ChargedActivity = v),
                     Row("Charged at (%)", Number(_s.ChargedPercent, 50, 100, v => _s.ChargedPercent = v)),
                     When(Os.TellsDevices, Check("Screen brightness changes", _s.BrightnessActivity, v => _s.BrightnessActivity = v)),
@@ -106,6 +118,15 @@ sealed class SettingsWindow : Window
 
                     Check("How long a call runs (an app uses the microphone); a click on it mutes", _s.CallTimer, v => _s.CallTimer = v),
                     Check("Something is copied", _s.CopiedActivity, v => _s.CopiedActivity = v),
+                    Check("Caps Lock or Num Lock is pressed", _s.LockKeysActivity, v => _s.LockKeysActivity = v),
+
+                    Heading("Your message"),
+                    Row("Message", Text(_s.MessageText, "Shown when you ask for it", v => _s.MessageText = v, IslandText.MessageMaxLength)),
+                    Row("Colour", Choice(MessageColors, _s.MessageColor, v => _s.MessageColor = v)),
+                    Row("Seconds", Number(_s.MessageSeconds, 2, 30, v => _s.MessageSeconds = v, step: 1)),
+                    Check("Keep it until I point at the island or click it", _s.MessageUntilTaken, v => _s.MessageUntilTaken = v),
+                    Button("Show it now", flash),
+                    Hint("It also shows from IslandX's icon at the top of the screen, and from a shortcut (below)."),
 
                     When(Os.ReadsNotifications, new StackPanel
                     {
@@ -145,6 +166,29 @@ sealed class SettingsWindow : Window
                     Row("Break (minutes)", Number(_s.BreakMinutes, 1, 60, v => _s.BreakMinutes = v)),
                     Row("Timer (minutes)", Number(_s.TimerMinutes, 1, 600, v => _s.TimerMinutes = v)),
                     Check("Show the running timer on the closed island", _s.FocusOnIsland, v => _s.FocusOnIsland = v),
+
+                    Heading("Screen time"),
+                    Shared("Count how long each app is in front (on this PC only)", s => s.ScreenTimeEnabled, v => _s.ScreenTimeEnabled = v),
+                    When(!Os.TellsFrontApp, new StackPanel
+                    {
+                        Spacing = 12,
+                        Children =
+                        {
+                            Hint("Ubuntu lets only the desktop see the app in front: IslandX's small GNOME extension tells it that, and nothing else. It starts at the next login."),
+                            Button("Turn on the GNOME extension", setUpScreenTime),
+                        },
+                    }),
+                    Row("Daily limit (minutes)", Number(_s.ScreenTimeLimitMinutes, 0, 24 * 60, v => _s.ScreenTimeLimitMinutes = v, step: 15)),
+                    Hint("The island says so once when today's screen time passes it. 0: no limit."),
+                    Row("Distracting apps", List(_s.DistractingApps, "discord, steam", v => _s.DistractingApps = v)),
+                    Row("Distracting websites", List(_s.DistractingSites, "youtube, instagram.com", v => _s.DistractingSites = v)),
+                    Hint("During a round of focus the island nudges you when one comes to the front. A website is told by its name in the browser's window title." + Os.TitlesHint),
+                    Row("Shared limit (minutes)", Number(_s.DistractingLimitMinutes, 0, 24 * 60, v => _s.DistractingLimitMinutes = v)),
+                    Hint("They share it. Once it's used up, the island says so while one of them is in front. 0: no limit."),
+                    Check("Daily summary: screen time, focus, water and meetings, once a day", _s.DailySummary, v => _s.DailySummary = v),
+                    Row("At (hour, 0-23)", Number(_s.DailySummaryHour, 0, 23, v => _s.DailySummaryHour = v, step: 1)),
+                    Check("On Sundays, the week too", _s.WeeklySummary, v => _s.WeeklySummary = v),
+                    Button("Clear screen time", clearScreenTime),
 
                     Heading("Breaks and water"),
                     Check("Remind me to rest my eyes and to stretch", _s.BreakReminders, v => _s.BreakReminders = v),
@@ -364,9 +408,17 @@ sealed class SettingsWindow : Window
         return box;
     }
 
-    TextBox Text(string value, string hint, Action<string> set)
+    static readonly (string, string)[] MessageColors =
+        [("#7FE0C8", "Mint"), ("#FFFFFF", "White"), ("#FFD166", "Yellow"), ("#FF8FA3", "Pink"), ("#8EC5FF", "Blue"), ("#C3A6FF", "Purple"), ("#FF9F5A", "Orange")];
+
+    /// <summary>Apps or websites, separated by commas; Windows' "discord.exe" shows as "discord".</summary>
+    TextBox List(List<string> values, string hint, Action<List<string>> set) =>
+        Text(string.Join(", ", values.Select(v => v.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? v[..^4] : v)), hint,
+            v => set([.. v.Split([',', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)]), 4000);
+
+    TextBox Text(string value, string hint, Action<string> set, int maxLength = IslandText.NameMaxLength)
     {
-        var box = new TextBox { Text = value, PlaceholderText = hint, MaxLength = IslandText.NameMaxLength };
+        var box = new TextBox { Text = value, PlaceholderText = hint, MaxLength = maxLength };
         box.TextChanged += (_, _) =>
         {
             if (box.Text != value)

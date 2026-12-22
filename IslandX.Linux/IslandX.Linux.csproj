@@ -13,8 +13,10 @@
     <!--
       Published with only the parts of .NET and Avalonia that are used: half the size on disk. Only libraries made
       for it are cut; IslandX's own code stays whole, because settings and notes are read by the names in it.
+      Cutting drops the machine code they come with, so it is made again: else everything is compiled at each start.
     -->
     <PublishTrimmed>true</PublishTrimmed>
+    <PublishReadyToRun>true</PublishReadyToRun>
     <TrimMode>partial</TrimMode>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
@@ -37,5 +39,10 @@
   <ItemGroup>
     <!-- The icon in the top bar: the same as the app list's. -->
     <EmbeddedResource Include="..\packaging\linux\islandx.png" LogicalName="islandx.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The GNOME extension that tells the app in front (screen time, focus), for a build run from its folder;
+         the .deb installs it for everyone (packaging/linux/build-deb.sh). -->
+    <None Include="..\packaging\linux\gnome-extension\front-app@islandx\*" Link="gnome-extension\front-app@islandx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
 </Project>

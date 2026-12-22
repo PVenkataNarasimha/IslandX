@@ -1,0 +1,7 @@
+{
+  "uuid": "front-app@islandx",
+  "name": "IslandX front app",
+  "description": "Tells IslandX which app is in front, and its window title, for screen time and focus. Nothing else, and only on this PC.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "url": "https://github.com/PVenkataNarasimha/IslandX"
+}

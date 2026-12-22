@@ -14,6 +14,7 @@ sealed class Machine : IDisposable
     public Bluetooth Bluetooth { get; } = new();
     public PowerModes Power { get; } = new();
     public Backlight Screen { get; } = new();
+    public Displays Displays { get; } = new();
     public VolumeControl Microphone { get; } = new("source");
 
     /// <summary>A switch changed, here or elsewhere; often several times in a row.</summary>
@@ -37,10 +38,8 @@ sealed class Machine : IDisposable
 
     public Task StartAsync()
     {
-        using var pool = new ObjC.Pool();
         Network.Watch();
-        nint center = ObjC.Call(ObjC.Call(ObjC.Class("NSWorkspace"), "sharedWorkspace"), "notificationCenter");
-        ObjC.Call(center, "addObserverForName:object:queue:usingBlock:", ObjC.String("NSWorkspaceDidWakeNotification"), 0, ObjC.Call(ObjC.Class("NSOperationQueue"), "mainQueue"), ObjC.Block(_ => Woke?.Invoke()));
+        Workspace.Listen("NSWorkspaceDidWakeNotification", () => Woke?.Invoke());
         return Task.CompletedTask;
     }
 

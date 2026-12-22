@@ -26,6 +26,12 @@ static partial class Os
     /// <summary>Music in web browsers can be followed.</summary>
     public static bool FollowsBrowsers => true;
 
+    /// <summary>Which app is in front: here only IslandX's GNOME extension can tell, and the user turns it on.</summary>
+    public static bool TellsFrontApp => false;
+
+    /// <summary>What Settings adds about telling websites apart.</summary>
+    public const string TitlesHint = "";
+
     /// <summary>For the line in the log.</summary>
     public static string Desktop => $"{Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "?"} ({Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? "?"})";
 
@@ -34,7 +40,7 @@ static partial class Os
     /// <summary>By the region for measurements, which .NET doesn't read.</summary>
     public static bool IsMetric() => LinuxRegion.IsMetric(Environment.GetEnvironmentVariable);
 
-    /// <param name="page">wifi or bluetooth</param>
+    /// <param name="page">wifi, bluetooth or display</param>
     public static void OpenSettings(string page) => Command.Open("gnome-control-center", page);
 
     /// <summary>What a release has to install here, if anything.</summary>

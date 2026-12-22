@@ -70,7 +70,7 @@ sealed partial class NativeWindow : IDisposable
     /// <summary>For typing in the dashboard. The app in front is remembered.</summary>
     public void TakeKeyboard()
     {
-        nint front = ObjC.Call(ObjC.Call(ObjC.Class("NSWorkspace"), "sharedWorkspace"), "frontmostApplication");
+        nint front = ObjC.Call(Workspace.Shared, "frontmostApplication");
         if (front != 0 && (int)ObjC.Call(front, "processIdentifier") != Environment.ProcessId)
         {
             ObjC.Call(front, "retain");

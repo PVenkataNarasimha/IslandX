@@ -43,6 +43,24 @@ partial class IslandWindow
         WatchFolders();
         _cameras.Changed += OnCamera;
         WatchCameras();
+        _lockKeys.Changed += (key, on) => Say(Icons.Lock, $"{key} · {(on ? "On" : "Off")}", 1.5);
+        WatchLockKeys();
+    }
+
+    // Caps Lock and Num Lock
+
+    readonly LockKeys _lockKeys = new();
+
+    void WatchLockKeys()
+    {
+        if (_s.LockKeysActivity)
+        {
+            _lockKeys.Start();
+        }
+        else
+        {
+            _lockKeys.Stop();
+        }
     }
 
     // Cameras
@@ -71,6 +89,7 @@ partial class IslandWindow
         _networkSettled.Stop();
         _downloads?.Dispose();
         _screenshots?.Dispose();
+        _lockKeys.Dispose();
         _machine.Dispose();
     }
 

@@ -147,6 +147,20 @@ static unsafe partial class ObjC
     }
 }
 
+/// <summary>The Mac's apps and sleep, as macOS tells every app about them (NSWorkspace).</summary>
+static class Workspace
+{
+    public static nint Shared => ObjC.Call(ObjC.Class("NSWorkspace"), "sharedWorkspace");
+
+    /// <summary>Runs <paramref name="heard"/> on the main thread at each such notification, until IslandX closes.</summary>
+    public static void Listen(string notification, Action heard)
+    {
+        using var pool = new ObjC.Pool();
+        ObjC.Call(ObjC.Call(Shared, "notificationCenter"), "addObserverForName:object:queue:usingBlock:",
+            ObjC.String(notification), 0, ObjC.Call(ObjC.Class("NSOperationQueue"), "mainQueue"), ObjC.Block(_ => heard()));
+    }
+}
+
 /// <summary>Core Foundation: the plain values and dictionaries that Apple's C functions answer with.</summary>
 static unsafe partial class CF
 {

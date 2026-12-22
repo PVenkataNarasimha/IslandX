@@ -15,6 +15,7 @@ sealed class Machine : IDisposable
     public Bluetooth Bluetooth { get; }
     public PowerModes Power { get; }
     public Backlight Screen { get; }
+    public Displays Displays { get; }
     public VolumeControl Microphone { get; } = new("source");
 
     /// <summary>A switch changed, here or elsewhere; often several times in a row.</summary>
@@ -31,11 +32,13 @@ sealed class Machine : IDisposable
         Bluetooth = new(_system, Radios);
         Power = new(_system);
         Screen = new(_system);
+        Displays = new(Session);
         Network.Changed += () => Changed?.Invoke();
         Radios.Changed += () => Changed?.Invoke();
         Bluetooth.Changed += () => Changed?.Invoke();
         Power.Changed += () => Changed?.Invoke();
         Screen.Changed += () => Changed?.Invoke();
+        Displays.Changed += () => Changed?.Invoke();
     }
 
     /// <summary>The page with the switches opened. Linux tells about every change already.</summary>
@@ -55,7 +58,7 @@ sealed class Machine : IDisposable
                     Woke?.Invoke();
                 }
             }),
-            Network.WatchAsync, Bluetooth.WatchAsync, Power.WatchAsync, Radios.WatchAsync,
+            Network.WatchAsync, Bluetooth.WatchAsync, Power.WatchAsync, Radios.WatchAsync, Displays.WatchAsync,
         })
         {
             try

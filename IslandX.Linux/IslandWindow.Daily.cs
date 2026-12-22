@@ -14,7 +14,7 @@ partial class IslandWindow
     readonly BreakTracker _breaks = new();
     readonly WaterDay _water = SafeFile.Read<WaterDay>(WaterPath) ?? new();
 
-    /// <summary>Runs only while a reminder is to come, or breaks are on.</summary>
+    /// <summary>Runs only while a reminder is to come, or breaks, screen time or the summary are on.</summary>
     readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromSeconds(15) };
 
     bool _askingLock, _askingIdle;
@@ -32,7 +32,7 @@ partial class IslandWindow
         {
             _breaks.Reset();
         }
-        _watch.IsEnabled = _s.BreakReminders || _notes.HasReminders;
+        _watch.IsEnabled = WatchNeeded;
         ShowReminderIfDue();
     }
 
@@ -40,8 +40,11 @@ partial class IslandWindow
     {
         ShowReminderIfDue();
         ShowBreakIfDue();
-        _watch.IsEnabled = _s.BreakReminders || _notes.HasReminders;
+        ScreenTick();
+        _watch.IsEnabled = WatchNeeded;
     }
+
+    bool WatchNeeded => _s.BreakReminders || _notes.HasReminders || _s.ScreenTimeEnabled || _s.DailySummary;
 
     // Reminders
 
