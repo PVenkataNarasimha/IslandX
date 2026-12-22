@@ -117,6 +117,7 @@ sealed partial class IslandWindow : Window
                 Start(Once(() => WelcomeWindow.Open(_s)), 1500); // After the island has come in.
             }
             StartAlerts();
+            StartScreenTime();
             _machine.Microphone.Changed += _ => ShowLive();
             ApplyClipboard();
             ApplyNotifications();
@@ -159,6 +160,7 @@ sealed partial class IslandWindow : Window
             _settingsWindow?.Close();
             _notes.Flush();
             StopDaily();
+            StopScreenTime();
             StopAlerts();
             StopCopies();
             _updates.Dispose();
@@ -199,7 +201,12 @@ sealed partial class IslandWindow : Window
         int low = _battery.LowLevel(_s.BatteryLowPercent, _s.BatteryCriticalPercent);
         if (_battery.AcOnline != before.AcOnline)
         {
-            Say(_battery.AcOnline ? Icons.Bolt : Icons.Battery, $"{_battery.StatusText} · {_battery.Percent}%");
+            bool fill = _battery.AcOnline && _s.ChargingAnimation;
+            Say(_battery.AcOnline ? Icons.Bolt : Icons.Battery, $"{_battery.StatusText} · {_battery.Percent}%", fill ? 3 : 2.5, fill ? _battery.Percent / 100.0 : null);
+            if (fill && _face == Face.Message && !Still)
+            {
+                _message.FillUp(_battery.Percent / 100.0);
+            }
         }
         else if (low > before.LowLevel(_s.BatteryLowPercent, _s.BatteryCriticalPercent))
         {
@@ -246,6 +253,10 @@ sealed partial class IslandWindow : Window
     void ChangeFocus(Action<DateTimeOffset> change)
     {
         change(DateTimeOffset.Now);
+        if (!_focus.HasStarted)
+        {
+            _guard.Reset(); // Reset, or another mode: a new round counts from zero.
+        }
         ShowFocus();
     }
 
@@ -270,9 +281,11 @@ sealed partial class IslandWindow : Window
             var now = DateTimeOffset.Now;
             if (_focus.IsDone(now))
             {
+                string? how = Focusing ? EndFocusRound() : null;
                 FinishFocus(now);
                 DesktopSettings.Ding();
-                Say(Icons.Timer, _focus.Mode == FocusMode.Timer ? "Time's up" : _focus.OnBreak ? $"Break · {_s.BreakMinutes} min" : $"Focus · {_s.FocusMinutes} min", seconds: 6);
+                string next = _focus.Mode == FocusMode.Timer ? "Time's up" : _focus.OnBreak ? $"Break · {_s.BreakMinutes} min" : $"Focus · {_s.FocusMinutes} min";
+                Say(Icons.Timer, how is null ? next : $"{next} · {how}", seconds: 6);
             }
             ShowFocus();
         }
@@ -305,7 +318,7 @@ sealed partial class IslandWindow : Window
             _settingsWindow.Activate();
             return;
         }
-        _settingsWindow = new SettingsWindow(_s, ApplySettings, _updates);
+        _settingsWindow = new SettingsWindow(_s, ApplySettings, _updates, FlashMessage, EnableFrontApp, ClearScreenTime);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
     }
@@ -362,7 +375,11 @@ sealed partial class IslandWindow : Window
         UpdateWatch();
         WatchFolders();
         WatchCameras();
+        WatchLockKeys();
+        ApplyScreenTime();
         RefreshWeather();
+        UpdatePresence();
+        Place();
         if (theme is not null)
         {
             _settingsWindow?.TakeOver(_s);

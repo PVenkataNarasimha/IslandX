@@ -4,6 +4,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using IslandX.Core;
 using IslandX.Linux.Services;
 
@@ -23,6 +24,8 @@ sealed class CompactView : Grid
     readonly Ellipse _unread;
     readonly ContentControl _icon = new() { Margin = new Thickness(2, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
     readonly TextBlock _value;
+    readonly DispatcherTimer _wave = new() { Interval = TimeSpan.FromMilliseconds(80) };
+    static readonly double[] Resting = [7, 13, 10, 6];
     (string Icon, string Text, LiveTone Tone)? _live;
     string _time = "";
     Track? _track;
@@ -38,10 +41,11 @@ sealed class CompactView : Grid
         _focus = ui.Label(13, ui.Accent, FontWeight.SemiBold);
         _focus.Margin = new Thickness(8, 0, 0, 0);
         _bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        foreach (double h in new[] { 7.0, 13, 10, 6 })
+        foreach (double h in Resting)
         {
             _bars.Children.Add(new Rectangle { Width = 2.5, Height = h, RadiusX = 1.2, RadiusY = 1.2, VerticalAlignment = VerticalAlignment.Center });
         }
+        _wave.Tick += (_, _) => Wave();
         _value = ui.Label(13, ui.Accent, FontWeight.SemiBold);
         _value.Margin = new Thickness(8, 0, 0, 0);
         _value.IsVisible = false;
@@ -91,6 +95,35 @@ sealed class CompactView : Grid
         ShowText();
     }
 
+    /// <summary>
+    /// The bars move while a song plays and the closed island shows it. They don't follow the sound itself:
+    /// on Ubuntu that would mean recording what the speakers play, and the desktop would show a recording.
+    /// </summary>
+    public void Animate(bool on)
+    {
+        if (on == _wave.IsEnabled)
+        {
+            return;
+        }
+        _wave.IsEnabled = on;
+        if (!on)
+        {
+            for (int i = 0; i < Resting.Length; i++)
+            {
+                ((Rectangle)_bars.Children[i]).Height = Resting[i];
+            }
+        }
+    }
+
+    /// <summary>Each bar takes a small step up or down, as a level meter does.</summary>
+    void Wave()
+    {
+        foreach (Rectangle bar in _bars.Children.Cast<Rectangle>())
+        {
+            bar.Height = Math.Clamp(bar.Height + Random.Shared.Next(-4, 5), 3, 15);
+        }
+    }
+
     /// <summary>A dot for notifications nobody saw yet.</summary>
     public void SetUnread(bool any) => _unread.IsVisible = any;
 
@@ -127,6 +160,7 @@ sealed class MessageView : DockPanel
     readonly ContentControl _icon = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
     readonly TextBlock _text;
     readonly LevelBar _bar;
+    DispatcherTimer? _filling;
 
     public MessageView(Ui ui)
     {
@@ -140,10 +174,33 @@ sealed class MessageView : DockPanel
         Children.AddRange([_icon, _text, _bar]);
     }
 
-    /// <param name="picture">Instead of the icon.</param>
-    public void Show(string icon, string text, double? level = null, Bitmap? picture = null)
+    /// <summary>The level bar fills from empty to <paramref name="level"/>, as a battery taking charge.</summary>
+    public void FillUp(double level)
     {
-        _icon.Content = picture is null ? Ui.Icon(icon, _ui.Text, 16)
+        _filling?.Stop();
+        var start = DateTime.UtcNow;
+        _bar.Value = 0;
+        _filling = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        _filling.Tick += (_, _) =>
+        {
+            double t = Math.Min(1, (DateTime.UtcNow - start).TotalMilliseconds / 900);
+            _bar.Value = level * (1 - Math.Pow(1 - t, 3)); // Fast at first, settling at the level.
+            if (t >= 1)
+            {
+                _filling.Stop();
+            }
+        };
+        _filling.Start();
+    }
+
+    /// <param name="picture">Instead of the icon.</param>
+    /// <param name="color">A colour of the user's for the text, made readable on the theme.</param>
+    public void Show(string icon, string text, double? level = null, Bitmap? picture = null, string? color = null)
+    {
+        var brush = color is null ? _ui.Text : Ui.Brush(ArtColor.Readable(color, _ui.Theme.BackgroundColor));
+        _text.Foreground = brush;
+        _filling?.Stop();
+        _icon.Content = picture is null ? Ui.Icon(icon, brush, 16)
             : new Border { Width = PictureWidth, Height = Height - 12, CornerRadius = new CornerRadius(5), Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill } };
         _text.Text = text;
         _bar.IsVisible = level is not null;
