@@ -18,9 +18,11 @@
       Published with only the parts of .NET and Avalonia that are used: half the size on disk. Only libraries made
       for it are cut; IslandX's own code stays whole, because settings and notes are read by the names in it.
       Cutting drops the machine code they come with, so it is made again: else everything is compiled at each start.
+      Nor is running code profiled to compile it once more: that costs processor time after each start.
     -->
     <PublishTrimmed>true</PublishTrimmed>
     <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredPGO>false</TieredPGO>
     <TrimMode>partial</TrimMode>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
