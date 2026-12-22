@@ -75,9 +75,9 @@ public partial class IslandWindow
         }
     });
 
-    void ShowVolume(float volume, bool muted)
+    void ShowVolume(float volume, bool muted, bool always = false)
     {
-        if (!_s.VolumeActivity || _isExpanded)
+        if (!(_s.VolumeActivity || always) || _isExpanded)
         {
             return; // The open island has its own slider.
         }

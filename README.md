@@ -52,6 +52,9 @@ app. Later versions install themselves (Settings > Updates).
 | Hover over the island | A small panel (music, clock, system) |
 | Click the island | The dashboard (click outside, press Esc or the X to close) |
 | Right-click the island or the tray icon | Menu: open/close, hide/show, Settings, Exit |
+| Scroll over the closed island | Volume up or down (turn it off in Settings > Appearance) |
+| Swipe sideways on the closed island, or Shift and scroll | Next or previous song while music plays |
+| Ctrl+1 to Ctrl+9, ← and → in the dashboard | Go to a page of the dock, or the one next to it (the arrows go to text boxes, sliders and lists when they have the keyboard) |
 | Ctrl+Alt+I | Open or close (change it in Settings > Shortcuts) |
 | Ctrl+Alt+Shift+I | Hide or show (configurable) |
 | Ctrl+Alt+N | A new note, ready to type, starting with the text selected in the app in front; Esc closes it, and an empty one isn't kept (configurable) |
@@ -63,6 +66,9 @@ app. Later versions install themselves (Settings > Updates).
 | Click the island during a call | Mutes or unmutes the microphone |
 | Click the island during the daily or weekly summary | The Screen time page: apps, hours of the day and the week |
 | Start IslandX again | Opens the Settings window of the running instance |
+
+The first start shows a short welcome tour; Settings > About shows it again. In Settings > Appearance the
+theme can follow Windows' light and dark mode, with a theme of your choice for each.
 
 Settings: `%LOCALAPPDATA%\IslandX\settings.json`, applied live when saved. Errors go to
 `islandx-app.log` in the same folder. Nothing leaves the PC except the weather (opt-in,
@@ -112,6 +118,11 @@ lets every click through; opening IslandX from the app list or a shortcut (`isla
 Opt-in, in Settings: break reminders (rest your eyes, stretch), the edge light (a light runs along the
 island's outline when something happens), and the morning briefing (the first time you
 use the PC in the morning: today's meetings and the weather).
+
+Scrolling over the island changes the volume, and a sideways swipe (a touchpad or a tilt wheel) skips the song.
+In the dashboard, Ctrl+1 to Ctrl+9 and the arrow keys move between pages. The theme can follow Ubuntu's
+light and dark style (Settings > Appearance), and the first start shows a short welcome tour (Settings
+shows it again).
 
 When a new version is out, the island says so once (click it to see what's new) and Ubuntu's notification
 list keeps it. IslandX looks every six hours; Settings > Updates has Check now, a Download button for the

@@ -138,6 +138,10 @@ public partial class IslandWindow : Window
                 e.Handled = true;
                 Collapse(restoreFocus: true);
             }
+            else if (_isExpanded && _dashboard && View.Dashboard.PageKey(e.Key, Keyboard.Modifiers))
+            {
+                e.Handled = true;
+            }
         };
         Deactivated += (_, _) =>
         {
@@ -565,6 +569,12 @@ public partial class IslandWindow : Window
             case LockKeys.WM_INPUT when _lockKeys:
                 OnRawInput(lParam); // Not handled: Windows frees the input in DefWindowProc.
                 break;
+            // The closed island: scrolling is the volume, sideways a song skip. The small panel (hover, a new
+            // song) keeps the wheel for its pages but skips songs sideways too: else a second skip is lost.
+            case WM_MOUSEWHEEL or WM_MOUSEHWHEEL when _s.IslandScroll && (!_isExpanded || (!_dashboard && (msg == WM_MOUSEHWHEEL || ((int)wParam.ToInt64() & MK_SHIFT) != 0))):
+                handled = true;
+                OnIslandWheel(msg == WM_MOUSEHWHEEL, (short)((wParam.ToInt64() >> 16) & 0xFFFF), (short)wParam.ToInt64());
+                break;
             case WM_MOUSEWHEEL when _isExpanded && !_dashboard: // The dashboard's lists scroll normally.
                 // Here rather than in WPF, which ignores the wheel while the island is a (not active) hover preview.
                 handled = true;
@@ -949,6 +959,7 @@ public partial class IslandWindow : Window
         StopControls();
         StopNotifications();
         StopLive();
+        _wheelVolume?.Dispose();
         StopAlerts();
         StopWellbeing();
         StopAnimation();

@@ -47,6 +47,17 @@ public sealed class IslandSettings
     // Appearance
     public IslandTheme Theme { get; set; } = ThemePresets.Default();
 
+    /// <summary>
+    /// The theme follows the system's light or dark mode: LightTheme while it is light, DarkTheme while
+    /// it is dark. Theme is still what the island shows; it is switched to the right one.
+    /// </summary>
+    public bool ThemeFollowsSystem { get; set; }
+    public string LightTheme { get; set; } = "macOS Light";
+    public string DarkTheme { get; set; } = ThemePresets.DefaultName;
+
+    /// <summary>Scrolling over the island changes the volume; swiping sideways on the music skips the song.</summary>
+    public bool IslandScroll { get; set; } = true;
+
     // Updates (GitHub Releases)
     /// <summary>Check for a new version at startup and every few hours.</summary>
     public bool UpdatesAutoCheck { get; set; } = true;
@@ -393,6 +404,8 @@ public sealed class IslandSettings
         NotificationMutedApps = (NotificationMutedApps ?? []).Select(a => (a ?? "").Trim()).Where(a => a.Length is > 0 and <= 200)
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(200).ToList();
         (Theme ??= ThemePresets.Default()).Normalize();
+        LightTheme = ThemePresets.Find(LightTheme)?.Name ?? d.LightTheme;
+        DarkTheme = ThemePresets.Find(DarkTheme)?.Name ?? d.DarkTheme;
         HoverDelayMs = Math.Clamp(HoverDelayMs, 0, 3000);
         CollapseDelayMs = Math.Clamp(CollapseDelayMs, 0, 5000);
         ToggleHotkey = NormalizeHotkey(ToggleHotkey);

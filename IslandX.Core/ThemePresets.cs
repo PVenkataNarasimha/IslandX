@@ -99,6 +99,32 @@ public static class ThemePresets
         return All().FirstOrDefault(t => string.Equals(t.Name, n, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// The theme to switch to when the theme follows the system and the system is now light or dark;
+    /// null when nothing should change (not following, or the right theme is already on).
+    /// </summary>
+    public static IslandTheme? ForMode(IslandSettings s, bool systemLight)
+    {
+        if (!s.ThemeFollowsSystem)
+        {
+            return null;
+        }
+        var want = Find(systemLight ? s.LightTheme : s.DarkTheme);
+        return want is null || string.Equals(want.Name, s.Theme?.Name, StringComparison.OrdinalIgnoreCase) ? null : want;
+    }
+
+    /// <summary>
+    /// A theme picked by hand while the theme follows the system becomes the theme for the mode the
+    /// system is in now, so the next switch doesn't undo the pick.
+    /// </summary>
+    public static void Picked(IslandSettings s, string name, bool systemLight)
+    {
+        if (s.ThemeFollowsSystem && Find(name) is { } t)
+        {
+            if (systemLight) s.LightTheme = t.Name; else s.DarkTheme = t.Name;
+        }
+    }
+
     /// <summary>The default theme: deep navy glass with a soft blue accent.</summary>
     public static IslandTheme Default() =>
         Make(DefaultName, "#FF141826", "#FF0A0C12", "#FFF4F5F8", "#B3C9CEDB", "#FF6EA8FF", sheen: 25);

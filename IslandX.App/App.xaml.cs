@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using Microsoft.Win32;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -103,6 +104,10 @@ public partial class App : Application
         _store = new SettingsStore(Path.Combine(Folder, "settings.json"));
         var loaded = _store.Load();
         _settings = loaded.Settings;
+        if (ThemePresets.ForMode(_settings, SystemTheme.IsLight()) is { } now)
+        {
+            _settings.Theme = now; // Windows changed mode while IslandX was closed.
+        }
         if (!loaded.FileExists || loaded.Migrated)
         {
             _store.Save(_settings); // A starting file the user can edit, or the old one brought up to date.
@@ -141,12 +146,12 @@ public partial class App : Application
         }
         else if (!loaded.FileExists)
         {
-            _tray.ShowMessage("IslandX is running",
-                "Hover over or click the island at the top of the screen. Right-click it for settings.");
+            new WelcomeWindow(_settings).Show(); // The first start.
         }
 
         _saveTimer.Tick += (_, _) => SaveNow();
         WatchSettingsFile();
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
         _showSettingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSettingsEventName);
         _showSettingsWait = ThreadPool.RegisterWaitForSingleObject(_showSettingsEvent,
@@ -171,6 +176,7 @@ public partial class App : Application
         _exitEvent?.Dispose();
         _openReminderWait?.Unregister(null);
         _openReminderEvent?.Dispose();
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         _watcher?.Dispose();
         _reloadTimer.Stop();
         _settingsWindow?.Close();
@@ -224,11 +230,36 @@ public partial class App : Application
     /// <summary>An edit in the settings window: apply it now, save shortly after.</summary>
     void OnSettingsEdited(IslandSettings settings)
     {
+        if (ThemePresets.ForMode(settings, SystemTheme.IsLight()) is { } theme)
+        {
+            // Following Windows was just turned on, or the theme for the current mode was changed.
+            settings.Theme = theme;
+            Dispatcher.BeginInvoke(() => _settingsVm?.Reload(_settings));
+        }
         _settings = settings;
         _island!.Apply(settings);
         _updates?.ApplySettings(settings);
         _saveTimer.Stop();
         _saveTimer.Start(); // Debounced: a slider drag saves once.
+    }
+
+    /// <summary>Windows switched between light and dark mode (also raised for other changes, which change nothing here).</summary>
+    void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != UserPreferenceCategory.General)
+        {
+            return;
+        }
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_island is not null && ThemePresets.ForMode(_settings, SystemTheme.IsLight()) is { } theme)
+            {
+                var edited = IslandJson.Clone(_settings);
+                edited.Theme = theme;
+                OnSettingsEdited(edited);
+                _settingsVm?.Reload(edited);
+            }
+        });
     }
 
     void SaveNow()

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -36,6 +37,7 @@ sealed partial class IslandWindow : Window
     string? _song;
     bool _wasActive;
     SettingsWindow? _settingsWindow;
+    readonly bool _firstStart;
 
     public IslandWindow()
     {
@@ -45,6 +47,15 @@ sealed partial class IslandWindow : Window
             SafeFile.PutAside(_store.FilePath, error);
         }
         _s = loaded.Settings;
+        _firstStart = !loaded.FileExists;
+        if (_firstStart)
+        {
+            SaveSettings(); // A file to edit, and the tour isn't shown again.
+        }
+        if (ThemePresets.ForMode(_s, SystemTheme.IsLight()) is { } now)
+        {
+            _s.Theme = now; // Ubuntu changed style while IslandX was closed.
+        }
 
         Title = "IslandX";
         WindowDecorations = WindowDecorations.None;
@@ -93,7 +104,18 @@ sealed partial class IslandWindow : Window
             Screens.Changed += (_, _) => Place();
             _ = _players.StartAsync();
             _volume.Start();
+            SystemTheme.Watch(() =>
+            {
+                if (ThemePresets.ForMode(_s, SystemTheme.IsLight()) is not null)
+                {
+                    ChangeSettings(_ => { }); // Applying switches the theme.
+                }
+            });
             StartDaily();
+            if (_firstStart)
+            {
+                Start(Once(() => WelcomeWindow.Open(_s)), 1500); // After the island has come in.
+            }
             StartAlerts();
             _machine.Microphone.Changed += _ => ShowLive();
             ApplyClipboard();
@@ -116,12 +138,21 @@ sealed partial class IslandWindow : Window
             }
             _wasActive = false;
         };
+        // Before the focused button: Avalonia would move the keyboard to the next button with the arrows.
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (_face == Face.Dashboard && _dash.PageKey(e.Key, e.KeyModifiers))
+            {
+                e.Handled = true;
+            }
+        }, RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && _face == Face.Dashboard)
             {
                 Show(Face.Compact);
             }
+
         };
         Closed += (_, _) =>
         {
@@ -290,17 +321,17 @@ sealed partial class IslandWindow : Window
 
     void ApplySettings(IslandSettings settings)
     {
+        var theme = ThemePresets.ForMode(settings, SystemTheme.IsLight());
+        if (theme is not null)
+        {
+            // Following Ubuntu was just turned on, or the theme for the current style was changed.
+            settings = IslandJson.Clone(settings);
+            settings.Theme = theme;
+        }
         bool calendar = (settings.CalendarEnabled, settings.CalendarReminderMinutes) != (_s.CalendarEnabled, _s.CalendarReminderMinutes);
         bool length = settings.FocusMinutes != _s.FocusMinutes || settings.TimerMinutes != _s.TimerMinutes;
         _s = IslandJson.Clone(settings).Normalize();
-        try
-        {
-            _store.Save(_s);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Console.Error.WriteLine($"IslandX: settings not saved ({e.Message}).");
-        }
+        SaveSettings();
         if (length && !_focus.HasStarted)
         {
             _focus.SetMode(_focus.Mode, FocusLength(_focus.Mode));
@@ -332,6 +363,10 @@ sealed partial class IslandWindow : Window
         WatchFolders();
         WatchCameras();
         RefreshWeather();
+        if (theme is not null)
+        {
+            _settingsWindow?.TakeOver(_s);
+        }
     }
 
     /// <summary>One line for whoever starts it from a terminal: where the desktop really put the window.</summary>
@@ -348,6 +383,18 @@ sealed partial class IslandWindow : Window
         var item = new MenuItem { Header = text };
         item.Click += (_, _) => action();
         return item;
+    }
+
+    void SaveSettings()
+    {
+        try
+        {
+            _store.Save(_s);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"IslandX: settings not saved ({e.Message}).");
+        }
     }
 
     static void Start(DispatcherTimer timer, double milliseconds)
