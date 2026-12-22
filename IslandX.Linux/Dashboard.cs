@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using IslandX.Core;
@@ -104,6 +105,35 @@ sealed class Dashboard : UserControl
         DockPanel.SetDock(header, Dock.Top);
         Content = new DockPanel { Margin = new Thickness(20, 16, 20, 20), Children = { header, pages } };
         ShowPage(DashPage.Home);
+    }
+
+    /// <summary>
+    /// Moves between pages with the keyboard: Ctrl and 1 to 9 open the pages in order; the left and right arrows
+    /// go one page along, unless a text box, slider or list has the keyboard. True when the key was used.
+    /// </summary>
+    public bool PageKey(Key key, KeyModifiers modifiers)
+    {
+        List<DashPage> shown = [.. _pages.Keys];
+        DashPage to;
+        if (modifiers == KeyModifiers.Control && key is >= Key.D1 and <= Key.D9 or >= Key.NumPad1 and <= Key.NumPad9)
+        {
+            to = PageKeys.Number(shown, Page, key >= Key.NumPad1 ? key - Key.NumPad0 : key - Key.D0);
+        }
+        else if (modifiers == KeyModifiers.None && key is Key.Left or Key.Right
+                 && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not (TextBox or Slider or ComboBox or ListBox or LevelBar))
+        {
+            to = PageKeys.Move(shown, Page, key == Key.Right ? 1 : -1);
+        }
+        else
+        {
+            return false;
+        }
+        if (to != Page)
+        {
+            ShowPage(to);
+            _pages[to].Tab.Focus(); // Tab then goes on from the page's own place in the row.
+        }
+        return true;
     }
 
     public void ShowPage(DashPage page)

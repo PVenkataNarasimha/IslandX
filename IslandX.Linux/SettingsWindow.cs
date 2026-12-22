@@ -16,6 +16,8 @@ sealed class SettingsWindow : Window
 {
     /// <summary>Options the island changes itself too, and where they are kept.</summary>
     readonly List<(CheckBox Box, Func<IslandSettings, bool> Value)> _shared = [];
+    static readonly (string, string)[] Themes = [.. ThemePresets.All().Select(t => (t.Name, t.Name))];
+    ComboBox _theme = null!, _lightTheme = null!, _darkTheme = null!;
     readonly StackPanel _ignored = new() { Spacing = 6 };
     readonly StackPanel _shortcuts = new() { Spacing = 8 };
     readonly UpdateWatcher _updates;
@@ -63,19 +65,26 @@ sealed class SettingsWindow : Window
                 {
                     Heading("General"),
                     startup, note,
+                    Button("Show the welcome tour", () => WelcomeWindow.Open(_s, this)),
                     Row("Your name", Text(_s.GreetingName, "For the greeting", v => _s.GreetingName = v)),
                     Row("Clock", Choice([(ClockFormat.Windows, "As Ubuntu shows it"), (ClockFormat.TwelveHour, "12-hour (3:05 PM)"), (ClockFormat.TwentyFourHour, "24-hour (15:05)")],
                         _s.ClockFormat, v => _s.ClockFormat = v)),
 
                     Heading("Appearance"),
-                    Row("Theme", Choice([.. ThemePresets.All().Select(t => (t.Name, t.Name))], _s.Theme.Name, name =>
+                    Row("Theme", _theme = Choice(Themes, _s.Theme.Name, name =>
                     {
                         _s.Theme = ThemePresets.Find(name) ?? ThemePresets.Default();
+                        ThemePresets.Picked(_s, name, SystemTheme.IsLight());
                         ApplyVariant();
                     })),
+                    Check("Follow Ubuntu's light and dark style", _s.ThemeFollowsSystem, v => _s.ThemeFollowsSystem = v),
+                    Row("In the light style", _lightTheme = Choice(Themes, _s.LightTheme, v => _s.LightTheme = v)),
+                    Row("In the dark style", _darkTheme = Choice(Themes, _s.DarkTheme, v => _s.DarkTheme = v)),
+                    Hint("A theme picked above while following becomes the one for the style Ubuntu is in now."),
                     Row("Motion", Choice([(MotionStyle.Calm, "Calm: slower, no bounce"), (MotionStyle.Smooth, "Smooth: quick, settles softly"), (MotionStyle.Bouncy, "Bouncy: springs past and back")],
                         _s.MotionStyle, v => _s.MotionStyle = v)),
                     Check("Edge light: a light runs along the island's outline when something happens", _s.EdgeLight, v => _s.EdgeLight = v),
+                    Check("Scroll over the island to change the volume; swipe sideways on it to skip songs", _s.IslandScroll, v => _s.IslandScroll = v),
 
                     Heading("Music"),
                     Check("Show what's playing", _s.MusicEnabled, v => _s.MusicEnabled = v),
@@ -171,6 +180,11 @@ sealed class SettingsWindow : Window
         {
             box.IsChecked = value(_s);
         }
+        // The theme switches by itself when it follows Ubuntu's style.
+        _theme.SelectedIndex = Array.FindIndex(Themes, t => t.Item1 == _s.Theme.Name);
+        _lightTheme.SelectedIndex = Array.FindIndex(Themes, t => t.Item1 == _s.LightTheme);
+        _darkTheme.SelectedIndex = Array.FindIndex(Themes, t => t.Item1 == _s.DarkTheme);
+        ApplyVariant();
         _takingOver = false;
     }
 

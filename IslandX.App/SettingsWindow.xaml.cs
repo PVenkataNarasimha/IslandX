@@ -87,6 +87,7 @@ public partial class SettingsWindow : Window
         };
         UnmuteAllButton.Click += (_, _) => _vm.Edit(s => s.NotificationMutedApps = []);
         OpenDiagnosticsButton.Click += (_, _) => Navigate("PageDiagnostics");
+        WelcomeTourButton.Click += (_, _) => new WelcomeWindow(_vm.Settings) { Owner = this }.ShowDialog();
         PackageNote.Text = AppPackage.IsPackaged
             ? "Other apps' notifications on the island, and a list of recent ones. Windows asks you once."
             : "Other apps' notifications on the island. Works only in the installed version: Windows gives notifications only to installed apps.";

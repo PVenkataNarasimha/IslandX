@@ -293,6 +293,37 @@ public partial class DashboardView : UserControl
 
     static Visibility Vis(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>
+    /// Moves between pages with the keyboard: Ctrl and 1 to 9 open the dock's pages in order; the left and right
+    /// arrows go one page along, unless a text box, slider or list has the keyboard. True when the key was used.
+    /// </summary>
+    public bool PageKey(Key key, ModifierKeys modifiers)
+    {
+        var shown = DockItems.Select(d => d.Page).Where(p => _dock[p].Visibility == Visibility.Visible).ToList();
+        DashPage to;
+        if (modifiers == ModifierKeys.Control && key is >= Key.D1 and <= Key.D9 or >= Key.NumPad1 and <= Key.NumPad9)
+        {
+            to = PageKeys.Number(shown, Page, key >= Key.NumPad1 ? key - Key.NumPad0 : key - Key.D0);
+        }
+        else if (modifiers == ModifierKeys.None && key is Key.Left or Key.Right && !TakesArrows(Keyboard.FocusedElement))
+        {
+            to = PageKeys.Move(shown, Page, key == Key.Right ? 1 : -1);
+        }
+        else
+        {
+            return false;
+        }
+        if (to != Page)
+        {
+            ShowPage(to);
+            _dock[to].Focus(); // Tab then goes on from the page's own place in the dock.
+        }
+        return true;
+    }
+
+    static bool TakesArrows(IInputElement? focused) =>
+        focused is System.Windows.Controls.Primitives.TextBoxBase or PasswordBox or Slider or ComboBox or ListBox or System.Windows.Controls.Primitives.ScrollBar;
+
     public void SetControlsAvailable(bool on)
     {
         SetDockAvailable(DashPage.Controls, on);

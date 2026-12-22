@@ -61,6 +61,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<IslandTheme> Presets { get; } = ThemePresets.All();
 
+    /// <summary>The built-in themes' names, for the light-mode and dark-mode choices.</summary>
+    public IReadOnlyList<string> ThemeNames { get; } = [.. ThemePresets.All().Select(t => t.Name)];
+
     /// <summary>Lives in the registry, not in settings.json. Errors are reported through <see cref="Error"/>.</summary>
     public bool StartWithWindows
     {
@@ -105,6 +108,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public void ApplyTheme(IslandTheme theme)
     {
         Settings.Theme = IslandJson.Clone(theme);
+        ThemePresets.Picked(Settings, theme.Name, SystemTheme.IsLight());
         RefreshAll();
         Publish();
     }

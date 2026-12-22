@@ -292,6 +292,7 @@ partial class IslandWindow
 
     void AddPointer()
     {
+        _pill.PointerWheelChanged += OnWheel;
         _pill.PointerEntered += (_, _) =>
         {
             _mouseOver = true;
