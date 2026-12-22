@@ -1,22 +1,37 @@
 using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Platform;
 
 namespace IslandX.Linux;
 
-/// <summary>The few X11 calls Avalonia has no API for: which part of the window takes the mouse, and taking and letting go of the keyboard.</summary>
-sealed partial class X11Window : IDisposable
+/// <summary>The few X11 calls for the island's window that Avalonia has no API for: which part of the window takes the mouse, and taking and letting go of the keyboard.</summary>
+sealed partial class NativeWindow : IDisposable
 {
     const int ShapeInput = 2, ShapeSet = 0, Unsorted = 0, RevertToPointerRoot = 1, ClientMessage = 33;
     const nint SubstructureNotify = 1 << 19, SubstructureRedirect = 1 << 20, FromUser = 2;
 
     nint _display = XOpenDisplay(0);
+    Window? _island;
+
+    /// <summary>
+    /// Before it opens. A dock, like a panel: GNOME keeps it above normal windows, on every workspace, out of
+    /// Alt+Tab, and below fullscreen apps. Not Topmost as well: that would put it above fullscreen apps too.
+    /// </summary>
+    public static void Prepare(Window island) => X11Properties.SetNetWmWindowType(island, X11NetWmWindowType.Dock);
+
+    /// <summary>It opened: the calls below are for this window from now on.</summary>
+    public void Open(Window island) => _island = island;
+
+    nint Handle => _display == 0 ? 0 : _island?.TryGetPlatformHandle()?.Handle ?? 0;
 
     /// <summary>
     /// Asks the desktop for the keyboard, as a wish of the user and without a time. Window.Activate sends the
     /// click's time, which GNOME often finds older than the click it saw itself, and then refuses.
     /// </summary>
-    public void TakeKeyboard(nint window)
+    public void TakeKeyboard()
     {
-        if (_display == 0)
+        if (Handle is not (not 0 and var window))
         {
             return;
         }
@@ -47,14 +62,16 @@ sealed partial class X11Window : IDisposable
 
     /// <summary>
     /// The island's window is as big as the open island; without this, its see-through part would swallow clicks
-    /// meant for the window below. Only this rectangle (in pixels, from the window's top left) takes the mouse; clicks elsewhere go through.</summary>
-    public void SetInput(nint window, int x, int y, int width, int height)
+    /// meant for the window below. Only this part of the window takes the mouse; clicks elsewhere go through.
+    /// </summary>
+    public void SetInput(Rect part)
     {
-        if (_display == 0)
+        if (Handle is not (not 0 and var window))
         {
             return;
         }
-        var area = new XRectangle { X = (short)x, Y = (short)y, Width = (ushort)width, Height = (ushort)height };
+        double k = _island!.RenderScaling;
+        var area = new XRectangle { X = (short)(part.X * k), Y = (short)(part.Y * k), Width = (ushort)Math.Ceiling(part.Width * k), Height = (ushort)Math.Ceiling(part.Height * k) };
         XShapeCombineRectangles(_display, window, ShapeInput, 0, 0, in area, 1, ShapeSet, Unsorted);
         XFlush(_display);
     }

@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using IslandX.Core;
 using IslandX.Linux.Services;
 
@@ -29,7 +30,7 @@ partial class IslandWindow
         public readonly Spring Opacity = new() { Damping = 1, Epsilon = 0.004 };
     }
 
-    readonly X11Window _x11 = new();
+    readonly NativeWindow _native = new();
     readonly bool _desktopAnimates = DesktopSettings.AnimationsEnabled();
     readonly Spring _w = new(), _h = new(), _r = new() { Damping = 1 };
     readonly Border _pill = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true };
@@ -45,6 +46,13 @@ partial class IslandWindow
     Border _gloss = null!;
     Dictionary<Face, Layer> _layers = [];
     Face _face;
+    /// <summary>The closed dashboard's memory goes back to the system: what its pages read isn't needed any more.</summary>
+    readonly DispatcherTimer _tidy = Once(() =>
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        Os.GiveMemoryBack();
+    });
+
     bool _animating, _mouseOver;
     TimeSpan? _lastFrame;
 
@@ -101,7 +109,7 @@ partial class IslandWindow
             Color = Color.FromArgb((byte)(t.ShadowOpacity * 255 / 100), 0, 0, 0),
         });
 
-        _battery = LinuxBattery.Read(LinuxBattery.Folder);
+        _battery = Os.Battery();
         ShowClock();
         ShowBattery();
         ShowMusic();
@@ -142,7 +150,7 @@ partial class IslandWindow
 
     Dashboard BuildDashboard(DashPage page)
     {
-        var d = new Dashboard(_ui, _s, _players, _volume, _notes, _machine, OpenUbuntuSettings, ChangeSettings);
+        var d = new Dashboard(_ui, _s, _players, _volume, _notes, _machine, OpenSystemSettings, ChangeSettings);
         d.CloseClicked += () => Show(Face.Compact);
         d.SettingsClicked += OpenSettings;
         var f = d.FocusView;
@@ -162,6 +170,8 @@ partial class IslandWindow
         };
         d.NotificationsView.QuietToggled += () => ChangeSettings(s => s.NotificationsQuiet = !s.NotificationsQuiet);
         d.NotificationsView.AppMuted += app => ChangeSettings(s => s.NotificationMutedApps.Add(app));
+        d.SearchView.Typed += text => _search?.Type(text);
+        d.SearchView.Chosen += Run;
         d.ClipboardView.Copied += CopyAgain;
         d.ClipboardView.PinToggled += item => ChangeClips(() => _ = item.Pinned ? _clips.Unpin(item) : _clips.Pin(item));
         d.ClipboardView.Removed += item => ChangeClips(() => _clips.Remove(item));
@@ -348,14 +358,11 @@ partial class IslandWindow
         };
     }
 
-    void OpenDashboard()
+    public void OpenDashboard()
     {
         SetHidden(false);
         Show(Face.Dashboard);
-        if (TryGetPlatformHandle() is { } handle)
-        {
-            _x11.TakeKeyboard(handle.Handle); // For typing notes, and to notice a click elsewhere.
-        }
+        _native.TakeKeyboard(); // For typing notes, and to notice a click elsewhere.
         RefreshWeather();
     }
 
@@ -369,7 +376,15 @@ partial class IslandWindow
         }
         if (_face == Face.Dashboard && IsActive)
         {
-            _x11.ReleaseKeyboard();
+            _native.ReleaseKeyboard();
+        }
+        if (_face == Face.Dashboard)
+        {
+            Start(_tidy, 15_000);
+        }
+        else if (face == Face.Dashboard)
+        {
+            _tidy.Stop();
         }
         _face = face;
         if (face != Face.Message)
@@ -393,6 +408,7 @@ partial class IslandWindow
     /// <summary>The pages that say how long ago something was, or read it anew.</summary>
     void EnterLists()
     {
+        OpenSearch(IsOpen(DashPage.Search));
         if (IsOpen(DashPage.Calendar))
         {
             RefreshCalendar();
@@ -414,18 +430,13 @@ partial class IslandWindow
     /// </summary>
     void TakeMouse()
     {
-        if (TryGetPlatformHandle() is not { } handle)
-        {
-            return;
-        }
         if (_hidden)
         {
-            _x11.SetInput(handle.Handle, 0, 0, 0, 0); // Clicks go through.
+            _native.SetInput(default); // Clicks go through.
             return;
         }
-        double k = RenderScaling;
         double w = _mouseOver ? Width : _w.Target, h = _mouseOver ? Height : _h.Target;
-        _x11.SetInput(handle.Handle, (int)((Width - w) / 2 * k), 0, (int)Math.Ceiling(w * k), (int)Math.Ceiling(h * k));
+        _native.SetInput(new Rect((Width - w) / 2, 0, w, h));
     }
 
     /// <summary>Top centre of the main screen, below the desktop's own bar.</summary>
@@ -435,7 +446,7 @@ partial class IslandWindow
         {
             return;
         }
-        int width = (int)Math.Round(Width * screen.Scaling);
+        int width = (int)Math.Round(Width * Os.PlacingScale(this, screen));
         var place = new PixelPoint(screen.Bounds.X + (screen.Bounds.Width - width) / 2, screen.WorkingArea.Y);
         if (place != Position)
         {

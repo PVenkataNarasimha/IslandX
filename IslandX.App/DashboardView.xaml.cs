@@ -11,7 +11,7 @@ using IslandX.Services;
 namespace IslandX.App;
 
 /// <summary>Dashboard pages, each with an icon in the dock.</summary>
-public enum DashPage { Home, Music, Focus, ScreenTime, Clipboard, Notes, System, Controls, Calendar, Notifications, Message, Weather, Units }
+public enum DashPage { Home, Music, Focus, ScreenTime, Clipboard, Notes, System, Controls, Calendar, Notifications, Message, Weather, Units, Search }
 
 /// <summary>
 /// The dashboard a click on the island opens. It only draws and reports
@@ -37,6 +37,7 @@ public partial class DashboardView : UserControl
         (DashPage.Weather, "", "Weather"),
         (DashPage.Units, "", "Units"),
         (DashPage.Message, "", "Message"),
+        (DashPage.Search, "\uE721", "Search"),
     ];
 
     /// <summary>The dock's last button: Windows Settings (a laptop), not IslandX's (the gear in the header).</summary>
@@ -166,6 +167,7 @@ public partial class DashboardView : UserControl
         InitNoteTools();
         InitReminderForm();
         InitPages();
+        InitSearch();
         ShowPage(DashPage.Home);
     }
 
@@ -288,6 +290,10 @@ public partial class DashboardView : UserControl
         if (changed)
         {
             PageChanged?.Invoke(page);
+            if (page == DashPage.Search || before == DashPage.Search)
+            {
+                EnterSearch(page == DashPage.Search);
+            }
         }
     }
 

@@ -290,6 +290,7 @@ public partial class DashboardView
             DashPage.Message => "Notch banner",
             DashPage.Weather => "Today and the next days",
             DashPage.Units => "Convert anything, offline",
+            DashPage.Search => "Arrows choose, Enter opens",
             _ => "",
         };
         EditButton.Visibility = Vis(page == DashPage.Home && !_editMode);

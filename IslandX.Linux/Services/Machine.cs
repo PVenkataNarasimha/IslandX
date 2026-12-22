@@ -38,6 +38,9 @@ sealed class Machine : IDisposable
         Screen.Changed += () => Changed?.Invoke();
     }
 
+    /// <summary>The page with the switches opened. Linux tells about every change already.</summary>
+    public void Look() { }
+
     /// <summary>Listens for changes from now on; nothing polls.</summary>
     public async Task StartAsync()
     {

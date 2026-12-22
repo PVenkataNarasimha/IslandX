@@ -74,7 +74,11 @@ public partial class IslandWindow
         {
             return;
         }
-        string id = Shortcuts.All[index].Id;
+        RunShortcut(Shortcuts.All[index].Id);
+    }
+
+    void RunShortcut(string id)
+    {
         if (id.StartsWith(Shortcuts.PagePrefix, StringComparison.Ordinal)
             && Enum.TryParse<DashPage>(id[Shortcuts.PagePrefix.Length..], ignoreCase: true, out var page))
         {

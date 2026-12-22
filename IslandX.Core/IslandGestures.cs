@@ -84,7 +84,7 @@ public static class PageKeys
 /// <summary>One card of the welcome tour shown on the first start.</summary>
 public sealed record WelcomeCard(string Title, string Text);
 
-/// <summary>The welcome tour: three short cards, the same on Windows and Ubuntu but for where things are.</summary>
+/// <summary>The welcome tour: three short cards, the same everywhere but for where things are.</summary>
 public static class WelcomeTour
 {
     public static IReadOnlyList<WelcomeCard> Cards(bool windows, string openShortcut)
@@ -93,7 +93,7 @@ public static class WelcomeTour
         return
         [
             new("Meet your island",
-                $"It lives at the top of the screen. Point at it for a quick look and click it to open the dashboard{shortcut}. Music, timers and messages show up on it by themselves."),
+                $"It lives at the top of the screen. Point at it for a quick look and click it to open the dashboard{shortcut}. Then just type to find an app, a file or an answer. Music, timers and messages show up on it by themselves."),
             new("Make it yours",
                 windows
                     ? "Right-click the island, or the IslandX icon by the clock, for Settings: themes, shape, motion and which messages appear."

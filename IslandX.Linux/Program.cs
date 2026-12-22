@@ -16,9 +16,9 @@ static class Program
         using var mutex = new Mutex(true, "IslandX.Linux", out bool isFirst);
         // "islandx mic.mute" and so on: what the keyboard shortcuts run. Without one, opening IslandX again opens the island.
         string action = args.FirstOrDefault("open");
-        if (DesktopShortcuts.Actions.All(a => a.Id != action))
+        if (IslandActions.All.All(a => a.Id != action))
         {
-            Console.Error.WriteLine($"IslandX doesn't know \"{action}\". It knows: {string.Join(", ", DesktopShortcuts.Actions.Select(a => a.Id))}");
+            Console.Error.WriteLine($"IslandX doesn't know \"{action}\". It knows: {string.Join(", ", IslandActions.All.Select(a => a.Id))}");
             return 2;
         }
         if (!isFirst)
@@ -31,25 +31,13 @@ static class Program
             Console.Error.WriteLine("IslandX isn't running.");
             return 1;
         }
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
+        if (Os.Missing() is { } missing)
         {
-            Console.Error.WriteLine("IslandX needs an X11 display. On a Wayland desktop, install the xwayland package.");
+            Console.Error.WriteLine(missing);
             return 1;
         }
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnMainWindowClose);
+        return Os.Use(AppBuilder.Configure<App>()).UseSkia().UseHarfBuzz().StartWithClassicDesktopLifetime(args, ShutdownMode.OnMainWindowClose);
     }
-
-    /// <summary>
-    /// Always X11, also on a Wayland desktop (through XWayland): Wayland itself doesn't let an app
-    /// choose its place on the screen or stay above other windows.
-    /// </summary>
-    static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
-        .UseX11()
-        // A small window that rarely changes: drawing it with the processor costs little, and the graphics
-        // driver's memory is never loaded. The Windows island does the same.
-        .With(new X11PlatformOptions { RenderingMode = [X11RenderingMode.Software] })
-        .UseSkia()
-        .UseHarfBuzz();
 }
 
 sealed class App : Application
@@ -64,6 +52,17 @@ sealed class App : Application
         {
             var island = new IslandWindow();
             desktop.MainWindow = island;
+            if (this.TryGetFeature<IActivatableLifetime>() is { } mac)
+            {
+                // On a Mac, opening IslandX again reaches the one that runs already.
+                mac.Activated += (_, e) =>
+                {
+                    if (e.Kind == ActivationKind.Reopen)
+                    {
+                        island.OpenDashboard();
+                    }
+                };
+            }
             // Logging out or "kill": close properly, so the last note is saved.
             _terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c =>
             {

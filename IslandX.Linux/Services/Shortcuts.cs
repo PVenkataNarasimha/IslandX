@@ -1,4 +1,3 @@
-using System.IO.Pipes;
 using IslandX.Core;
 
 namespace IslandX.Linux.Services;
@@ -12,15 +11,15 @@ static class DesktopShortcuts
     const string Schema = "org.gnome.settings-daemon.plugins.media-keys", Key = "custom-keybindings";
     const string Folder = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/islandx-";
 
-    /// <summary>The shared actions, with the two that Windows keeps apart; not those the Ubuntu app has nothing for.</summary>
-    public static readonly IReadOnlyList<ShortcutAction> Actions =
-    [
-        new("open", "Open or close the island", "Island"),
-        new("capture", "New note, with the selected text", "Island"),
-        new("hide", "Hide or show the island", "Island"),
-        .. Shortcuts.All.Where(a => a.Id is not ("page.screentime" or "message.flash"))
-            .Select(a => a.Id.StartsWith(Shortcuts.PagePrefix, StringComparison.Ordinal) ? a with { Name = $"{a.Name} page" } : a),
-    ];
+    public static IReadOnlyList<ShortcutAction> Actions => IslandActions.All;
+
+    public const string Hint = "Click one, then press the keys: Ctrl, Alt or Super with a letter, a digit, Space or F1 to F12. They are added to Ubuntu's own shortcuts; keys that Ubuntu uses already don't arrive here.";
+
+    /// <summary>A shortcut's keys as the user knows them.</summary>
+    public static string Shown(string keys) => keys.Replace("Win+", "Super+");
+
+    /// <summary>GNOME runs "islandx [action]", which <see cref="Remote"/> passes on: nothing more to listen to.</summary>
+    public static void Listen(Action<string> run) { }
 
     static string PathOf(string action) => $"{Folder}{action.Replace('.', '-')}/";
 
@@ -74,53 +73,5 @@ static class DesktopShortcuts
             }
         }
         return (await Command.RunAsync("gsettings", "set", Schema, Key, GnomeKeys.List([.. others, path]))).Error;
-    }
-}
-
-/// <summary>"islandx [action]" tells the running IslandX what to do, through a pipe only this user can open.</summary>
-static class Remote
-{
-    static string PipeName => $"islandx-{Environment.UserName}";
-
-    /// <summary>False when the running one didn't listen.</summary>
-    public static bool Send(string action)
-    {
-        try
-        {
-            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
-            pipe.Connect(2000);
-            using var writer = new StreamWriter(pipe);
-            writer.Write(action);
-            return true;
-        }
-        catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>Runs <paramref name="act"/> with every action sent, until cancelled. On the thread it is called from.</summary>
-    public static async Task ListenAsync(Action<string> act, CancellationToken stop)
-    {
-        while (!stop.IsCancellationRequested)
-        {
-            try
-            {
-                using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await pipe.WaitForConnectionAsync(stop);
-                var text = new byte[64]; // No action is longer.
-                int length = await pipe.ReadAtLeastAsync(text, text.Length, throwOnEndOfStream: false, stop).AsTask().WaitAsync(TimeSpan.FromSeconds(2), stop);
-                act(System.Text.Encoding.UTF8.GetString(text, 0, length));
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException)
-            {
-                Console.Error.WriteLine($"IslandX: a shortcut didn't arrive ({e.Message}).");
-                await Task.Delay(1000, CancellationToken.None);
-            }
-        }
     }
 }

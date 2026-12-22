@@ -10,6 +10,14 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!--
+      Published with only the parts of .NET and Avalonia that are used: half the size on disk. Only libraries made
+      for it are cut; IslandX's own code stays whole, because settings and notes are read by the names in it.
+    -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
   </PropertyGroup>
   <ItemGroup>
     <!-- Where new versions are looked for, as in the Windows app. -->

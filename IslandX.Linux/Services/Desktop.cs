@@ -128,8 +128,16 @@ static class DesktopSettings
 static class UserFolders
 {
     /// <summary>Null when there is none.</summary>
-    /// <param name="name">PICTURES or DOWNLOAD, as xdg-user-dir knows them.</param>
-    public static async Task<string?> FindAsync(string name)
+    public static Task<string?> DownloadsAsync() => FindAsync("DOWNLOAD");
+
+    /// <summary>Where screenshots are saved. Null until the first one made that folder.</summary>
+    public static async Task<string?> ScreenshotsAsync() =>
+        await FindAsync("PICTURES") is { } pictures && Path.Combine(pictures, "Screenshots") is var shots && Directory.Exists(shots) ? shots : null;
+
+    /// <summary>Ubuntu's folder has nothing else in it.</summary>
+    public static bool IsScreenshot(string path) => true;
+
+    static async Task<string?> FindAsync(string name)
     {
         string path = (await Command.RunAsync("xdg-user-dir", name)).Output.Trim();
         // It answers with the home folder when that one is switched off.

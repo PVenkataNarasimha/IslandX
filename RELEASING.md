@@ -92,7 +92,8 @@ releases) has to be public.
      `islandx_0.17.0_amd64.deb` to the release, a few minutes after the rest. If only this part
      fails, the Windows release is out and complete: use *Re-run failed jobs* on the run's page.
      Ubuntu copies don't install updates themselves: from 0.21.0 on they say when a new version is
-     out, and people install the new `.deb` over the old one.
+     out, and people install the new `.deb` over the old one;
+   - and does the same for macOS, with `IslandX-0.17.0-mac-arm64.dmg` and `IslandX-0.17.0-mac-x64.dmg`.
 
    Notes are generated from the commits. Edit the release on GitHub to write your own: IslandX
    shows them on its Updates page.

@@ -87,6 +87,7 @@ public partial class IslandWindow
             }
         };
 
+        InitSearch();
         var d = View.Dashboard;
         d.PageChanged += page =>
         {
@@ -238,6 +239,8 @@ public partial class IslandWindow
         {
             _dashTimer.Stop();
             View.Dashboard.EndEditing();
+            OpenSearch(false);
+            View.Dashboard.EnterSearch(false);
             DropEmptyCapture();
             if (_notesSaveTimer.IsEnabled)
             {

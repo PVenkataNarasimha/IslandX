@@ -8,7 +8,7 @@ namespace IslandX.Linux;
 /// <summary>
 /// Short messages about the PC: the internet drops or comes back, a Bluetooth device connects, the screen's
 /// brightness, a finished download (a click shows it in its folder), a new screenshot (a click opens it).
-/// Everything is told by Ubuntu as it happens; nothing polls.
+/// Everything is told by the system as it happens; nothing polls.
 /// </summary>
 partial class IslandWindow
 {
@@ -74,10 +74,10 @@ partial class IslandWindow
         _machine.Dispose();
     }
 
-    void OpenUbuntuSettings(string page)
+    void OpenSystemSettings(string page)
     {
         Show(Face.Compact); // It would cover the window.
-        Command.Open("gnome-control-center", page);
+        Os.OpenSettings(page);
     }
 
     // Internet
@@ -92,22 +92,17 @@ partial class IslandWindow
     async void ReadNetwork()
     {
         _networkSettled.Stop();
-        (bool Online, string Name) now;
-        try
+        if (await _machine.Network.ReadAsync() is not var (isOnline, name))
         {
-            now = await _machine.Network.ReadAsync();
+            return; // It isn't known, or the connection just went: then another change follows.
         }
-        catch (Exception e) when (Bus.IsRefusal(e))
-        {
-            return; // No NetworkManager, or the connection just went: then another change follows.
-        }
-        if (_online.Report(now.Online, IsQuiet) is not { } online || !_s.NetworkActivity)
+        if (_online.Report(isOnline, IsQuiet) is not { } online || !_s.NetworkActivity)
         {
             return;
         }
         if (online)
         {
-            Say(Icons.Wifi, now.Name.Length > 0 ? $"Back online · {now.Name}" : "Back online", seconds: 3);
+            Say(Icons.Wifi, name.Length > 0 ? $"Back online · {name}" : "Back online", seconds: 3);
         }
         else
         {
@@ -156,12 +151,12 @@ partial class IslandWindow
         _findingFolders = true;
         try
         {
-            if (downloads && await UserFolders.FindAsync("DOWNLOAD") is { } folder)
+            if (downloads && await UserFolders.DownloadsAsync() is { } folder)
             {
                 _downloads = new DownloadWatcher(folder);
                 _downloads.Finished += path => Dispatcher.UIThread.Post(() => ShowDownload(path));
             }
-            if (screenshots && await UserFolders.FindAsync("PICTURES") is { } pictures && Path.Combine(pictures, "Screenshots") is var shots && Directory.Exists(shots))
+            if (screenshots && await UserFolders.ScreenshotsAsync() is { } shots)
             {
                 _screenshots = new ScreenshotWatcher(shots);
                 _screenshots.Saved += OnScreenshotSaved;
@@ -185,6 +180,10 @@ partial class IslandWindow
     /// <summary>On the watcher's thread: the small picture is made there, so the island never waits for it.</summary>
     void OnScreenshotSaved(string path)
     {
+        if (!UserFolders.IsScreenshot(path))
+        {
+            return;
+        }
         Bitmap? picture = null;
         try
         {
@@ -199,7 +198,7 @@ partial class IslandWindow
         {
             if (_s.ScreenshotActivity)
             {
-                Say(Icons.Picture, "Screenshot saved · Open", seconds: 4, picture: picture, click: () => Command.Open("xdg-open", path));
+                Say(Icons.Picture, "Screenshot saved · Open", seconds: 4, picture: picture, click: () => Command.OpenDefault(path));
             }
         });
     }

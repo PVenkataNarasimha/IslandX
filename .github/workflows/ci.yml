@@ -62,9 +62,8 @@ jobs:
         run: ./tools/perf/perf-check.ps1
 
   core-tests:
-    # IslandX itself runs on Windows only (WPF and Windows APIs). Its logic, IslandX.Core, is
-    # plain .NET: testing it on Linux and macOS too keeps it free of Windows assumptions (paths,
-    # line endings, time zones, culture), so it can be reused if IslandX ever comes to them.
+    # IslandX.Core, the logic all three apps share, is plain .NET: testing it on Linux and macOS too
+    # keeps it free of Windows assumptions (paths, line endings, time zones, culture).
     strategy:
       fail-fast: false
       matrix:
@@ -103,4 +102,31 @@ jobs:
         with:
           name: islandx-ubuntu-deb
           path: artifacts/*.deb
+          if-no-files-found: error
+
+  macos:
+    # Builds IslandX for macOS and its .dmg, installs it, opens every page and takes pictures of them.
+    # Both can be downloaded from the run's page.
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the .dmg (warnings are errors)
+        run: packaging/macos/build-dmg.sh
+
+      - name: Install and start it
+        run: packaging/macos/check-app.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: islandx-macos
+          path: |
+            artifacts/*.dmg
+            artifacts/mac-pictures
           if-no-files-found: error

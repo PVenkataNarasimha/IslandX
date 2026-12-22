@@ -129,9 +129,8 @@ partial class IslandWindow
     /// <summary>Asks for the weather when it is on and older than half an hour, or for another city: when the dashboard opens.</summary>
     async Task RefreshWeatherAsync()
     {
-        // Auto: by Ubuntu's region for measurements, which .NET doesn't read.
         var unit = _s.TemperatureUnit != TemperatureUnit.Auto ? _s.TemperatureUnit
-            : LinuxRegion.IsMetric(Environment.GetEnvironmentVariable) ? TemperatureUnit.Celsius : TemperatureUnit.Fahrenheit;
+            : Os.IsMetric() ? TemperatureUnit.Celsius : TemperatureUnit.Fahrenheit;
         var wanted = (_s.WeatherCity, unit);
         if (!_s.WeatherEnabled || _s.WeatherCity.Length == 0 || _weatherLoading
             || (_weather is not null && _weatherFor == wanted && DateTimeOffset.Now - _weather.Updated < TimeSpan.FromMinutes(30)))

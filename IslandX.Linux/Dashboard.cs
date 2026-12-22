@@ -10,7 +10,7 @@ using IslandX.Linux.Services;
 
 namespace IslandX.Linux;
 
-enum DashPage { Home, Controls, Music, Focus, Notes, Calendar, Notifications, Clipboard, Weather, Units, System }
+enum DashPage { Home, Controls, Music, Focus, Notes, Calendar, Notifications, Clipboard, Weather, Units, System, Search }
 
 /// <summary>What opens when the island is clicked: a row of pages, with Home (clock, music, volume) first.</summary>
 sealed class Dashboard : UserControl
@@ -35,6 +35,7 @@ sealed class Dashboard : UserControl
     public ClipboardPage ClipboardView { get; }
     public WeatherPage WeatherView { get; }
     public SystemPage SystemView { get; }
+    public SearchPage SearchView { get; }
     readonly UnitsPage _units;
 
     public DashPage Page { get; private set; }
@@ -76,6 +77,7 @@ sealed class Dashboard : UserControl
         WeatherView = new WeatherPage(ui, s);
         _units = new UnitsPage(ui);
         SystemView = new SystemPage(ui);
+        SearchView = new SearchPage(ui);
 
         // Header
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -84,9 +86,13 @@ sealed class Dashboard : UserControl
         {
             (DashPage.Home, Icons.Home, home), (DashPage.Controls, Icons.Toggle, ControlsView), (DashPage.Music, Icons.Note, ui.Card(_music)), (DashPage.Focus, Icons.Timer, FocusView),
             (DashPage.Notes, Icons.Pencil, NotesView), (DashPage.Calendar, Icons.Calendar, CalendarView), (DashPage.Notifications, Icons.Bell, NotificationsView),
-            (DashPage.Clipboard, Icons.Clipboard, ClipboardView), (DashPage.Weather, Icons.SunCloud, WeatherView), (DashPage.Units, Icons.Swap, _units), (DashPage.System, Icons.Chart, SystemView),
+            (DashPage.Clipboard, Icons.Clipboard, ClipboardView), (DashPage.Weather, Icons.SunCloud, WeatherView), (DashPage.Units, Icons.Swap, _units), (DashPage.System, Icons.Chart, SystemView), (DashPage.Search, Icons.Search, SearchView),
         })
         {
+            if (page == DashPage.Notifications && !Os.ReadsNotifications)
+            {
+                continue;
+            }
             var tab = ui.IconButton(icon, page.ToString(), () => ShowPage(page));
             tab.Height = 32;
             tab.CornerRadius = new CornerRadius(16);
@@ -133,6 +139,25 @@ sealed class Dashboard : UserControl
             ShowPage(to);
             _pages[to].Tab.Focus(); // Tab then goes on from the page's own place in the row.
         }
+        return true;
+    }
+
+    /// <summary>A letter or digit typed where nothing else takes it: the search starts with it. True when it was used.</summary>
+    public bool TypeToSearch(string? text)
+    {
+        if (text is not { Length: > 0 } || !char.IsLetterOrDigit(text[0]) || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox or ComboBox)
+        {
+            return false;
+        }
+        if (Page == DashPage.Search)
+        {
+            text = SearchView.Text + text; // Just opened: the box doesn't have the keyboard yet.
+        }
+        else
+        {
+            ShowPage(DashPage.Search);
+        }
+        SearchView.Enter(text);
         return true;
     }
 

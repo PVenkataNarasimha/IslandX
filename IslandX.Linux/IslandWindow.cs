@@ -1,7 +1,6 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -15,12 +14,12 @@ using IslandX.Linux.Services;
 namespace IslandX.Linux;
 
 /// <summary>
-/// The island: hangs from the top of the screen (below GNOME's top bar). Hover shows a small panel, a click
+/// The island: hangs from the top of the screen (below the desktop's own bar). Hover shows a small panel, a click
 /// opens the dashboard. The window keeps one size, bigger than the open island; only the pill inside it grows.
 /// This part holds what happens; IslandWindow.Faces.cs how it looks and moves, IslandWindow.Daily.cs reminders,
 /// breaks, water and weather, IslandWindow.Alerts.cs the PC's devices, network and new files,
 /// IslandWindow.Live.cs calls, meetings and shortcuts, IslandWindow.Copies.cs the clipboard and notifications,
-/// IslandWindow.Tray.cs the icon in the top bar and hiding.
+/// IslandWindow.Tray.cs the icon in the top bar and hiding, IslandWindow.Search.cs what Search looks through and does.
 /// </summary>
 sealed partial class IslandWindow : Window
 {
@@ -54,7 +53,7 @@ sealed partial class IslandWindow : Window
         }
         if (ThemePresets.ForMode(_s, SystemTheme.IsLight()) is { } now)
         {
-            _s.Theme = now; // Ubuntu changed style while IslandX was closed.
+            _s.Theme = now; // The style changed while IslandX was closed.
         }
 
         Title = "IslandX";
@@ -66,9 +65,7 @@ sealed partial class IslandWindow : Window
         ShowActivated = false;
         Width = Dashboard.DashWidth + 2 * CatchMargin;
         Height = Dashboard.DashHeight + CatchMargin;
-        // A dock, like a panel: GNOME keeps it above normal windows, on every workspace, out of Alt+Tab,
-        // and below fullscreen apps. Not Topmost as well: that would put it above fullscreen apps too.
-        X11Properties.SetNetWmWindowType(this, X11NetWmWindowType.Dock);
+        NativeWindow.Prepare(this);
         Content = new Panel { Background = Brushes.Transparent, Children = { _pill } }; // Transparent, not null: it takes the mouse.
 
         _hoverTimer = Once(() => Show(Face.Preview));
@@ -99,6 +96,7 @@ sealed partial class IslandWindow : Window
         _volume.RecordersChanged += ReadRecorders;
         Opened += (_, _) =>
         {
+            _native.Open(this);
             Place();
             TakeMouse();
             Screens.Changed += (_, _) => Place();
@@ -126,6 +124,7 @@ sealed partial class IslandWindow : Window
             StartMorning();
             SelectedText.Watch();
             _ = Remote.ListenAsync(Run, _stopListening.Token);
+            DesktopShortcuts.Listen(Run);
             DispatcherTimer.RunOnce(Report, TimeSpan.FromSeconds(1));
         };
         // The dashboard takes the keyboard (for notes); using another window closes it.
@@ -146,6 +145,7 @@ sealed partial class IslandWindow : Window
                 e.Handled = true;
             }
         }, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, (_, e) => e.Handled = _face == Face.Dashboard && _dash.TypeToSearch(e.Text), RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && _face == Face.Dashboard)
@@ -165,7 +165,7 @@ sealed partial class IslandWindow : Window
             StopTray();
             _players.Dispose();
             _volume.Dispose();
-            _x11.Dispose();
+            _native.Dispose();
         };
     }
 
@@ -175,7 +175,7 @@ sealed partial class IslandWindow : Window
     {
         Place(); // The desktop's bar may have appeared or moved since.
         var before = _battery;
-        _battery = LinuxBattery.Read(LinuxBattery.Folder);
+        _battery = Os.Battery();
         ShowClock();
         ShowWater(); // A new day starts at zero.
         WatchFolders(); // The first screenshot makes its folder.
@@ -324,7 +324,7 @@ sealed partial class IslandWindow : Window
         var theme = ThemePresets.ForMode(settings, SystemTheme.IsLight());
         if (theme is not null)
         {
-            // Following Ubuntu was just turned on, or the theme for the current style was changed.
+            // Following the system was just turned on, or the theme for the current style was changed.
             settings = IslandJson.Clone(settings);
             settings.Theme = theme;
         }
@@ -373,8 +373,7 @@ sealed partial class IslandWindow : Window
     void Report()
     {
         var screen = Screens.Primary;
-        Console.WriteLine($"IslandX: desktop {Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "?"}"
-            + $" ({Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? "?"}), screen {screen?.Bounds}, work area {screen?.WorkingArea},"
+        Console.WriteLine($"IslandX: desktop {Os.Desktop}, screen {screen?.Bounds}, work area {screen?.WorkingArea},"
             + $" scale {screen?.Scaling}, window at {Position}, see-through: {ActualTransparencyLevel}");
     }
 

@@ -24,7 +24,7 @@ sealed class WelcomeWindow : Window
     readonly IBrush _accent;
     int _at;
 
-    /// <summary>Shows the tour, with the island's own shortcut in it when GNOME has one.</summary>
+    /// <summary>Shows the tour, with the island's own shortcut in it when there is one.</summary>
     public static async void Open(IslandSettings settings, Window? owner = null)
     {
         var keys = await DesktopShortcuts.ReadAsync();

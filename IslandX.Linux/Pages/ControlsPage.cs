@@ -77,7 +77,7 @@ sealed class ControlsPage : UserControl
     IReadOnlyList<Line> _lines = [];
     bool _showsBluetooth, _reading, _again, _busy;
 
-    /// <param name="openSettings">Opens a page of Ubuntu's Settings.</param>
+    /// <param name="openSettings">Opens a page of the system's settings: wifi or bluetooth.</param>
     public ControlsPage(Ui ui, Machine machine, Action<string> openSettings)
     {
         (_ui, _machine, _openSettings) = (ui, machine, openSettings);
@@ -97,7 +97,7 @@ sealed class ControlsPage : UserControl
         _wifiTab = ui.TextButton("Wi-Fi", () => ShowList(bluetooth: false), small: true);
         _bluetoothTab = ui.TextButton("Bluetooth", () => ShowList(bluetooth: true), small: true);
         _scan = ui.IconButton(Icons.Reset, "Look for networks", () => ReadNetworks(scan: true), 28);
-        var settings = ui.IconButton(Icons.Sliders, "Open Ubuntu's settings", () => openSettings(_showsBluetooth ? "bluetooth" : "wifi"), 28);
+        var settings = ui.IconButton(Icons.Sliders, $"Open {Os.Name}'s settings", () => openSettings(_showsBluetooth ? "bluetooth" : "wifi"), 28);
         var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _scan, settings } };
         DockPanel.SetDock(end, Dock.Right);
         var header = new DockPanel
@@ -127,6 +127,7 @@ sealed class ControlsPage : UserControl
         Say("");
         ShowLevels();
         _ = _machine.Microphone.ReadAsync();
+        _machine.Look();
         await ReadAsync();
         if (_wifiState is null && _machine.Bluetooth.Current is not null)
         {
@@ -221,7 +222,7 @@ sealed class ControlsPage : UserControl
             _powerRow.Children.Clear();
             foreach (string mode in all)
             {
-                // As Ubuntu's Settings call them, shorter.
+                // As the system's settings call them, shorter.
                 string name = mode switch { "power-saver" => "Saver", "balanced" => "Balanced", "performance" => "Performance", _ => mode };
                 _powerRow.Children.Add(_ui.TextButton(name, () => SetMode(mode), small: true));
             }
@@ -262,14 +263,14 @@ sealed class ControlsPage : UserControl
         _bluetoothTab.IsVisible = b is not null;
         _ui.Mark(_wifiTab, !bluetooth);
         _ui.Mark(_bluetoothTab, bluetooth);
-        _scan.IsVisible = !bluetooth && _wifiState is { On: true };
+        _scan.IsVisible = Os.ListsNetworks && !bluetooth && _wifiState is { On: true };
 
         IReadOnlyList<Line> lines = bluetooth
             ? b is { On: true } ? [.. b.Devices.Select(d => new Line(d.Name, !d.Connected ? "" : d.Battery is { } p ? $"Connected · {p}%" : "Connected", d))] : []
             : [.. _networks.Select(n => new Line(n.Name, n.Connected ? "Connected" : n.IsReady ? $"{n.Signal}%" : $"Password · {n.Signal}%", n))];
         string empty = bluetooth
-            ? b switch { null => "No Bluetooth on this PC.", { On: false } => "Bluetooth is off.", _ => "No paired devices. Pair one in Ubuntu's settings." }
-            : _wifiState switch { null => "No Wi-Fi on this PC.", { On: false } => "Wi-Fi is off.", _ => "Looking for networks…" };
+            ? b switch { null => "No Bluetooth on this PC.", { On: false } => "Bluetooth is off.", _ => $"No paired devices. Pair one in {Os.Name}'s settings." }
+            : _wifiState switch { null => "No Wi-Fi on this PC.", { On: false } => "Wi-Fi is off.", _ => Os.ListsNetworks ? "Looking for networks…" : $"Choose a network in {Os.Name}'s settings: the button above." };
         if (lines.Count > 0 && lines.SequenceEqual(_lines))
         {
             return; // The same: leave it as it is under the mouse.
@@ -310,7 +311,7 @@ sealed class ControlsPage : UserControl
         }
         if (item is WifiNetwork { IsReady: false })
         {
-            _openSettings("wifi"); // Ubuntu asks for the password itself.
+            _openSettings("wifi"); // The system asks for the password itself.
             return;
         }
         _busy = true;

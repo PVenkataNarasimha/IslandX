@@ -4,8 +4,8 @@ using Avalonia.Platform;
 namespace IslandX.Linux.Services;
 
 /// <summary>
-/// Whether Ubuntu's style is light or dark (Settings > Appearance), as the desktop portal reports it
-/// through Avalonia. "No preference" counts as light, as Ubuntu shows it.
+/// Whether the system's style is light or dark, as Avalonia reports it (on Ubuntu from the desktop portal).
+/// "No preference" counts as light, as Ubuntu shows it.
 /// </summary>
 static class SystemTheme
 {

@@ -67,7 +67,7 @@ sealed class SettingsWindow : Window
                     startup, note,
                     Button("Show the welcome tour", () => WelcomeWindow.Open(_s, this)),
                     Row("Your name", Text(_s.GreetingName, "For the greeting", v => _s.GreetingName = v)),
-                    Row("Clock", Choice([(ClockFormat.Windows, "As Ubuntu shows it"), (ClockFormat.TwelveHour, "12-hour (3:05 PM)"), (ClockFormat.TwentyFourHour, "24-hour (15:05)")],
+                    Row("Clock", Choice([(ClockFormat.Windows, $"As {Os.Name} shows it"), (ClockFormat.TwelveHour, "12-hour (3:05 PM)"), (ClockFormat.TwentyFourHour, "24-hour (15:05)")],
                         _s.ClockFormat, v => _s.ClockFormat = v)),
 
                     Heading("Appearance"),
@@ -77,10 +77,10 @@ sealed class SettingsWindow : Window
                         ThemePresets.Picked(_s, name, SystemTheme.IsLight());
                         ApplyVariant();
                     })),
-                    Check("Follow Ubuntu's light and dark style", _s.ThemeFollowsSystem, v => _s.ThemeFollowsSystem = v),
+                    Check($"Follow {Os.Name}'s light and dark style", _s.ThemeFollowsSystem, v => _s.ThemeFollowsSystem = v),
                     Row("In the light style", _lightTheme = Choice(Themes, _s.LightTheme, v => _s.LightTheme = v)),
                     Row("In the dark style", _darkTheme = Choice(Themes, _s.DarkTheme, v => _s.DarkTheme = v)),
-                    Hint("A theme picked above while following becomes the one for the style Ubuntu is in now."),
+                    Hint($"A theme picked above while following becomes the one for the style {Os.Name} is in now."),
                     Row("Motion", Choice([(MotionStyle.Calm, "Calm: slower, no bounce"), (MotionStyle.Smooth, "Smooth: quick, settles softly"), (MotionStyle.Bouncy, "Bouncy: springs past and back")],
                         _s.MotionStyle, v => _s.MotionStyle = v)),
                     Check("Edge light: a light runs along the island's outline when something happens", _s.EdgeLight, v => _s.EdgeLight = v),
@@ -90,16 +90,16 @@ sealed class SettingsWindow : Window
                     Check("Show what's playing", _s.MusicEnabled, v => _s.MusicEnabled = v),
                     Check("Open the island for a moment when a new song starts", _s.MusicShowOnTrackChange, v => _s.MusicShowOnTrackChange = v),
                     Check("Take colours from the album picture", _s.MusicArtColors, v => _s.MusicArtColors = v),
-                    Check("Also from web browsers", _s.MusicFromBrowsers, v => _s.MusicFromBrowsers = v),
+                    When(Os.FollowsBrowsers, Check("Also from web browsers", _s.MusicFromBrowsers, v => _s.MusicFromBrowsers = v)),
 
                     Heading("Messages on the island"),
                     Check("Volume changes", _s.VolumeActivity, v => _s.VolumeActivity = v),
                     Check("Charging and low battery", _s.BatteryActivities, v => _s.BatteryActivities = v),
                     Check("The battery is charged", _s.ChargedActivity, v => _s.ChargedActivity = v),
                     Row("Charged at (%)", Number(_s.ChargedPercent, 50, 100, v => _s.ChargedPercent = v)),
-                    Check("Screen brightness changes", _s.BrightnessActivity, v => _s.BrightnessActivity = v),
+                    When(Os.TellsDevices, Check("Screen brightness changes", _s.BrightnessActivity, v => _s.BrightnessActivity = v)),
                     Check("The internet connection drops or comes back", _s.NetworkActivity, v => _s.NetworkActivity = v),
-                    Check("A Bluetooth device connects or disconnects", _s.BluetoothActivity, v => _s.BluetoothActivity = v),
+                    When(Os.TellsDevices, Check("A Bluetooth device connects or disconnects", _s.BluetoothActivity, v => _s.BluetoothActivity = v)),
                     Check("A browser finishes a download", _s.DownloadActivity, v => _s.DownloadActivity = v),
                     Check("A screenshot is saved", _s.ScreenshotActivity, v => _s.ScreenshotActivity = v),
                     Check("An app turns the camera on or off", _s.SensorActivity, v => _s.SensorActivity = v),
@@ -107,20 +107,27 @@ sealed class SettingsWindow : Window
                     Check("How long a call runs (an app uses the microphone); a click on it mutes", _s.CallTimer, v => _s.CallTimer = v),
                     Check("Something is copied", _s.CopiedActivity, v => _s.CopiedActivity = v),
 
-                    Heading("Notifications"),
-                    Shared("Keep other apps' notifications on the Notifications page", s => s.NotificationsEnabled, v => _s.NotificationsEnabled = v),
-                    Check("Show them on the island instead of Ubuntu's own pop-ups", _s.NotificationsOnIsland, v =>
+                    When(Os.ReadsNotifications, new StackPanel
                     {
-                        _s.NotificationsOnIsland = v;
-                        _s.NotificationsEnabled |= v; // Nothing to show without.
+                        Spacing = 12,
+                        Children =
+                        {
+                            Heading("Notifications"),
+                            Shared("Keep other apps' notifications on the Notifications page", s => s.NotificationsEnabled, v => _s.NotificationsEnabled = v),
+                            Check("Show them on the island instead of Ubuntu's own pop-ups", _s.NotificationsOnIsland, v =>
+                            {
+                                _s.NotificationsOnIsland = v;
+                                _s.NotificationsEnabled |= v; // Nothing to show without.
+                            }),
+                            Hint("Ubuntu's Do Not Disturb is on while the island shows them, and off again when IslandX closes."),
+                            Shared("Quiet: none on the island", s => s.NotificationsQuiet, v => _s.NotificationsQuiet = v),
+                            Check("Quiet while a round of focus runs", _s.NotificationsQuietDuringFocus, v => _s.NotificationsQuietDuringFocus = v),
+                            _ignored,
+                        },
                     }),
-                    Hint("Ubuntu's Do Not Disturb is on while the island shows them, and off again when IslandX closes."),
-                    Shared("Quiet: none on the island", s => s.NotificationsQuiet, v => _s.NotificationsQuiet = v),
-                    Check("Quiet while a round of focus runs", _s.NotificationsQuietDuringFocus, v => _s.NotificationsQuietDuringFocus = v),
-                    _ignored,
 
                     Heading("Calendar"),
-                    Shared("Show the calendars of Ubuntu's own Calendar app", s => s.CalendarEnabled, v => _s.CalendarEnabled = v),
+                    Shared($"Show the calendars of {Os.Name}'s own Calendar app", s => s.CalendarEnabled, v => _s.CalendarEnabled = v),
                     Check("Count down to the next meeting on the closed island", _s.CalendarReminders, v => _s.CalendarReminders = v),
                     Row("Minutes before", Number(_s.CalendarReminderMinutes, 1, 120, v => _s.CalendarReminderMinutes = v)),
                     Check("Morning briefing: the day's meetings and the weather, the first time I use the PC in the morning", _s.MorningBriefing, v => _s.MorningBriefing = v),
@@ -148,7 +155,7 @@ sealed class SettingsWindow : Window
 
                     Heading("Weather"),
                     Shared("Show the weather (type your city on the island's Weather page)", s => s.WeatherEnabled, v => _s.WeatherEnabled = v),
-                    Row("Temperature", Choice([(TemperatureUnit.Auto, "As Ubuntu's region"), (TemperatureUnit.Celsius, "Celsius"), (TemperatureUnit.Fahrenheit, "Fahrenheit")],
+                    Row("Temperature", Choice([(TemperatureUnit.Auto, $"As {Os.Name}'s region"), (TemperatureUnit.Celsius, "Celsius"), (TemperatureUnit.Fahrenheit, "Fahrenheit")],
                         _s.TemperatureUnit, v => _s.TemperatureUnit = v)),
                     Hint("From Open-Meteo, a free weather service. Only the city's name and place are sent."),
 
@@ -157,9 +164,9 @@ sealed class SettingsWindow : Window
                     Row("Versions", Choice([(UpdateChannel.Stable, "Finished versions"), (UpdateChannel.Preview, "Also previews (may have bugs)")], _s.UpdateChannel, v => _s.UpdateChannel = v)),
                     _updateStatus,
                     _updateButtons,
-                    Hint("IslandX asks GitHub, where it is published, and sends nothing about you. It never installs anything itself: download the new .deb and open it to install it."),
+                    Hint("IslandX asks GitHub, where it is published, and sends nothing about you. It never installs anything itself: download the new version and open it to install it."),
 
-                    Hint($"\nIslandX {Releases.Text(UpdateWatcher.Installed)} for Ubuntu. Settings and notes stay on this PC."),
+                    Hint($"\nIslandX {Releases.Text(UpdateWatcher.Installed)} for {Os.Name}. Settings and notes stay on this PC."),
                 },
             },
         };
@@ -180,7 +187,7 @@ sealed class SettingsWindow : Window
         {
             box.IsChecked = value(_s);
         }
-        // The theme switches by itself when it follows Ubuntu's style.
+        // The theme switches by itself when it follows the system's style.
         _theme.SelectedIndex = Array.FindIndex(Themes, t => t.Item1 == _s.Theme.Name);
         _lightTheme.SelectedIndex = Array.FindIndex(Themes, t => t.Item1 == _s.LightTheme);
         _darkTheme.SelectedIndex = Array.FindIndex(Themes, t => t.Item1 == _s.DarkTheme);
@@ -240,7 +247,7 @@ sealed class SettingsWindow : Window
         return new DockPanel { Children = { buttons, new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis } } };
     }
 
-    // Keyboard shortcuts: kept by GNOME, so they are read from there
+    // Keyboard shortcuts
 
     async void ShowShortcuts()
     {
@@ -252,7 +259,7 @@ sealed class SettingsWindow : Window
             return;
         }
         var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false, Foreground = Brushes.IndianRed };
-        _shortcuts.Children.AddRange([Hint("Click one, then press the keys: Ctrl, Alt or Super with a letter, a digit, Space or F1 to F12. They are added to Ubuntu's own shortcuts; keys that Ubuntu uses already don't arrive here."), problem]);
+        _shortcuts.Children.AddRange([Hint(DesktopShortcuts.Hint), problem]);
         foreach (var action in DesktopShortcuts.Actions)
         {
             var set = new Button { Width = 170, HorizontalContentAlignment = HorizontalAlignment.Center };
@@ -283,7 +290,7 @@ sealed class SettingsWindow : Window
             void ShowKeys()
             {
                 string text = keys.GetValueOrDefault(action.Id, "");
-                text = text.Replace("Win+", "Super+"); // Its name on Ubuntu.
+                text = DesktopShortcuts.Shown(text);
                 set.Content = text.Length > 0 ? text : "Set…";
                 none.IsVisible = text.Length > 0;
                 AutomationProperties.SetName(set, $"{action.Name}: {(text.Length > 0 ? text : "no keys")}");
@@ -313,6 +320,13 @@ sealed class SettingsWindow : Window
             + (e.Key is >= Key.D0 and <= Key.D9 ? (e.Key - Key.D0).ToString() : e.Key.ToString());
         // Shift alone types: it would take a letter from every app.
         return Hotkey.TryParse(text, out var h) && h.Modifiers != HotkeyModifiers.Shift ? h : null;
+    }
+
+    /// <summary>Hidden where the system has nothing for it.</summary>
+    static Control When(bool available, Control control)
+    {
+        control.IsVisible = available;
+        return control;
     }
 
     static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap };

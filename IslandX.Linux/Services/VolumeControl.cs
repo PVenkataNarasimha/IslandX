@@ -121,6 +121,10 @@ sealed class VolumeControl(string kind) : IDisposable
         _reading = false;
     }
 
+    /// <summary>The apps that record from a microphone now, by name.</summary>
+    public static async Task<IReadOnlySet<string>> RecordingAppsAsync() =>
+        Recorders.Read(await RunAsync("-f", "json", "list", "source-outputs"), await RunAsync("list", "short", "sources"));
+
     static async Task<string> RunAsync(params string[] args) => (await Command.RunAsync("pactl", args)).Output; // Without pactl, Start says so once.
 
     public void Dispose()

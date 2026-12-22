@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>IslandX</string>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.islandx</string>
+    <key>CFBundleExecutable</key>
+    <string>islandx</string>
+    <key>CFBundleIconFile</key>
+    <string>islandx</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>$version$</string>
+    <key>CFBundleVersion</key>
+    <string>$version$</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.productivity</string>
+    <!-- No icon in the Dock: the island and its icon in the menu bar are all there is. -->
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <!-- What macOS shows when it asks the user. -->
+    <key>NSAppleEventsUsageDescription</key>
+    <string>To show what Spotify or Music plays, and to pause and skip songs.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>To show your calendars on the Calendar page. IslandX never changes them.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>To show your calendars on the Calendar page. IslandX never changes them.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>To switch Bluetooth on and off and to connect your devices.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>To say when a download is finished, and to find your files in Search.</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>To show new screenshots, and to find your files in Search.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>To find your files in Search.</string>
+</dict>
+</plist>

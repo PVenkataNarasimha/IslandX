@@ -41,7 +41,10 @@ public sealed record ReleaseInfo(
     /// <summary>The Ubuntu package: islandx_1.2.3_amd64.deb (from 0.20.0 on).</summary>
     public ReleaseAsset? Deb => Assets.FirstOrDefault(a => a.Name.Equals($"islandx_{VersionText}_amd64.deb", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Its SHA-256 checksum file: IslandX-1.2.3.msix.sha256.</summary>
+    /// <summary>The Mac app for a processor, "arm64" (Apple's own) or "x64" (Intel): IslandX-1.2.3-mac-arm64.dmg.</summary>
+    public ReleaseAsset? Dmg(string processor) => Assets.FirstOrDefault(a => a.Name.Equals($"IslandX-{VersionText}-mac-{processor}.dmg", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The SHA-256 checksum file of <see cref="Package"/>: IslandX-1.2.3.msix.sha256.</summary>
     public ReleaseAsset? Checksum => Assets.FirstOrDefault(a => a.Name.Equals($"IslandX-{VersionText}.msix.sha256", StringComparison.OrdinalIgnoreCase));
 }
 

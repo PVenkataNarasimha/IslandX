@@ -26,6 +26,7 @@ public static class Shortcuts
         new("page.system", "System", "Open a page"),
         new("page.weather", "Weather", "Open a page"),
         new("page.units", "Units", "Open a page"),
+        new("page.search", "Search", "Open a page"),
         new("media.playpause", "Play or pause", "Music"),
         new("media.next", "Next track", "Music"),
         new("media.previous", "Previous track", "Music"),

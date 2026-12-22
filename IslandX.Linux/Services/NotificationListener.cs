@@ -122,6 +122,14 @@ sealed class NotificationListener : IDisposable
 /// <summary>Installed apps, by the name of their .desktop file.</summary>
 static class DesktopApps
 {
+    /// <summary>Where .desktop files are, the user's own first.</summary>
+    public static IEnumerable<string> Folders()
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string shared = Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } dirs ? dirs : "/usr/local/share:/usr/share:/var/lib/snapd/desktop:/var/lib/flatpak/exports/share";
+        return shared.Split(':', StringSplitOptions.RemoveEmptyEntries).Prepend(home).Select(f => Path.Combine(f, "applications")).Distinct();
+    }
+
     /// <summary>"org.gnome.Nautilus" is "Files". Null when there is no such app.</summary>
     public static string? NameOf(string id)
     {
@@ -130,11 +138,9 @@ static class DesktopApps
         {
             return null;
         }
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string shared = Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } dirs ? dirs : "/usr/local/share:/usr/share:/var/lib/snapd/desktop:/var/lib/flatpak/exports/share";
-        foreach (string folder in shared.Split(':').Prepend(home))
+        foreach (string folder in Folders())
         {
-            string file = Path.Combine(folder, "applications", id + ".desktop");
+            string file = Path.Combine(folder, id + ".desktop");
             try
             {
                 if (File.Exists(file) && File.ReadLines(file).FirstOrDefault(l => l.StartsWith("Name=", StringComparison.Ordinal)) is { } line)

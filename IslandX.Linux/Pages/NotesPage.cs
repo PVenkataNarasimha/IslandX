@@ -143,7 +143,7 @@ sealed class NotesPage : UserControl
         ShowHint();
     }
 
-    void Open(Note? note)
+    public void Open(Note? note)
     {
         _note = note;
         _list.Children.Clear();
@@ -283,7 +283,7 @@ sealed class NotesPage : UserControl
     }
 
     /// <summary>To the end of the Reminders note, made the first time, where it can be read, changed or deleted like any line.</summary>
-    void AddReminder(string line)
+    public void AddReminder(string line)
     {
         if ((_notes.All.FirstOrDefault(n => n.Text.TrimStart().Split('\n')[0].Trim() == RemindersTitle && n.Text.Length + line.Length < NotesFile.MaxLength)
             ?? _notes.Add()) is not { } note)

@@ -1,14 +1,8 @@
-using Avalonia;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using IslandX.Core;
 using Tmds.DBus.Protocol;
 
 namespace IslandX.Linux.Services;
-
-/// <summary>What a music player is playing.</summary>
-sealed record Track(string Player, string AppName, string Title, string Artist, string ArtUrl, string TrackId, MediaTimeline Timeline,
-    bool IsPlaying, bool CanPrevious, bool CanNext, bool CanPlayPause, bool CanSeek, bool FromBrowser);
 
 /// <summary>
 /// Follows the music players on the session bus (MPRIS: Spotify, browsers, VLC, Rhythmbox and most others).
@@ -17,22 +11,20 @@ sealed record Track(string Player, string AppName, string Title, string Artist, 
 sealed class MediaPlayers : IDisposable
 {
     const string ObjectPath = "/org/mpris/MediaPlayer2", PlayerInterface = "org.mpris.MediaPlayer2.Player", Properties = "org.freedesktop.DBus.Properties";
-    const int MaxArtBytes = 8 * 1024 * 1024;
     static readonly TimeSpan Patience = TimeSpan.FromSeconds(3); // A player that hangs is skipped.
 
-    readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = MaxArtBytes };
+    readonly AlbumArt _art = new();
     readonly Dictionary<string, string> _names = [];
     DBusConnection? _bus;
     bool _reading, _again;
-    string _artUrl = "";
 
     public Track? Current { get; private set; }
 
     /// <summary>The current track's picture; arrives a moment after the track.</summary>
-    public Bitmap? Art { get; private set; }
+    public Bitmap? Art => _art.Picture;
 
     /// <summary>The picture's main colour (<see cref="ArtColor"/>), or null.</summary>
-    public string? ArtHex { get; private set; }
+    public string? ArtHex => _art.Hex;
 
     /// <summary>Browser tabs count as players too.</summary>
     public bool FromBrowsers { get; set; } = true;
@@ -170,7 +162,10 @@ sealed class MediaPlayers : IDisposable
         // One that plays first; among paused ones, the one already shown.
         Current = tracks.OrderByDescending(t => t.IsPlaying).ThenByDescending(t => t.Player == Current?.Player).FirstOrDefault();
         Changed?.Invoke();
-        await LoadArtAsync(Current?.ArtUrl ?? "");
+        if (await _art.LoadAsync(Current?.ArtUrl ?? ""))
+        {
+            Changed?.Invoke();
+        }
     }
 
     async Task<Track?> ReadPlayerAsync(string player)
@@ -232,69 +227,9 @@ sealed class MediaPlayers : IDisposable
     static TimeSpan Micros(Dictionary<string, VariantValue> d, string key) =>
         Number(d, key) is { } n and > 0 and < 1e13 ? TimeSpan.FromMicroseconds(n) : TimeSpan.Zero;
 
-    // Pictures: a file the player wrote, or an https address (Spotify's are on its own servers).
-
-    async Task LoadArtAsync(string url)
-    {
-        if (url == _artUrl)
-        {
-            return;
-        }
-        _artUrl = url;
-        Bitmap? art = null;
-        string? hex = null;
-        try
-        {
-            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && await BytesAsync(uri) is { } bytes)
-            {
-                (art, hex) = await Task.Run(() => Decode(bytes));
-            }
-        }
-        catch (Exception e)
-        {
-            Console.Error.WriteLine($"IslandX: no album picture ({e.Message}).");
-        }
-        // The old one isn't disposed here: a frame being drawn may still use it.
-        (Art, ArtHex) = (art, hex);
-        Changed?.Invoke();
-    }
-
-    async Task<byte[]?> BytesAsync(Uri uri)
-    {
-        if (uri.IsFile)
-        {
-            var file = new FileInfo(uri.LocalPath);
-            return file.Exists && file.Length <= MaxArtBytes ? await File.ReadAllBytesAsync(file.FullName) : null;
-        }
-        return uri.Scheme == Uri.UriSchemeHttps ? await _http.GetByteArrayAsync(uri) : null;
-    }
-
-    static (Bitmap, string?) Decode(byte[] bytes)
-    {
-        using var stream = new MemoryStream(bytes);
-        var art = Bitmap.DecodeToWidth(stream, 240);
-        using var small = art.CreateScaledBitmap(new PixelSize(32, 32));
-        var pixels = new byte[32 * 32 * 4];
-        unsafe
-        {
-            fixed (byte* p = pixels)
-            {
-                small.CopyPixels(new PixelRect(0, 0, 32, 32), (nint)p, pixels.Length, 32 * 4);
-            }
-        }
-        if (small.Format == PixelFormats.Rgba8888)
-        {
-            for (int i = 0; i < pixels.Length; i += 4)
-            {
-                (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
-            }
-        }
-        return (art, ArtColor.Pick(pixels));
-    }
-
     public void Dispose()
     {
         _bus?.Dispose();
-        _http.Dispose();
+        _art.Dispose();
     }
 }

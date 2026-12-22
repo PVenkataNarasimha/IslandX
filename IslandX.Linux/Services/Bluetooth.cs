@@ -4,12 +4,6 @@ using Parts = System.Collections.Generic.Dictionary<string, System.Collections.G
 
 namespace IslandX.Linux.Services;
 
-/// <summary>A paired Bluetooth device; its battery in percent when it tells.</summary>
-sealed record BluetoothDevice(string Path, string Name, bool Connected, int? Battery);
-
-/// <summary>Bluetooth is on or off, and the paired devices, connected ones first.</summary>
-sealed record BluetoothState(bool On, IReadOnlyList<BluetoothDevice> Devices);
-
 /// <summary>Bluetooth through BlueZ, Linux's own: the switch, the paired devices, and a signal when one connects or leaves.</summary>
 /// <param name="system">The system bus.</param>
 sealed class Bluetooth(Bus system, RadioBlocks blocks)

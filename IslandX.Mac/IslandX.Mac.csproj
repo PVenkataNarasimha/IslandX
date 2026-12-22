@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    IslandX for macOS: the same screens as the Ubuntu app, from the same files. Only what asks the system
+    something (Services, NativeWindow.cs) is written for the Mac, with the same class names, and in the
+    same namespace, so the shared files need no conditions.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>islandx</AssemblyName>
+    <RootNamespace>IslandX.Linux</RootNamespace>
+    <Description>IslandX - Dynamic Island for macOS</Description>
+    <!-- One thread for garbage collection and no background copy of the heap: a small app, less memory. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!--
+      Published with only the parts of .NET and Avalonia that are used: half the size on disk. Only libraries made
+      for it are cut; IslandX's own code stays whole, because settings and notes are read by the names in it.
+    -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Where new versions are looked for, as in the Windows app. -->
+    <AssemblyMetadata Include="IslandXGitHubOwner" Value="$(IslandXGitHubOwner)" />
+    <AssemblyMetadata Include="IslandXGitHubRepo" Value="$(IslandXGitHubRepo)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\IslandX.Linux\*.cs" Exclude="..\IslandX.Linux\NativeWindow.cs" LinkBase="Shared" />
+    <Compile Include="..\IslandX.Linux\Pages\*.cs" LinkBase="Shared\Pages" />
+    <Compile Include="..\IslandX.Linux\Services\AlbumArt.cs;..\IslandX.Linux\Services\Command.cs;..\IslandX.Linux\Services\Remote.cs;..\IslandX.Linux\Services\SystemTheme.cs;..\IslandX.Linux\Services\UpdateWatcher.cs" LinkBase="Shared\Services" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Not Avalonia.Desktop: it brings the parts for Windows and Linux too. -->
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Native" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <ProjectReference Include="..\IslandX.Core\IslandX.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The icon in the menu bar. -->
+    <EmbeddedResource Include="..\packaging\linux\islandx.png" LogicalName="islandx.png" />
+  </ItemGroup>
+</Project>

@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace IslandX.Linux.Services;
 
-/// <summary>Runs one of Ubuntu's own commands and reads what it prints, in English whatever the desktop speaks.</summary>
+/// <summary>Runs one of the system's own commands and reads what it prints, in English whatever the desktop speaks.</summary>
 static class Command
 {
     /// <summary>What it printed, and its complaint when it failed (null when it worked).</summary>
@@ -31,7 +31,10 @@ static class Command
         return info;
     }
 
-    /// <summary>Opens a file or page in the user's own app, and doesn't wait for it.</summary>
+    /// <summary>Opens a file, folder or page in the app the user has for it.</summary>
+    public static void OpenDefault(string target) => Open(Os.Opener, target);
+
+    /// <summary>Starts a program and doesn't wait for it.</summary>
     public static void Open(string program, params string[] args)
     {
         try
