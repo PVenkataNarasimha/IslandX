@@ -17,6 +17,7 @@ island=$app/Contents/MacOS/islandx
 data="$HOME/Library/Application Support/IslandX"
 log=$(mktemp)
 pid=
+failed=0
 
 stopped() { cat "$log" "$log.errors"; echo "::error::IslandX $1"; exit 1; }
 memory() { echo "Memory $1: $(footprint "$pid" 2>/dev/null | sed -n 's/.*Footprint: \([0-9.]* [A-Z]*\).*/\1/p' | head -1), resident $(($(ps -o rss= -p "$pid") / 1024)) MB"; }
@@ -35,6 +36,9 @@ close() {
     for _ in $(seq 20); do kill -0 "$pid" 2>/dev/null || return 0; sleep 0.25; done
     stopped "didn't close when asked."
 }
+
+# GitHub's own program asks something in the middle of the screen, over every picture.
+pkill -x UserNotificationCenter || true
 
 echo "== The first start"
 start
@@ -61,9 +65,13 @@ sleep 1
 
 echo "== As a user does it"
 events() { osascript -e "tell application \"System Events\" to $1"; }
-front() { events 'get name of first process whose frontmost is true'; }
+front() { lsappinfo info -only name "$(lsappinfo front)" | sed -n 's/.*="\(.*\)".*/\1/p'; }
+# Goes on after a failure: one run shows all of them.
 expect() {
-    if [ "$2" = "$3" ]; then echo "ok: $1"; else picture failed; stopped "failed: $1. It is \"$2\", not \"$3\"."; fi
+    if [ "$2" = "$3" ]; then echo "ok: $1"; return; fi
+    failed=$((failed + 1))
+    picture "failed-$failed"
+    echo "::error::Failed: $1. It is \"$2\", not \"$3\"."
 }
 # Only where the system lets a script use the keyboard and the mouse, as GitHub's Macs do.
 if events 'key code 53' 2>/dev/null; then
@@ -108,6 +116,7 @@ SWIFT
 
     mouse "$middle" $((top + 14)) click
     sleep 1.5
+    expect "a click opens the island, with the keyboard" "$(front)" IslandX
     events 'keystroke "15% of 240"'
     sleep 1.5
     picture typed-after-a-click
@@ -129,28 +138,53 @@ SWIFT
     sleep 1.5
     picture dragged
     mouse 60 $((top + 500))
+    sleep 2 # The preview closes; only the closed island can be dragged.
     echo "Dragged by 200 to the left: $(offset)"
-    [ "$(offset)" -le -190 ] && [ "$(offset)" -ge -210 ] || stopped "wasn't dragged."
+    expect "the island was dragged there" "$([ "$(offset)" -le -190 ] && [ "$(offset)" -ge -210 ] && echo yes || echo no)" yes
     expect "after dragging, the keyboard is the other app's again" "$(front)" TextEdit
     mouse $((middle - 200)) $((top + 14)) "$middle" $((top + 14))
-    sleep 1
+    mouse 60 $((top + 500))
+    sleep 2
+    echo "Dragged back: $(offset)"
+    expect "the island was dragged back" "$([ "$(offset)" -le 10 ] && [ "$(offset)" -ge -10 ] && echo yes || echo no)" yes
 
     mouse "$middle" $((top + 14)) menu
     sleep 1
     picture menu
-    events 'key code 53'
     mouse 60 $((top + 500))
+    events 'key code 53'
     sleep 1.5
     expect "Esc closes the menu and gives the keyboard back" "$(front)" TextEdit
+
     "$island" page.search
+    sleep 1.5
+    mouse "$middle" $((top + 14)) menu
     sleep 1
+    picture menu-in-the-dashboard
+    mouse 60 $((top + 500))
+    events 'key code 53'
+    sleep 1
+    expect "after its menu, the open island still has the keyboard" "$(front)" IslandX
+    events 'keystroke "7*6"'
+    sleep 1
+    picture typed-after-the-menu
+    events 'key code 53'
+    sleep 1.5
+    expect "then Esc closes the island" "$(front)" TextEdit
+
+    "$island" page.search
+    sleep 1.5
     events 'keystroke "islandx settings"'
     sleep 1.5
     events 'key code 36' # Enter
     sleep 2.5
     picture settings
-    echo "In front with its settings open: $(front)"
+    expect "the settings are in front" "$(front)" IslandX
     events 'keystroke "w" using command down'
+    sleep 1.5
+    picture settings-closed
+    expect "closing the settings gives the keyboard back" "$(front)" TextEdit
+    expect "nothing of all that was typed into the other app" "$(text)" "abtext"
     osascript -e 'quit app "TextEdit" saving no' 2>/dev/null || pkill -x TextEdit || true
     kill -0 "$pid" 2>/dev/null || stopped "stopped by itself."
 else
@@ -163,3 +197,4 @@ echo "Processor time so far: $(ps -o time= -p "$pid" | tr -d ' ')"
 close
 cat "$log" "$log.errors"
 echo "Screen time: $(cat "$data/screentime.json" 2>/dev/null | tr -d '\n ' | cut -c1-300)"
+[ "$failed" = 0 ] || { echo "$failed checks failed."; exit 1; }

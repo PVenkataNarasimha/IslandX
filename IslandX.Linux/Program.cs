@@ -44,7 +44,11 @@ sealed class App : Application
 {
     PosixSignalRegistration? _terminate;
 
-    public override void Initialize() => Styles.Add(new FluentTheme());
+    public override void Initialize()
+    {
+        Name = "IslandX"; // As macOS and screen readers call it.
+        Styles.Add(new FluentTheme());
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {

@@ -23,22 +23,26 @@ sealed partial class NativeWindow : IDisposable
     /// <summary>It opened: the calls below are for this window from now on.</summary>
     public void Open(Window island) => _island = island;
 
-    nint Handle => _display == 0 ? 0 : _island?.TryGetPlatformHandle()?.Handle ?? 0;
+    nint Handle(Window? window) => _display == 0 ? 0 : window?.TryGetPlatformHandle()?.Handle ?? 0;
+
+    /// <summary>For typing in the dashboard.</summary>
+    public void TakeKeyboard() => ToFront(_island);
 
     /// <summary>
-    /// Asks the desktop for the keyboard, as a wish of the user and without a time. Window.Activate sends the
-    /// click's time, which GNOME often finds older than the click it saw itself, and then refuses.
+    /// Asks the desktop to bring a window of IslandX to the front, with the keyboard, as a wish of the user and
+    /// without a time. Window.Activate sends the time of the last key, not of a click; GNOME refuses what is older
+    /// than the last click it saw itself.
     /// </summary>
-    public void TakeKeyboard()
+    public void ToFront(Window? window)
     {
-        if (Handle is not (not 0 and var window))
+        if (Handle(window) is not (not 0 and var handle))
         {
             return;
         }
         var message = new XClientMessage
         {
             Type = ClientMessage,
-            Window = window,
+            Window = handle,
             MessageType = XInternAtom(_display, "_NET_ACTIVE_WINDOW", 0),
             Format = 32,
             Source = FromUser,
@@ -66,7 +70,7 @@ sealed partial class NativeWindow : IDisposable
     /// </summary>
     public void SetInput(Rect part)
     {
-        if (Handle is not (not 0 and var window))
+        if (Handle(_island) is not (not 0 and var window))
         {
             return;
         }

@@ -85,7 +85,10 @@ sealed partial class NativeWindow : IDisposable
     }
 
     /// <summary>For typing in the dashboard.</summary>
-    public void TakeKeyboard() => _island?.Activate();
+    public void TakeKeyboard() => ToFront(_island);
+
+    /// <summary>Brings a window of IslandX to the front, with the keyboard.</summary>
+    public void ToFront(Window? window) => window?.Activate();
 
     /// <summary>The app that was in front takes the keyboard again, so the user can type on there.</summary>
     public void ReleaseKeyboard()

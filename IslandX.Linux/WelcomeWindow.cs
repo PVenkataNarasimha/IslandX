@@ -19,17 +19,18 @@ sealed class WelcomeWindow : Window
     readonly TextBlock _title = new() { FontSize = 24, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     readonly TextBlock _text = new() { FontSize = 14, LineHeight = 21, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), MinHeight = 84 };
     readonly Button _skip = new() { Content = "Skip" };
-    readonly Button _back = new() { Content = "Back", MinWidth = 80, Margin = new Thickness(0, 0, 8, 0) };
-    readonly Button _next = new() { MinWidth = 110, IsDefault = true, Classes = { "accent" } };
+    readonly Button _back = new() { Content = "Back", MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+    readonly Button _next = new() { MinWidth = 110, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true, Classes = { "accent" } };
     readonly IBrush _accent;
     int _at;
 
     /// <summary>Shows the tour, with the island's own shortcut in it when there is one.</summary>
-    public static async void Open(IslandSettings settings, Window? owner = null)
+    public static async Task<Window> OpenAsync(IslandSettings settings, Window? owner = null)
     {
         var keys = await DesktopShortcuts.ReadAsync();
         var w = new WelcomeWindow(settings, keys?.GetValueOrDefault("open") ?? "");
         if (owner is not null) w.Show(owner); else w.Show();
+        return w;
     }
 
     WelcomeWindow(IslandSettings settings, string openShortcut)

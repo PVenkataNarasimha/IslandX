@@ -18,6 +18,9 @@ sealed class FrontApp
     /// <summary>It always works here; the others are Ubuntu's, for the shared page.</summary>
     public enum State { Working, Off, NeedsLogin, OldGnome, NotGnome }
 
+    /// <summary>An app with an icon in the Dock, unlike the Dock itself, macOS's own questions, and IslandX.</summary>
+    const nint Regular = 0;
+
     readonly DispatcherTimer _titles = new() { Interval = TimeSpan.FromSeconds(2) };
     bool _watching;
 
@@ -51,6 +54,10 @@ sealed class FrontApp
         if (name is "loginwindow" or "ScreenSaverEngine")
         {
             name = ""; // The screen is locked, or its saver runs: no app of the user's is in front.
+        }
+        else if (ObjC.Call(app, "activationPolicy") != Regular)
+        {
+            return; // The app behind is still the one the user is in.
         }
         bool browser = Titles && LinuxApps.IsBrowser(LinuxApps.Key(name));
         _titles.IsEnabled = browser;

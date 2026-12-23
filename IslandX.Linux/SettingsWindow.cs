@@ -44,6 +44,13 @@ sealed class SettingsWindow : Window
         MinWidth = 420;
         MinHeight = 320;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.W && e.KeyModifiers == Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers)
+            {
+                Close(); // Ctrl+W, and Cmd+W on a Mac, as in the system's own windows.
+            }
+        };
         ApplyVariant();
 
         var note = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false, Foreground = Brushes.IndianRed };
@@ -68,7 +75,7 @@ sealed class SettingsWindow : Window
                 {
                     Heading("General"),
                     startup, note,
-                    Button("Show the welcome tour", () => WelcomeWindow.Open(_s, this)),
+                    Button("Show the welcome tour", () => _ = WelcomeWindow.OpenAsync(_s, this)),
                     Row("Your name", Text(_s.GreetingName, "For the greeting", v => _s.GreetingName = v)),
                     Row("Clock", Choice([(ClockFormat.Windows, $"As {Os.Name} shows it"), (ClockFormat.TwelveHour, "12-hour (3:05 PM)"), (ClockFormat.TwentyFourHour, "24-hour (15:05)")],
                         _s.ClockFormat, v => _s.ClockFormat = v)),

@@ -115,7 +115,7 @@ sealed partial class IslandWindow : Window
             StartDaily();
             if (_firstStart)
             {
-                Start(Once(() => WelcomeWindow.Open(_s)), 1500); // After the island has come in.
+                Start(Once(async () => GiveBackAfter(await WelcomeWindow.OpenAsync(_s))), 1500); // After the island has come in.
             }
             StartAlerts();
             StartScreenTime();
@@ -325,12 +325,30 @@ sealed partial class IslandWindow : Window
         Show(Face.Compact); // It would cover the window.
         if (_settingsWindow is not null)
         {
-            _settingsWindow.Activate();
+            _native.ToFront(_settingsWindow);
             return;
         }
         _settingsWindow = new SettingsWindow(_s, ApplySettings, _updates, FlashMessage, EnableFrontApp, ClearScreenTime);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        GiveBackAfter(_settingsWindow);
         _settingsWindow.Show();
+    }
+
+    /// <summary>
+    /// When the user closes this window, the app they were in before takes the keyboard again. macOS leaves
+    /// IslandX in front otherwise, with nothing to type into.
+    /// </summary>
+    void GiveBackAfter(Window window)
+    {
+        bool wasActive = false;
+        window.Closing += (_, _) => wasActive = window.IsActive;
+        window.Closed += (_, _) =>
+        {
+            if (wasActive)
+            {
+                _native.ReleaseKeyboard();
+            }
+        };
     }
 
     /// <summary>A setting changed on the island itself; an open settings window takes it over.</summary>
