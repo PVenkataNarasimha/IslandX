@@ -1,7 +1,7 @@
 #!/bin/bash
-# Installs artifacts/IslandX-*.dmg and checks that the island starts, stays up on every page and closes; pictures go
-# to artifacts/mac-pictures. For the CI and Release workflows: it puts the app in /Applications and writes its
-# settings, so don't run it on your own Mac.
+# Installs artifacts/IslandX-*.dmg and checks that the island starts, stays up on every page, takes and gives back
+# the mouse and the keyboard, and closes; pictures go to artifacts/mac-pictures. For the CI and Release workflows:
+# it puts the app in /Applications, writes its settings, and types and clicks, so don't run it on your own Mac.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 pictures="$PWD/artifacts/mac-pictures"
@@ -54,13 +54,106 @@ for page in home controls music focus screentime notes calendar clipboard weathe
     kill -0 "$pid" 2>/dev/null || stopped "stopped on the page $page."
     picture "$page"
 done
-# Only where the system lets a script type.
-if osascript -e 'tell application "System Events" to keystroke "15% of 240"' 2>/dev/null; then
-    sleep 1.5
-    picture search-sum
-fi
 memory "with every page opened"
 "$island" page.search # Closes it.
+sleep 1
+
+echo "== As a user does it"
+events() { osascript -e "tell application \"System Events\" to $1"; }
+front() { events 'get name of first process whose frontmost is true'; }
+expect() {
+    if [ "$2" = "$3" ]; then echo "ok: $1"; else picture failed; stopped "failed: $1. It is \"$2\", not \"$3\"."; fi
+}
+# Only where the system lets a script use the keyboard and the mouse, as GitHub's Macs do.
+if events 'key code 53' 2>/dev/null; then
+    tools=$(mktemp -d)
+    cat > "$tools/mouse.swift" <<'SWIFT'
+// mouse <x> <y>: goes there. With "click" or "menu": and clicks. With another <x> <y>: drags it to there.
+import CoreGraphics
+import Foundation
+let a = Array(CommandLine.arguments.dropFirst())
+func post(_ type: CGEventType, _ x: Double, _ y: Double, _ button: CGMouseButton = .left) {
+    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: button)?.post(tap: .cghidEventTap)
+    usleep(60_000)
+}
+let (x, y) = (Double(a[0])!, Double(a[1])!)
+post(.mouseMoved, x, y)
+if a.count == 3 {
+    let right = a[2] == "menu"
+    post(right ? .rightMouseDown : .leftMouseDown, x, y, right ? .right : .left)
+    post(right ? .rightMouseUp : .leftMouseUp, x, y, right ? .right : .left)
+} else if a.count == 4 {
+    let (toX, toY) = (Double(a[2])!, Double(a[3])!)
+    post(.leftMouseDown, x, y)
+    for i in 1...10 { post(.leftMouseDragged, x + (toX - x) * Double(i) / 10, y + (toY - y) * Double(i) / 10) }
+    post(.leftMouseUp, toX, toY)
+}
+SWIFT
+    swiftc "$tools/mouse.swift" -o "$tools/mouse"
+    mouse() { "$tools/mouse" "$@"; }
+    offset() { sed -n 's/.*"OffsetX": *\(-*[0-9]*\).*/\1/p' "$data/settings.json"; }
+    middle=$(($(sed -n 's/.*screen [-0-9]*, [-0-9]*, \([0-9]*\),.*/\1/p' "$log" | head -1) / 2))
+    top=$(sed -n 's/.*window at [-0-9]*, \([-0-9]*\).*/\1/p' "$log" | head -1)
+    echo "The island is at $middle, $top."
+
+    # Another app's window under all of the island's own, see-through window.
+    echo "text" > "$tools/below.txt"
+    open -a TextEdit "$tools/below.txt"
+    sleep 4
+    events "tell process \"TextEdit\" to set position of window 1 to {0, $top}"
+    events "tell process \"TextEdit\" to set size of window 1 to {$((middle * 2)), 600}"
+    text() { events 'tell process "TextEdit" to get value of text area 1 of scroll area 1 of window 1' | tr -d '\n'; }
+    events 'keystroke "a"'
+
+    mouse "$middle" $((top + 14)) click
+    sleep 1.5
+    events 'keystroke "15% of 240"'
+    sleep 1.5
+    picture typed-after-a-click
+    events 'key code 53' # Esc
+    mouse 60 $((top + 500))
+    sleep 1.5
+    expect "Esc gives the keyboard back to the app before" "$(front)" TextEdit
+    events 'keystroke "b"'
+    sleep 1
+    expect "what was typed for the island stayed out of that app" "$(text)" "abtext"
+
+    events 'set frontmost of process "Finder" to true'
+    sleep 1
+    mouse $((middle - 300)) $((top + 150)) click
+    sleep 1
+    expect "a click beside the island goes to the window below" "$(front)" TextEdit
+
+    mouse "$middle" $((top + 14)) $((middle - 200)) $((top + 14))
+    sleep 1.5
+    picture dragged
+    mouse 60 $((top + 500))
+    echo "Dragged by 200 to the left: $(offset)"
+    [ "$(offset)" -le -190 ] && [ "$(offset)" -ge -210 ] || stopped "wasn't dragged."
+    expect "after dragging, the keyboard is the other app's again" "$(front)" TextEdit
+    mouse $((middle - 200)) $((top + 14)) "$middle" $((top + 14))
+    sleep 1
+
+    mouse "$middle" $((top + 14)) menu
+    sleep 1
+    picture menu
+    events 'key code 53'
+    mouse 60 $((top + 500))
+    sleep 1
+    "$island" page.search
+    sleep 1
+    events 'keystroke "islandx settings"'
+    sleep 1.5
+    events 'key code 36' # Enter
+    sleep 2.5
+    picture settings
+    echo "In front with its settings open: $(front)"
+    events 'keystroke "w" using command down'
+    osascript -e 'quit app "TextEdit" saving no' 2>/dev/null || pkill -x TextEdit || true
+    kill -0 "$pid" 2>/dev/null || stopped "stopped by itself."
+else
+    echo "::warning::This Mac lets no script use the keyboard: typing and clicking were not tried."
+fi
 sleep 20
 memory "closed again"
 kill -0 "$pid" 2>/dev/null || stopped "stopped by itself."

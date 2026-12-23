@@ -41,6 +41,8 @@ sealed partial class NativeWindow : IDisposable
         _here = ObjC.Call(ObjC.Class("NSEvent"), "addLocalMonitorForEventsMatchingMask:handler:", MouseMoved | MouseDragged, look);
         ObjC.Call(_elsewhere, "retain");
         ObjC.Call(_here, "retain");
+        Workspace.Listen("NSWorkspaceDidActivateApplicationNotification", Remember);
+        Remember();
     }
 
     /// <summary>Only this part of the window takes the mouse; clicks elsewhere go to the window below.</summary>
@@ -67,8 +69,11 @@ sealed partial class NativeWindow : IDisposable
         }
     }
 
-    /// <summary>For typing in the dashboard. The app in front is remembered.</summary>
-    public void TakeKeyboard()
+    /// <summary>
+    /// Remembers the app in front, each time another one comes there. Not only when the island takes the keyboard:
+    /// a click on the island puts IslandX in front before it is told about the click.
+    /// </summary>
+    void Remember()
     {
         nint front = ObjC.Call(Workspace.Shared, "frontmostApplication");
         if (front != 0 && (int)ObjC.Call(front, "processIdentifier") != Environment.ProcessId)
@@ -77,16 +82,17 @@ sealed partial class NativeWindow : IDisposable
             ObjC.Call(_before, "release");
             _before = front;
         }
-        _island?.Activate();
     }
+
+    /// <summary>For typing in the dashboard.</summary>
+    public void TakeKeyboard() => _island?.Activate();
 
     /// <summary>The app that was in front takes the keyboard again, so the user can type on there.</summary>
     public void ReleaseKeyboard()
     {
-        const nint IgnoringOtherApps = 2;
-        ObjC.Call(_before, "activateWithOptions:", IgnoringOtherApps);
-        ObjC.Call(_before, "release");
-        _before = 0;
+        // macOS lets an app come to the front only when the one there makes way for it.
+        ObjC.Call(ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication"), "yieldActivationToApplication:", _before);
+        ObjC.Call(_before, "activateFromApplication:options:", ObjC.Call(ObjC.Class("NSRunningApplication"), "currentApplication"), 0);
     }
 
     public void Dispose()

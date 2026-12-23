@@ -43,12 +43,22 @@ public partial class DashboardView
         };
     }
 
-    /// <summary>A letter or digit typed where nothing else takes it: the search starts with it. True when it was used.</summary>
+    /// <summary>
+    /// A letter or digit typed where nothing else takes it: the search starts with it, or on the Units page the
+    /// number. True when it was used.
+    /// </summary>
     public bool TypeToSearch(string text)
     {
         if (text.Length == 0 || !char.IsLetterOrDigit(text[0]) || Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase or PasswordBox or ComboBox)
         {
             return false;
+        }
+        if (Page == DashPage.Units && char.IsDigit(text[0]))
+        {
+            UnitInput.Text = text; // The number to convert, in place of the one there.
+            UnitInput.CaretIndex = text.Length;
+            UnitInput.Focus();
+            return true;
         }
         if (Page != DashPage.Search)
         {

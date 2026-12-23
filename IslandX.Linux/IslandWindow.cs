@@ -88,6 +88,7 @@ sealed partial class IslandWindow : Window
 
         AddPointer();
         _pill.ContextMenu = new ContextMenu { Items = { MenuItem("Open", OpenDashboard), MenuItem("Settings", OpenSettings), new Separator(), MenuItem("Quit IslandX", Close) } };
+        _pill.ContextMenu.Closed += (_, _) => LeaveKeyboard();
         Build();
         Place();
 

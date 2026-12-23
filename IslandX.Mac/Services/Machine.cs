@@ -177,6 +177,7 @@ sealed partial class Bluetooth
     {
         int error = await Task.Run(() =>
         {
+            NativeLibrary.Load(Library); // Its classes are known only from then on.
             using var pool = new ObjC.Pool();
             nint d = ObjC.Call(ObjC.Class("IOBluetoothDevice"), "deviceWithAddressString:", ObjC.String(device.Path));
             return d == 0 ? -1 : (int)ObjC.Call(d, connected ? "openConnection" : "closeConnection");
@@ -186,7 +187,9 @@ sealed partial class Bluetooth
         return error == 0 ? null : $"error {error}";
     }
 
-    [LibraryImport("/System/Library/Frameworks/IOBluetooth.framework/IOBluetooth")]
+    const string Library = "/System/Library/Frameworks/IOBluetooth.framework/IOBluetooth";
+
+    [LibraryImport(Library)]
     private static partial void IOBluetoothPreferenceSetControllerPowerState(int on);
 }
 

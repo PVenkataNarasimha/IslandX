@@ -345,16 +345,34 @@ partial class IslandWindow
                 return;
             }
             Click();
+            LeaveKeyboard();
         };
         _pill.PointerMoved += (_, e) => OnDragMove(e);
         _pill.PointerReleased += (_, _) =>
         {
-            if (_pressedAt is not null && !EndDrag())
+            if (_pressedAt is null)
+            {
+                return;
+            }
+            if (!EndDrag())
             {
                 Click();
             }
+            LeaveKeyboard();
         };
         _pill.PointerCaptureLost += (_, _) => EndDrag();
+    }
+
+    /// <summary>
+    /// On a Mac a click on the island puts IslandX in front, also when the click opens nothing: the app the user
+    /// was in takes the keyboard again.
+    /// </summary>
+    void LeaveKeyboard()
+    {
+        if (_face != Face.Dashboard && IsActive)
+        {
+            _native.ReleaseKeyboard();
+        }
     }
 
     /// <summary>A click on the closed island or its message.</summary>
