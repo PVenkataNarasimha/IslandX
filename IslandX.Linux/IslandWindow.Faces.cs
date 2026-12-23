@@ -364,12 +364,12 @@ partial class IslandWindow
     }
 
     /// <summary>
-    /// On a Mac a click on the island puts IslandX in front, also when the click opens nothing: the app the user
-    /// was in takes the keyboard again.
+    /// After the menu, and on a Mac after every click on the island, IslandX is in front although nothing of it
+    /// needs the keyboard: the app the user was in takes it again.
     /// </summary>
     void LeaveKeyboard()
     {
-        if (_face != Face.Dashboard && IsActive)
+        if (_face != Face.Dashboard && IsActive && _settingsWindow is null)
         {
             _native.ReleaseKeyboard();
         }

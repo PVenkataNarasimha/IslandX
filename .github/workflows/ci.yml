@@ -64,11 +64,8 @@ jobs:
   core-tests:
     # IslandX.Core, the logic all three apps share, is plain .NET: testing it on Linux and macOS too
     # keeps it free of Windows assumptions (paths, line endings, time zones, culture).
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # On macOS that is part of the job below: GitHub has few Macs, and gives up on a job that waits too long for one.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -105,8 +102,8 @@ jobs:
           if-no-files-found: error
 
   macos:
-    # Builds IslandX for macOS and its .dmg, installs it, opens every page and takes pictures of them.
-    # Both can be downloaded from the run's page.
+    # Tests IslandX.Core, builds IslandX for macOS and its .dmg, installs it, opens every page and takes
+    # pictures of them. The .dmg and the pictures can be downloaded from the run's page.
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
@@ -115,6 +112,9 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+
+      - name: Test IslandX.Core (warnings are errors)
+        run: dotnet test IslandX.Tests -c Release --logger "console;verbosity=normal"
 
       - name: Build the .dmg (warnings are errors)
         run: packaging/macos/build-dmg.sh

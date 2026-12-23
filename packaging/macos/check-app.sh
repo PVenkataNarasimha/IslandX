@@ -18,13 +18,14 @@ data="$HOME/Library/Application Support/IslandX"
 log=$(mktemp)
 pid=
 
-stopped() { cat "$log"; echo "::error::IslandX $1"; exit 1; }
+stopped() { cat "$log" "$log.errors"; echo "::error::IslandX $1"; exit 1; }
 memory() { echo "Memory $1: $(footprint "$pid" 2>/dev/null | sed -n 's/.*Footprint: \([0-9.]* [A-Z]*\).*/\1/p' | head -1), resident $(($(ps -o rss= -p "$pid") / 1024)) MB"; }
 picture() { screencapture -x "$pictures/$1.png" 2>/dev/null || echo "No picture of $1."; }
 # The way a user opens it.
 start() {
-    : > "$log"
-    open --stdout "$log" --stderr "$log" "$app"
+    rm -f "$log" "$log.errors"
+    touch "$log" "$log.errors"
+    open --stdout "$log" --stderr "$log.errors" "$app"
     for _ in $(seq 60); do grep -q "window at" "$log" && break; sleep 0.25; done
     grep -q "window at" "$log" || stopped "didn't open its window."
     pid=$(pgrep -x islandx) || stopped "stopped by itself."
@@ -139,7 +140,8 @@ SWIFT
     picture menu
     events 'key code 53'
     mouse 60 $((top + 500))
-    sleep 1
+    sleep 1.5
+    expect "Esc closes the menu and gives the keyboard back" "$(front)" TextEdit
     "$island" page.search
     sleep 1
     events 'keystroke "islandx settings"'
@@ -159,5 +161,5 @@ memory "closed again"
 kill -0 "$pid" 2>/dev/null || stopped "stopped by itself."
 echo "Processor time so far: $(ps -o time= -p "$pid" | tr -d ' ')"
 close
-cat "$log"
+cat "$log" "$log.errors"
 echo "Screen time: $(cat "$data/screentime.json" 2>/dev/null | tr -d '\n ' | cut -c1-300)"

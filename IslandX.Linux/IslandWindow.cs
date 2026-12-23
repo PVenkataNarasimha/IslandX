@@ -88,6 +88,8 @@ sealed partial class IslandWindow : Window
 
         AddPointer();
         _pill.ContextMenu = new ContextMenu { Items = { MenuItem("Open", OpenDashboard), MenuItem("Settings", OpenSettings), new Separator(), MenuItem("Quit IslandX", Close) } };
+        // With the keyboard the arrows work in the menu, and a click elsewhere closes it.
+        _pill.ContextMenu.Opened += (_, _) => _native.TakeKeyboard();
         _pill.ContextMenu.Closed += (_, _) => LeaveKeyboard();
         Build();
         Place();
@@ -130,7 +132,14 @@ sealed partial class IslandWindow : Window
             DispatcherTimer.RunOnce(Report, TimeSpan.FromSeconds(1));
         };
         // The dashboard takes the keyboard (for notes); using another window closes it.
-        Activated += (_, _) => _wasActive = true;
+        Activated += (_, _) =>
+        {
+            _wasActive = true;
+            if (_pill.ContextMenu.IsOpen)
+            {
+                Ui.FocusSoon(_pill.ContextMenu); // It opened before the island had the keyboard.
+            }
+        };
         Deactivated += (_, _) =>
         {
             if (_wasActive && _face == Face.Dashboard)
