@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
@@ -187,6 +188,10 @@ class MainActivity : Activity() {
                 LinkService.start(this@MainActivity)
             }
         })
+        if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) {
+            note("Phones pause apps in the background to save battery, and the link with them. Leave IslandX out of that:")
+            button("Keep the link on in the background") { keepRunning() }
+        }
         button("Send what's copied now") {
             val clip = getSystemService(ClipboardManager::class.java).primaryClip
             LinkService.start(this, clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString() ?: "")
@@ -207,6 +212,12 @@ class MainActivity : Activity() {
                 .setNegativeButton("Cancel", null)
                 .show()
         }
+    }
+
+    /** Android's own dialog, which asks the user; the link is what a sync app needs it for. */
+    @SuppressLint("BatteryLife")
+    private fun keepRunning() {
+        startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
     }
 
     // Small parts

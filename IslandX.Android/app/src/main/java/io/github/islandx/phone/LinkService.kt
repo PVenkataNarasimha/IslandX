@@ -99,7 +99,7 @@ class LinkService : Service() {
                 onMain {
                     island.setColors(c.colors)
                     island.setConnected(true)
-                    island.say("${c.pcName} · Linked")
+                    island.say("Linked with your PC")
                     update("Linked with ${c.pcName}")
                 }
                 val pings = sender.scheduleWithFixedDelay({ quietly { c.send(Msg("ping")) } }, PcLink.PING_MS, PcLink.PING_MS, TimeUnit.MILLISECONDS)
@@ -120,7 +120,7 @@ class LinkService : Service() {
                 }
             } catch (e: NotPaired) {
                 onMain {
-                    island.say("${pc.name} forgot this phone · Pair again", 6)
+                    island.say("Your PC forgot this phone · Pair again", 6)
                     update("${pc.name} doesn't know this phone any more: pair again")
                 }
                 wait = 60_000L
@@ -140,26 +140,26 @@ class LinkService : Service() {
         return Finder(this).find(8_000) { it.id == pc.id }.firstOrNull { it.id == pc.id }?.let { it.host to it.port }
     }
 
+    /** On the island the PC is just "PC": its full name ("charan-HP-Pavilion-…") would leave no room for the text. */
     private fun fromPc(name: String, text: String) {
         fromPc = text
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("From $name", text))
-        island.say("From $name · ${preview(text)}", 4)
+        island.say("From PC · ${preview(text)}", 4)
     }
 
     /** Sends what was copied on the phone, and says how it went on the island. */
     private fun send(text: String?) {
         val c = connection
-        val name = store.pc?.name ?: "the PC"
         when {
             text.isNullOrEmpty() -> island.say("Nothing copied")
-            text == fromPc -> island.say("That came from $name")
-            c == null -> island.say("Not linked with $name")
+            text == fromPc -> island.say("That came from your PC")
+            c == null -> island.say("Not linked with your PC")
             else -> sender.execute {
                 try {
                     c.send(Msg("clip", text = text.take(Link.MAX_TEXT)))
-                    onMain { island.say("Sent to ${c.pcName} · ${preview(text)}") }
+                    onMain { island.say("Sent to PC · ${preview(text)}") }
                 } catch (e: IOException) {
-                    onMain { island.say("Not sent: $name went") }
+                    onMain { island.say("Not sent: the PC went") }
                 }
             }
         }
