@@ -62,7 +62,8 @@ public static class InstalledApps
     /// </summary>
     public static void Open(string path)
     {
-        using var p = Process.Start(new ProcessStartInfo("explorer.exe", [path]));
+        // Always in quotes, not only around spaces: to Explorer a comma starts something else.
+        using var p = Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\""));
     }
 
     static string Name(IShellItem item, int kind)
