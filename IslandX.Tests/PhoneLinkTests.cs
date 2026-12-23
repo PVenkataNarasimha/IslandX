@@ -1,0 +1,232 @@
+using System.Net.Sockets;
+using IslandX.Core;
+
+namespace IslandX.Tests;
+
+public sealed class PhoneLinkTests
+{
+    static byte[] Run(int first, int count) => [.. Enumerable.Range(0, count).Select(i => (byte)(first + i))];
+
+    // The same inputs and results are in the phone's tests (IslandX.Android, LinkTest.kt), and were checked
+    // against a separate HKDF and AES-GCM.
+    static readonly byte[] Secret = Run(0x01, 32), PhoneKey = Run(0x40, 65), PcKey = Run(0x80, 65), PhoneNonce = Run(0xA0, 16), PcNonce = Run(0xB0, 16), Fresh = Run(0xC0, 32);
+
+    [Fact]
+    public void Keys_AsThePhoneWorksThemOut()
+    {
+        Assert.Equal("EB979064DF117DFD87ACC6EB41C73809834E8B7375169FB1C74A022186D309EC", Convert.ToHexString(PhoneLink.Commitment(PhoneKey, PhoneNonce)));
+        var (key, code) = PhoneLink.Pair(Secret, PhoneKey, PcKey, PhoneNonce, PcNonce);
+        Assert.Equal("6993965F9EC0A9E1460E35FE7F0C0C839E8BE218B0BC8A329D224648B672AD37", Convert.ToHexString(key));
+        Assert.Equal("871005", code);
+        var (toPc, toPhone) = PhoneLink.SessionKeys(key, Fresh, PhoneKey, PcKey, PhoneNonce, PcNonce);
+        Assert.Equal("6DA342820C4ECF7769B08E1AD080A79A4267FDE966557F0D8CE355E26D299371", Convert.ToHexString(toPc));
+        Assert.Equal("C3109A5C6489AF6C5931155B861C9683D6076BC9C6A057959359D748D2C772D3", Convert.ToHexString(toPhone));
+        using var seal = new LinkCipher(toPc);
+        byte[] message = "{\"t\":\"clip\",\"text\":\"Hello\"}"u8.ToArray();
+        Assert.Equal("8B6019BA9689305B3AAE9E48698D9C3FAD736CF3216A0EA90B46C4887DB693E0DA36C5365C9CF13914D5D8", Convert.ToHexString(seal.Seal(message)));
+        Assert.Equal("5761F93AB885EEA12A0932476943C7D41EF6A9CE331FA555C4F886557C78FC084EF3CCA008006703D0915F", Convert.ToHexString(seal.Seal(message)));
+    }
+
+    [Fact]
+    public void Cipher_RefusesChangedReplayedAndReorderedFrames()
+    {
+        byte[] key = Run(7, 32);
+        using var seal = new LinkCipher(key);
+        byte[] first = seal.Seal("one"u8), second = seal.Seal("two"u8);
+
+        using (var open = new LinkCipher(key))
+        {
+            Assert.Null(open.Open(second)); // Out of order.
+            Assert.Equal("one"u8.ToArray(), open.Open(first));
+            Assert.Null(open.Open(first)); // Again.
+            Assert.Equal("two"u8.ToArray(), open.Open(second));
+        }
+        using (var open = new LinkCipher(key))
+        {
+            first[0] ^= 1;
+            Assert.Null(open.Open(first));
+            Assert.Null(open.Open([1, 2, 3]));
+        }
+    }
+
+    [Fact]
+    public void Agree_BothSidesGetTheSameSecret_AndOtherKeysAreRefused()
+    {
+        using var a = PhoneLink.NewKey();
+        using var b = PhoneLink.NewKey();
+        Assert.Equal(PhoneLink.Agree(a, PhoneLink.PublicKey(b)), PhoneLink.Agree(b, PhoneLink.PublicKey(a)));
+        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => PhoneLink.Agree(a, Run(0x04, 65)));
+        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => PhoneLink.Agree(a, [4, 1, 2]));
+    }
+
+    [Fact]
+    public async Task Frames_RoundTrip_AndATooLongOneIsRefused()
+    {
+        using var stream = new MemoryStream();
+        await PhoneLink.WriteFrameAsync(stream, PhoneLink.Encode(new LinkMessage { Type = "hello", Id = "a", Key = "b", Nonce = "c" }), default);
+        Assert.Equal("{\"t\":\"hello\",\"id\":\"a\",\"key\":\"b\",\"nonce\":\"c\"}"u8.ToArray(), stream.ToArray()[4..]);
+        stream.Position = 0;
+        Assert.Equal(new LinkMessage { Type = "hello", Id = "a", Key = "b", Nonce = "c" }, PhoneLink.Decode((await PhoneLink.ReadFrameAsync(stream, default))!));
+        Assert.Null(await PhoneLink.ReadFrameAsync(stream, default)); // The end, between frames.
+
+        using var huge = new MemoryStream([0x7F, 0, 0, 0]);
+        await Assert.ThrowsAsync<InvalidDataException>(() => PhoneLink.ReadFrameAsync(huge, default));
+        Assert.Null(PhoneLink.Decode("not json"u8.ToArray()));
+        Assert.Null(PhoneLink.Decode("{}"u8.ToArray()));
+    }
+
+    // The server, with a stand-in for the phone that does what the Android app does.
+
+    sealed class TestPhone(int port) : IDisposable
+    {
+        readonly TcpClient _client = new("127.0.0.1", port);
+        LinkCipher? _seal, _open;
+
+        Stream Stream => _client.GetStream();
+
+        public async Task<LinkMessage?> ReadAsync() => PhoneLink.Decode(await PhoneLink.ReadFrameAsync(Stream, default) ?? []);
+
+        public Task SendAsync(LinkMessage m) => PhoneLink.WriteFrameAsync(Stream, PhoneLink.Encode(m), default);
+
+        public async Task<LinkMessage?> ReadSealedAsync() =>
+            await PhoneLink.ReadFrameAsync(Stream, default) is { } frame && _open!.Open(frame) is { } plain ? PhoneLink.Decode(plain) : null;
+
+        public Task SendSealedAsync(LinkMessage m) => PhoneLink.WriteFrameAsync(Stream, _seal!.Seal(PhoneLink.Encode(m)), default);
+
+        /// <summary>Pairs as the phone does; the code it would show, and the key it keeps.</summary>
+        public async Task<(string Code, byte[] Key, LinkMessage? Answer)> PairAsync(string id, bool yes)
+        {
+            using var key = PhoneLink.NewKey();
+            byte[] phoneKey = PhoneLink.PublicKey(key), nonce = PhoneLink.Nonce();
+            await SendAsync(new LinkMessage { Type = "pair", Id = id, Name = "Test phone", Commit = Convert.ToBase64String(PhoneLink.Commitment(phoneKey, nonce)) });
+            var pcSays = await ReadAsync();
+            Assert.Equal("pair-key", pcSays!.Type);
+            await SendAsync(new LinkMessage { Type = "pair-open", Key = Convert.ToBase64String(phoneKey), Nonce = Convert.ToBase64String(nonce) });
+            byte[] pcKey = Convert.FromBase64String(pcSays.Key!);
+            var (paired, code) = PhoneLink.Pair(PhoneLink.Agree(key, pcKey), phoneKey, pcKey, nonce, Convert.FromBase64String(pcSays.Nonce!));
+            await SendAsync(new LinkMessage { Type = yes ? "pair-ok" : "pair-no" });
+            return (code, paired, await ReadAsync());
+        }
+
+        /// <summary>Connects as a paired phone; the PC's "ready", or null when it didn't take the phone.</summary>
+        public async Task<LinkMessage?> ConnectAsync(string id, byte[] paired)
+        {
+            using var key = PhoneLink.NewKey();
+            byte[] phoneKey = PhoneLink.PublicKey(key), nonce = PhoneLink.Nonce();
+            await SendAsync(new LinkMessage { Type = "hello", Id = id, Name = "Test phone", Key = Convert.ToBase64String(phoneKey), Nonce = Convert.ToBase64String(nonce) });
+            if (await ReadAsync() is not { Type: "hello" } hello)
+            {
+                return null;
+            }
+            byte[] pcKey = Convert.FromBase64String(hello.Key!);
+            var (toPc, toPhone) = PhoneLink.SessionKeys(paired, PhoneLink.Agree(key, pcKey), phoneKey, pcKey, nonce, Convert.FromBase64String(hello.Nonce!));
+            (_seal, _open) = (new LinkCipher(toPc), new LinkCipher(toPhone));
+            var ready = await ReadSealedAsync();
+            await SendSealedAsync(new LinkMessage { Type = "ready", Name = "Test phone" });
+            return ready;
+        }
+
+        public void Dispose()
+        {
+            _client.Dispose();
+            _seal?.Dispose();
+            _open?.Dispose();
+        }
+    }
+
+    static async Task<T> Within<T>(Task<T> task) => await task.WaitAsync(TimeSpan.FromSeconds(10));
+
+    [Fact]
+    public async Task Server_PairsWhenBothSayYes_ThenCarriesCopiesBothWays()
+    {
+        var phones = new Dictionary<string, byte[]>();
+        using var server = new PhoneLinkServer("pc-1", "Test PC", id => phones.GetValueOrDefault(id)) { Pairing = true, Colors = ["#000000", "#FFFFFF", "#7FE0C8"] };
+        string? shownCode = null;
+        var ended = new TaskCompletionSource<PairedPhone?>();
+        server.PairRequested += r =>
+        {
+            shownCode = r.Code;
+            r.Answer(true);
+        };
+        server.PairEnded += (_, p) => ended.TrySetResult(p);
+        server.Start(0);
+
+        using (var phone = new TestPhone(server.Port))
+        {
+            var (code, key, answer) = await Within(phone.PairAsync("phone-1", yes: true));
+            Assert.Equal("pair-ok", answer?.Type);
+            var kept = await Within(ended.Task);
+            Assert.NotNull(kept);
+            Assert.Equal(code, shownCode); // Both screens showed the same code.
+            Assert.Equal(("phone-1", "Test phone"), (kept.Id, kept.Name));
+            Assert.Equal(key, Convert.FromBase64String(kept.Key));
+            phones[kept.Id] = key;
+        }
+
+        var connected = new TaskCompletionSource<string?>();
+        var copied = new TaskCompletionSource<string>();
+        server.PhoneChanged += name => connected.TrySetResult(name);
+        server.ClipReceived += (_, text) => copied.TrySetResult(text);
+        using var again = new TestPhone(server.Port);
+        var ready = await Within(again.ConnectAsync("phone-1", phones["phone-1"]));
+        Assert.Equal(("ready", "Test PC"), (ready?.Type, ready?.Name));
+        Assert.Equal(["#000000", "#FFFFFF", "#7FE0C8"], ready!.Colors!);
+        Assert.Equal("Test phone", await Within(connected.Task));
+        Assert.Equal("Test phone", server.Phone);
+
+        await again.SendSealedAsync(new LinkMessage { Type = "clip", Text = "from the phone" });
+        Assert.Equal("from the phone", await Within(copied.Task));
+        Assert.True(server.SendClip("from the PC"));
+        var clip = await Within(again.ReadSealedAsync());
+        Assert.Equal(("clip", "from the PC"), (clip?.Type, clip?.Text));
+        await again.SendSealedAsync(new LinkMessage { Type = "ping" });
+        Assert.Equal("pong", (await Within(again.ReadSealedAsync()))?.Type);
+    }
+
+    [Fact]
+    public async Task Server_DoesntPair_UnlessAskedOnThePc_OrWhenTheUserSaysNo()
+    {
+        using var server = new PhoneLinkServer("pc-1", "Test PC", _ => null);
+        var ended = new TaskCompletionSource<PairedPhone?>();
+        server.PairRequested += r => r.Answer(false);
+        server.PairEnded += (_, p) => ended.TrySetResult(p);
+        server.Start(0);
+
+        using (var phone = new TestPhone(server.Port))
+        {
+            await phone.SendAsync(new LinkMessage { Type = "pair", Id = "phone-1", Commit = "AAAA" });
+            Assert.Equal("pair-no", (await Within(phone.ReadAsync()))?.Type);
+        }
+
+        server.Pairing = true;
+        using (var phone = new TestPhone(server.Port))
+        {
+            var (_, _, answer) = await Within(phone.PairAsync("phone-1", yes: true));
+            Assert.Equal("pair-no", answer?.Type);
+            Assert.Null(await Within(ended.Task));
+        }
+    }
+
+    [Fact]
+    public async Task Server_RefusesPhonesItDoesntKnow_AndTheWrongKey()
+    {
+        byte[] paired = Run(9, 32);
+        using var server = new PhoneLinkServer("pc-1", "Test PC", id => id == "phone-1" ? paired : null);
+        bool connected = false;
+        server.PhoneChanged += name => connected |= name is not null;
+        server.Start(0);
+
+        using (var stranger = new TestPhone(server.Port))
+        {
+            Assert.Null(await Within(stranger.ConnectAsync("phone-2", paired)));
+        }
+        using (var impostor = new TestPhone(server.Port))
+        {
+            // It knows the id but not the key: it can't open the PC's "ready", and the PC doesn't take its own.
+            Assert.Null(await Within(impostor.ConnectAsync("phone-1", Run(10, 32))));
+            await Within(Task.Delay(200).ContinueWith(_ => true));
+            Assert.False(connected);
+            Assert.False(server.SendClip("secret"));
+        }
+    }
+}

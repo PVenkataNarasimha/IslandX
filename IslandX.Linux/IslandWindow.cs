@@ -118,6 +118,7 @@ sealed partial class IslandWindow : Window
             }
             StartAlerts();
             StartScreenTime();
+            ApplyPhoneLink();
             _machine.Microphone.Changed += _ => ShowLive();
             ApplyClipboard();
             ApplyNotifications();
@@ -161,6 +162,7 @@ sealed partial class IslandWindow : Window
             _notes.Flush();
             StopDaily();
             StopScreenTime();
+            StopPhoneLink();
             StopAlerts();
             StopCopies();
             _updates.Dispose();
@@ -318,8 +320,9 @@ sealed partial class IslandWindow : Window
             _settingsWindow.Activate();
             return;
         }
-        _settingsWindow = new SettingsWindow(_s, ApplySettings, _updates, FlashMessage, EnableFrontApp, ClearScreenTime);
+        _settingsWindow = new SettingsWindow(_s, ApplySettings, _updates, FlashMessage, EnableFrontApp, ClearScreenTime, StartPairing, ForgetPhone);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.ShowPhones(_phones.Phones, _link is null ? [] : Addresses());
         _settingsWindow.Show();
     }
 
@@ -377,6 +380,7 @@ sealed partial class IslandWindow : Window
         WatchCameras();
         WatchLockKeys();
         ApplyScreenTime();
+        ApplyPhoneLink();
         RefreshWeather();
         UpdatePresence();
         Place();

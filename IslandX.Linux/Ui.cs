@@ -221,6 +221,7 @@ static class Icons
     public const string Lines = "M4,6 H20 V8 H4 Z M4,11 H20 V13 H4 Z M4,16 H14 V18 H4 Z";
     public const string File = "M6,2.5 H14 L19,7.5 V21.5 H6 Z M13.5,4.5 V8.5 H17.5 Z";
     public const string Pin = "M8,3 H16 V5 H15 V11 L18,14 V16 H13 V22 H11 V16 H6 V14 L9,11 V5 H8 Z";
+    public const string Phone = "M8,2 H16 A2,2 0 0 1 18,4 V20 A2,2 0 0 1 16,22 H8 A2,2 0 0 1 6,20 V4 A2,2 0 0 1 8,2 Z M8,4.5 V17.5 H16 V4.5 Z M10.5,19 H13.5 V20.4 H10.5 Z";
     public const string Hourglass = "M6,2.5 H18 V4.5 H17 V7 L13.6,12 L17,17 V19.5 H18 V21.5 H6 V19.5 H7 V17 L10.4,12 L7,7 V4.5 H6 Z M9,4.5 V6.4 L12,10.8 L15,6.4 V4.5 Z M12,13.2 L9,17.6 V19.5 H15 V17.6 Z";
     public const string Lock = "M7,10 V7.5 A5,5 0 0 1 17,7.5 V10 H19 V21 H5 V10 Z M9,10 H15 V7.5 A3,3 0 0 0 9,7.5 Z";
     public const string Reset = "M12,5 V1.5 L7,6 L12,10.5 V7 A5.5,5.5 0 1 1 6.5,12.5 H4.5 A7.5,7.5 0 1 0 12,5 Z";

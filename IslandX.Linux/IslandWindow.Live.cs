@@ -220,6 +220,7 @@ partial class IslandWindow
             case "water.add": AddWater(1); Say(Icons.Glass, $"Water · {_water.Today(DateOnly.FromDateTime(DateTime.Now))} of {_s.WaterGoal} glasses"); break;
             case "mic.mute": MuteMicrophone(); break;
             case "message.flash": FlashMessage(); break;
+            case "phone.pair": StartPairing(); break;
         }
     }
 

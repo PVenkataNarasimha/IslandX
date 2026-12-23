@@ -166,6 +166,12 @@ public sealed class IslandSettings
     /// <summary>Opt-in. Copied text is kept in memory only, never on disk.</summary>
     public bool ClipboardHistoryEnabled { get; set; }
 
+    /// <summary>
+    /// Opt-in: links with IslandX on a phone on the same network, paired once; what is copied goes both ways.
+    /// Off, nothing listens on the network. Ubuntu for now.
+    /// </summary>
+    public bool PhoneLinkEnabled { get; set; }
+
     /// <summary>Opt-in: the city is sent to Open-Meteo (no account, no key) to get the weather.</summary>
     public bool WeatherEnabled { get; set; }
     public string WeatherCity { get; set; } = "";

@@ -20,6 +20,9 @@ sealed class SettingsWindow : Window
     ComboBox _theme = null!, _lightTheme = null!, _darkTheme = null!;
     readonly StackPanel _ignored = new() { Spacing = 6 };
     readonly StackPanel _shortcuts = new() { Spacing = 8 };
+    readonly StackPanel _phones = new() { Spacing = 6 };
+    readonly TextBlock _phoneAddress = Hint("");
+    readonly Action<string> _forgetPhone;
     readonly UpdateWatcher _updates;
     readonly TextBlock _updateStatus = new() { TextWrapping = TextWrapping.Wrap };
     readonly StackPanel _updateButtons = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -30,8 +33,12 @@ sealed class SettingsWindow : Window
     /// <param name="flash">Shows the user's message on the island now.</param>
     /// <param name="setUpScreenTime">Turns on IslandX's GNOME extension, which tells the app in front.</param>
     /// <param name="clearScreenTime">Forgets today's and the week's screen time.</param>
-    public SettingsWindow(IslandSettings current, Action<IslandSettings> changed, UpdateWatcher updates, Action flash, Action setUpScreenTime, Action clearScreenTime)
+    /// <param name="pairPhone">Lets a phone pair for a few minutes.</param>
+    /// <param name="forgetPhone">Forgets a paired phone, by its id.</param>
+    public SettingsWindow(IslandSettings current, Action<IslandSettings> changed, UpdateWatcher updates, Action flash, Action setUpScreenTime, Action clearScreenTime,
+        Action pairPhone, Action<string> forgetPhone)
     {
+        _forgetPhone = forgetPhone;
         _s = IslandJson.Clone(current);
         _changed = changed;
         _updates = updates;
@@ -151,6 +158,13 @@ sealed class SettingsWindow : Window
                     Shared("Keep what I copy on the Clipboard page", s => s.ClipboardHistoryEnabled, v => _s.ClipboardHistoryEnabled = v),
                     Hint("In memory only, until IslandX closes. What you pin is saved on this PC. Off forgets all of it."),
 
+                    Heading("Phone"),
+                    Shared("Link IslandX on my phone: what I copy goes both ways", s => s.PhoneLinkEnabled, v => _s.PhoneLinkEnabled = v),
+                    Button("Pair a phone", pairPhone),
+                    _phones,
+                    Hint("Install IslandX on the phone, open it and pick this PC; both screens show a code to compare. Copies go encrypted, on this network only. Off, nothing listens on the network."),
+                    _phoneAddress,
+
                     Heading("Keyboard shortcuts"),
                     _shortcuts,
 
@@ -249,6 +263,21 @@ sealed class SettingsWindow : Window
         var box = Check(label, value(_s), set);
         _shared.Add((box, value));
         return box;
+    }
+
+    /// <summary>The paired phones, each with Forget; and where the phone can find this PC by hand.</summary>
+    public void ShowPhones(IReadOnlyList<PairedPhone> phones, IReadOnlyList<string> addresses)
+    {
+        _phones.Children.Clear();
+        foreach (var phone in phones)
+        {
+            var forget = new Button { Content = "Forget" };
+            AutomationProperties.SetName(forget, $"Forget {phone.Name}");
+            forget.Click += (_, _) => _forgetPhone(phone.Id);
+            _phones.Children.Add(Beside($"Paired: {phone.Name}", forget));
+        }
+        _phoneAddress.IsVisible = addresses.Count > 0;
+        _phoneAddress.Text = $"If the phone doesn't find this PC by itself, type this on the phone: {string.Join(" or ", addresses.Select(a => $"{a}:{PhoneLink.Port}"))}";
     }
 
     /// <summary>The apps whose notifications are ignored, each with a way back.</summary>
