@@ -38,7 +38,7 @@ close() {
 }
 
 # GitHub's own program asks something in the middle of the screen, over every picture.
-pkill -x UserNotificationCenter || true
+pkill -f UserNotificationCenter.app || true
 
 echo "== The first start"
 start

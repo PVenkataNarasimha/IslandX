@@ -102,8 +102,8 @@ jobs:
           if-no-files-found: error
 
   macos:
-    # Tests IslandX.Core, builds IslandX for macOS and its .dmg, installs it, opens every page and takes
-    # pictures of them. The .dmg and the pictures can be downloaded from the run's page.
+    # Tests IslandX.Core, builds IslandX for macOS and its .dmg files, installs one, opens every page and takes
+    # pictures of them. The .dmg files and the pictures can be downloaded from the run's page.
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
@@ -116,8 +116,10 @@ jobs:
       - name: Test IslandX.Core (warnings are errors)
         run: dotnet test IslandX.Tests -c Release --logger "console;verbosity=normal"
 
-      - name: Build the .dmg (warnings are errors)
-        run: packaging/macos/build-dmg.sh
+      - name: Build the .dmg for both processors (warnings are errors)
+        run: |
+          packaging/macos/build-dmg.sh arm64
+          packaging/macos/build-dmg.sh x64
 
       - name: Install and start it
         run: packaging/macos/check-app.sh
