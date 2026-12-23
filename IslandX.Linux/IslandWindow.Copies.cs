@@ -25,7 +25,7 @@ partial class IslandWindow
 
     void ApplyClipboard()
     {
-        if ((_s.ClipboardHistoryEnabled || _s.CopiedActivity) && !_watchingCopies)
+        if ((_s.ClipboardHistoryEnabled || _s.CopiedActivity || _s.PhoneLinkEnabled) && !_watchingCopies)
         {
             _watchingCopies = true;
             ClipboardWatch.Start(OnCopied);
@@ -49,7 +49,7 @@ partial class IslandWindow
     {
         int copy = ++_copy;
         await Task.Delay(150); // Some apps say it several times for one copy.
-        if (copy != _copy || !(_s.ClipboardHistoryEnabled || _s.CopiedActivity) || Clipboard is not { } clipboard)
+        if (copy != _copy || !(_s.ClipboardHistoryEnabled || _s.CopiedActivity || _s.PhoneLinkEnabled) || Clipboard is not { } clipboard)
         {
             return;
         }
@@ -71,6 +71,10 @@ partial class IslandWindow
             if (print is not null && _secret is not null && print.AsSpan().SequenceEqual(_secret))
             {
                 return;
+            }
+            if (text is not null && _s.PhoneLinkEnabled)
+            {
+                SendToPhone(text); // Not what a password manager marked: that returned above.
             }
             if (_s.CopiedActivity)
             {

@@ -6,6 +6,9 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using IslandX.Linux.Services;
 
+// Linux only: X11, D-Bus and Linux's files throughout.
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("linux")]
+
 namespace IslandX.Linux;
 
 static class Program

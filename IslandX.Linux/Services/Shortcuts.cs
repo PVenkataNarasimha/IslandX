@@ -12,12 +12,13 @@ static class DesktopShortcuts
     const string Schema = "org.gnome.settings-daemon.plugins.media-keys", Key = "custom-keybindings";
     const string Folder = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/islandx-";
 
-    /// <summary>The shared actions, with the two that Windows keeps apart.</summary>
+    /// <summary>The shared actions, with the two that Windows keeps apart, and pairing a phone (Ubuntu only for now).</summary>
     public static readonly IReadOnlyList<ShortcutAction> Actions =
     [
         new("open", "Open or close the island", "Island"),
         new("capture", "New note, with the selected text", "Island"),
         new("hide", "Hide or show the island", "Island"),
+        new("phone.pair", "Pair a phone", "Island"),
         .. Shortcuts.All.Select(a => a.Id.StartsWith(Shortcuts.PagePrefix, StringComparison.Ordinal) ? a with { Name = $"{a.Name} page" } : a),
     ];
 

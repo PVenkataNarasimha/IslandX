@@ -103,6 +103,11 @@ at login. The dashboard's pages:
 - **Units**: type a number and see it in every unit.
 - **System**: processor, memory, disk and network (and graphics on AMD) with their last minute.
 
+**Phone** (opt-in, Settings > Phone): with [IslandX for Android](IslandX.Android/README.md) on the phone, what
+you copy on the PC is on the phone's clipboard at once, and what you copy on the phone comes to the PC with a
+tap on the phone's island. You pair once on the same Wi-Fi by comparing a code on both screens; copies go
+encrypted, on that network only, and nothing listens while it is off.
+
 The closed island also tells you for a moment when the volume or screen brightness changes, the charger
 goes in or out, the battery is low or charged, the internet drops or comes back, a Bluetooth device
 connects, a browser finishes a download (click to show it in its folder) and a screenshot is saved to

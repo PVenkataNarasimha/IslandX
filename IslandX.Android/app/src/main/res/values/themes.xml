@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.IslandX" parent="@android:style/Theme.Material.Light.NoActionBar" />
+
+    <!-- For an instant, over whatever is open: nothing of it shows. -->
+    <style name="Theme.IslandX.SeeThrough" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>
