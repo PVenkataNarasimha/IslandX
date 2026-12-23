@@ -1,7 +1,7 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using IslandX.Linux.Services;
 
 namespace IslandX.Linux;
@@ -10,7 +10,7 @@ namespace IslandX.Linux;
 /// The few calls for the island's window that Avalonia has no API for: its place above other windows, which
 /// part of it takes the mouse, and taking and letting go of the keyboard.
 /// </summary>
-sealed partial class NativeWindow : IDisposable
+sealed class NativeWindow : IDisposable
 {
     /// <summary>Of the menu bar's own icons and their menus' start: above every normal and floating window.</summary>
     const nint StatusLevel = 25;
@@ -18,16 +18,24 @@ sealed partial class NativeWindow : IDisposable
     const nint OnEverySpace = 1, StaysInPlace = 16, NotInWindowCycle = 64;
     const nint MouseMoved = 1 << 5, MouseDragged = 1 << 6;
 
-    Window? _island;
+    /// <summary>Only while the mouse is on the island: macOS drops a move when another app comes to the front just then.</summary>
+    readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(100) };
+
+    IslandWindow? _island;
     nint _window, _elsewhere, _here, _before;
     Rect _input;
     bool? _through;
+
+    public NativeWindow() => _watch.Tick += (_, _) => Look();
+
+    /// <summary><see cref="Look"/> notices when the mouse leaves the island.</summary>
+    public static bool MissesLeaving => false;
 
     /// <summary>Before it opens.</summary>
     public static void Prepare(Window island) => island.Topmost = true;
 
     /// <summary>It opened: the calls below are for this window from now on.</summary>
-    public void Open(Window island)
+    public void Open(IslandWindow island)
     {
         _island = island;
         _window = (island.TryGetPlatformHandle() as IMacOSTopLevelPlatformHandle)?.NSWindow ?? 0;
@@ -54,19 +62,24 @@ sealed partial class NativeWindow : IDisposable
 
     void Look()
     {
-        if (_window == 0 || _island is null)
+        if (_window == 0 || _island is null || (_through == false && ObjC.Call(ObjC.Class("NSEvent"), "pressedMouseButtons") != 0))
+        {
+            return; // While it is dragged, the mouse may be a little ahead of it.
+        }
+        var mouse = ObjC.Point(_window, "mouseLocationOutsideOfEventStream"); // From the window's bottom left.
+        bool through = !_input.Contains(new Point(mouse.X, _island.ClientSize.Height - mouse.Y));
+        if (through == _through)
         {
             return;
         }
-        nint at = CGEventCreate(0);
-        var mouse = CGEventGetLocation(at); // From the main screen's top left, as Avalonia counts.
-        CF.Release(at);
-        bool through = !_input.Contains(new Point(mouse.X - _island.Position.X, mouse.Y - _island.Position.Y));
-        if (through != _through)
+        _through = through;
+        ObjC.Call(_window, "setIgnoresMouseEvents:", through ? 1 : 0);
+        _watch.IsEnabled = !through;
+        // Later, not in the middle of what changed the island's size.
+        Dispatcher.UIThread.Post(() =>
         {
-            _through = through;
-            ObjC.Call(_window, "setIgnoresMouseEvents:", through ? 1 : 0);
-        }
+            if (_through == true) _island.MouseLeft(); else _island.MouseCame();
+        });
     }
 
     /// <summary>
@@ -100,6 +113,7 @@ sealed partial class NativeWindow : IDisposable
 
     public void Dispose()
     {
+        _watch.Stop();
         foreach (nint monitor in new[] { _elsewhere, _here })
         {
             if (monitor != 0)
@@ -109,14 +123,4 @@ sealed partial class NativeWindow : IDisposable
         }
         (_elsewhere, _here) = (0, 0);
     }
-
-    const string CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
-
-    readonly record struct CGPoint(double X, double Y);
-
-    [LibraryImport(CoreGraphics)]
-    private static partial nint CGEventCreate(nint source);
-
-    [LibraryImport(CoreGraphics)]
-    private static partial CGPoint CGEventGetLocation(nint e);
 }

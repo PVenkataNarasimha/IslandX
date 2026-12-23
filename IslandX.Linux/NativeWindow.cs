@@ -14,6 +14,9 @@ sealed partial class NativeWindow : IDisposable
     nint _display = XOpenDisplay(0);
     Window? _island;
 
+    /// <summary>XWayland doesn't tell an X11 window that the mouse left it for a Wayland one.</summary>
+    public static bool MissesLeaving => true;
+
     /// <summary>
     /// Before it opens. A dock, like a panel: GNOME keeps it above normal windows, on every workspace, out of
     /// Alt+Tab, and below fullscreen apps. Not Topmost as well: that would put it above fullscreen apps too.

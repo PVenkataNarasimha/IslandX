@@ -307,37 +307,8 @@ partial class IslandWindow
     void AddPointer()
     {
         _pill.PointerWheelChanged += OnWheel;
-        _pill.PointerEntered += (_, _) =>
-        {
-            _mouseOver = true;
-            TakeMouse();
-            UpdatePresence();
-            _leaveTimer.Stop();
-            FlashEdge();
-            if (_messageClick is not null)
-            {
-                _messageTimer.Stop(); // It stays to be read or clicked.
-            }
-            else if (_face is Face.Compact or Face.Message && !_calls.Any) // A call stays on it: a click mutes.
-            {
-                Start(_hoverTimer, _s.HoverDelayMs);
-            }
-        };
-        _pill.PointerExited += (_, _) =>
-        {
-            _mouseOver = false;
-            TakeMouse();
-            UpdatePresence();
-            _hoverTimer.Stop();
-            if (_messageClick is not null)
-            {
-                Start(_messageTimer, 4000);
-            }
-            else if (_face == Face.Preview)
-            {
-                Start(_leaveTimer, _s.CollapseDelayMs);
-            }
-        };
+        _pill.PointerEntered += (_, _) => MouseCame();
+        _pill.PointerExited += (_, _) => MouseLeft();
         _pill.PointerPressed += (_, e) =>
         {
             if (_face == Face.Dashboard || !e.GetCurrentPoint(_pill).Properties.IsLeftButtonPressed || StartDrag(e))
@@ -361,6 +332,48 @@ partial class IslandWindow
             LeaveKeyboard();
         };
         _pill.PointerCaptureLost += (_, _) => EndDrag();
+    }
+
+    /// <summary>The mouse is on the pill now. On a Mac <see cref="NativeWindow"/> may be the first to notice.</summary>
+    internal void MouseCame()
+    {
+        if (_mouseOver)
+        {
+            return;
+        }
+        _mouseOver = true;
+        TakeMouse();
+        UpdatePresence();
+        _leaveTimer.Stop();
+        FlashEdge();
+        if (_messageClick is not null)
+        {
+            _messageTimer.Stop(); // It stays to be read or clicked.
+        }
+        else if (_face is Face.Compact or Face.Message && !_calls.Any) // A call stays on it: a click mutes.
+        {
+            Start(_hoverTimer, _s.HoverDelayMs);
+        }
+    }
+
+    internal void MouseLeft()
+    {
+        if (!_mouseOver)
+        {
+            return;
+        }
+        _mouseOver = false;
+        TakeMouse();
+        UpdatePresence();
+        _hoverTimer.Stop();
+        if (_messageClick is not null)
+        {
+            Start(_messageTimer, 4000);
+        }
+        else if (_face == Face.Preview)
+        {
+            Start(_leaveTimer, _s.CollapseDelayMs);
+        }
     }
 
     /// <summary>
@@ -472,9 +485,9 @@ partial class IslandWindow
     }
 
     /// <summary>
-    /// The mouse reaches the pill only; clicks next to it go to the window below. While the mouse is on the
-    /// pill the whole window listens instead: XWayland doesn't tell an X11 window that the mouse left it for
-    /// a Wayland one, so the first move off the pill must land on this window to be noticed.
+    /// The mouse reaches the pill only; clicks next to it go to the window below. Where the window may miss
+    /// that the mouse left, all of it listens while the mouse is on the pill: the first move off the pill then
+    /// still lands on this window and is noticed.
     /// </summary>
     void TakeMouse()
     {
@@ -483,7 +496,8 @@ partial class IslandWindow
             _native.SetInput(default); // Clicks go through.
             return;
         }
-        double w = _mouseOver ? Width : _w.Target, h = _mouseOver ? Height : _h.Target;
+        bool all = _mouseOver && NativeWindow.MissesLeaving;
+        double w = all ? Width : _w.Target, h = all ? Height : _h.Target;
         _native.SetInput(new Rect((Width - w) / 2, 0, w, h));
     }
 

@@ -50,6 +50,11 @@ static unsafe partial class ObjC
     [LibraryImport(Library, EntryPoint = "objc_msgSend")]
     private static partial nint SendDouble(nint to, nint selector, double a);
 
+    [LibraryImport(Library, EntryPoint = "objc_msgSend")]
+    private static partial CGPoint SendForPoint(nint to, nint selector);
+
+    public readonly record struct CGPoint(double X, double Y);
+
     public static nint Class(string name) => GetClass(name);
 
     static nint Selector(string name)
@@ -67,6 +72,7 @@ static unsafe partial class ObjC
     public static nint Call(nint to, string message, nint a, nint b, nint c) => Send(to, Selector(message), a, b, c);
     public static nint Call(nint to, string message, nint a, nint b, nint c, nint d) => Send(to, Selector(message), a, b, c, d);
     public static double Double(nint from, string message) => from == 0 ? 0 : SendForDouble(from, Selector(message));
+    public static CGPoint Point(nint from, string message) => from == 0 ? default : SendForPoint(from, Selector(message));
     public static nint CallDouble(nint to, string message, double a) => SendDouble(to, Selector(message), a);
 
     /// <summary>A yes or no answer: only its lowest byte is set.</summary>
