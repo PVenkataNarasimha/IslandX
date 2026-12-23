@@ -104,12 +104,20 @@ public static class PhoneLink
         {
             throw new CryptographicException("That isn't a P-256 public key.");
         }
-        using var other = ECDiffieHellman.Create(new ECParameters
+        try
         {
-            Curve = ECCurve.NamedCurves.nistP256,
-            Q = new ECPoint { X = theirs[1..33], Y = theirs[33..] },
-        });
-        return mine.DeriveRawSecretAgreement(other.PublicKey);
+            using var other = ECDiffieHellman.Create(new ECParameters
+            {
+                Curve = ECCurve.NamedCurves.nistP256,
+                Q = new ECPoint { X = theirs[1..33], Y = theirs[33..] },
+            });
+            return mine.DeriveRawSecretAgreement(other.PublicKey);
+        }
+        catch (PlatformNotSupportedException e)
+        {
+            // Windows says this for a point off the curve; Linux throws a CryptographicException itself.
+            throw new CryptographicException("That key isn't a point of the curve.", e);
+        }
     }
 
     public static byte[] Nonce() => RandomNumberGenerator.GetBytes(16);
