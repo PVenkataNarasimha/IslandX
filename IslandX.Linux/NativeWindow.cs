@@ -8,13 +8,18 @@ namespace IslandX.Linux;
 /// <summary>The few X11 calls for the island's window that Avalonia has no API for: which part of the window takes the mouse, and taking and letting go of the keyboard.</summary>
 sealed partial class NativeWindow : IDisposable
 {
-    const int ShapeInput = 2, ShapeSet = 0, Unsorted = 0, RevertToPointerRoot = 1, ClientMessage = 33;
-    const nint SubstructureNotify = 1 << 19, SubstructureRedirect = 1 << 20, FromUser = 2;
+    const int ShapeInput = 2, ShapeSet = 0, Unsorted = 0, RevertToPointerRoot = 1, ClientMessage = 33, InputOutput = 1;
+    const nint SubstructureNotify = 1 << 19, SubstructureRedirect = 1 << 20, FromUser = 2, OverrideRedirect = 1 << 9;
 
     nint _display = XOpenDisplay(0);
+    nint _nudge;
+    bool _nudged;
     Window? _island;
 
-    /// <summary>XWayland doesn't tell an X11 window that the mouse left it for a Wayland one.</summary>
+    /// <summary>
+    /// XWayland tells an X11 window that the mouse left it for a Wayland one only while the mouse sends steps.
+    /// One that sends places, as in a virtual machine or with a tablet, leaves without a word.
+    /// </summary>
     public static bool MissesLeaving => true;
 
     /// <summary>
@@ -80,7 +85,25 @@ sealed partial class NativeWindow : IDisposable
         double k = _island!.RenderScaling;
         var area = new XRectangle { X = (short)(part.X * k), Y = (short)(part.Y * k), Width = (ushort)Math.Ceiling(part.Width * k), Height = (ushort)Math.Ceiling(part.Height * k) };
         XShapeCombineRectangles(_display, window, ShapeInput, 0, 0, in area, 1, ShapeSet, Unsorted);
+        Nudge();
         XFlush(_display);
+    }
+
+    /// <summary>
+    /// GNOME looks anew at what is under the mouse when the mouse leaves the area it found last or when a window
+    /// moves, not when such an area changes. Without this, clicks beside the island are lost after the mouse was on
+    /// it, until it is far away. So a window moves: one of a single point, out of sight.
+    /// </summary>
+    void Nudge()
+    {
+        if (_nudge == 0)
+        {
+            var unmanaged = new XSetWindowAttributes { OverrideRedirect = 1 };
+            _nudge = XCreateWindow(_display, XDefaultRootWindow(_display), -2, -2, 1, 1, 0, 0, InputOutput, 0, OverrideRedirect, in unmanaged);
+            XMapWindow(_display, _nudge);
+        }
+        _nudged = !_nudged;
+        XMoveWindow(_display, _nudge, _nudged ? -3 : -2, -2);
     }
 
     public void Dispose()
@@ -97,6 +120,14 @@ sealed partial class NativeWindow : IDisposable
     {
         public short X, Y;
         public ushort Width, Height;
+    }
+
+    /// <summary>Only what is used of it.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 112)]
+    struct XSetWindowAttributes
+    {
+        [FieldOffset(88)]
+        public int OverrideRedirect;
     }
 
     /// <summary>XClientMessageEvent, filled up to the size of an XEvent (Xlib copies a whole one).</summary>
@@ -128,6 +159,15 @@ sealed partial class NativeWindow : IDisposable
 
     [LibraryImport("libX11.so.6")]
     private static partial nint XDefaultRootWindow(nint display);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial nint XCreateWindow(nint display, nint parent, int x, int y, uint width, uint height, uint border, int depth, uint kind, nint visual, nint set, in XSetWindowAttributes attributes);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial int XMapWindow(nint display, nint window);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial int XMoveWindow(nint display, nint window, int x, int y);
 
     [LibraryImport("libX11.so.6")]
     private static partial int XSetInputFocus(nint display, nint window, int revertTo, nint time);
