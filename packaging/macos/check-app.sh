@@ -187,22 +187,24 @@ SWIFT
     expect "closing the settings gives the keyboard back" "$(front)" TextEdit
 
     # Typing fast: Enter comes right after the last letter, and the app takes the keyboard while the island still closes.
-    mouse "$middle" $((top + 14)) click
-    sleep 1
-    events 'keystroke "calculator"'
-    events 'key code 36'
-    mouse 60 $((top + 500))
-    sleep 4
+    search() {
+        mouse "$middle" $((top + 14)) click
+        sleep 1
+        events "keystroke \"$1\""
+        events 'key code 36'
+        mouse 60 $((top + 500))
+        sleep 4
+    }
+    search calculator
     picture opened-from-search
     expect "Search opens an app, in front" "$(front)" Calculator
-    mouse "$middle" $((top + 14)) click
-    sleep 1
-    events 'keystroke "textedit"'
-    events 'key code 36'
-    mouse 60 $((top + 500))
-    sleep 2
+    search textedit
     expect "and the next one" "$(front)" TextEdit
-    osascript -e 'quit app "Calculator"' || true
+    search calculator
+    expect "and the first one again" "$(front)" Calculator
+    events 'keystroke "q" using command down'
+    sleep 2
+    expect "closed again, the app before has the keyboard, not the closed island" "$(front)" TextEdit
 
     echo "== A phone"
     dotnet publish tools/phone.cs -o "$tools/phone" --nologo -v q

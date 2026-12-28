@@ -41,7 +41,8 @@ jobs:
 
   performance:
     # Starts the built app and measures start time, idle CPU, memory, exit time and size against
-    # tools/perf/budget.json, so a change that makes IslandX slower or heavier fails here.
+    # tools/perf/budget.json, so a change that makes IslandX slower or heavier fails here. Then uses it with real
+    # clicks and keys, and looks who has the keyboard after each step.
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -60,6 +61,19 @@ jobs:
       - name: Measure against the budget
         shell: pwsh
         run: ./tools/perf/perf-check.ps1
+
+      - name: Use it with the mouse and the keyboard
+        shell: pwsh
+        run: |
+          dotnet run tools/windows-check.cs IslandX.App/bin/Release/net10.0-windows10.0.22621.0/IslandX.exe artifacts/windows-pictures
+          if ($LASTEXITCODE) { throw 'IslandX did not do what was expected; see above.' }
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: islandx-windows-pictures
+          path: artifacts/windows-pictures
+          if-no-files-found: ignore
 
   core-tests:
     # IslandX.Core, the logic all three apps share, is plain .NET: testing it on Linux and macOS too
