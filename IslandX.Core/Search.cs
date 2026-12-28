@@ -267,6 +267,8 @@ public sealed class SearchSession(SearchSources from, Func<IReadOnlyList<SearchA
 
     SearchSources _from = from;
     CancellationTokenSource _stop = new();
+    Task _apps = Task.CompletedTask, _files = Task.CompletedTask;
+    IReadOnlyList<SearchResult> _results = [];
     string _text = "";
     bool _closed;
 
@@ -274,9 +276,47 @@ public sealed class SearchSession(SearchSources from, Func<IReadOnlyList<SearchA
     public event Action<IReadOnlyList<SearchResult>>? Found;
 
     /// <summary>Starts with what was chosen lately. Apps join once they are read.</summary>
-    public async Task StartAsync()
+    public void Start()
     {
         Type(_text);
+        _apps = ReadAppsAsync();
+    }
+
+    public void Type(string text)
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+        _stop = new();
+        _text = text;
+        Show(Search.Find(text, _from, history, DateTime.Now, CultureInfo.CurrentCulture));
+        _files = FindFilesAsync(text, _results, _stop.Token);
+    }
+
+    /// <summary>
+    /// Enter: runs the first result. What is still being read and could come before it is waited for, so typing fast
+    /// opens the app and not a web search for its name. Another letter, or closing the page, calls it off.
+    /// </summary>
+    public async void Enter(Action<SearchResult> run)
+    {
+        string text = _text;
+        if (NothingButWeb || (_from.Apps.Count == 0 && _results[0].Kind > SearchKind.App))
+        {
+            await Task.WhenAny(_apps); // Not the task itself: when reading the apps failed, the rest still works.
+            if (NothingButWeb)
+            {
+                await Task.WhenAny(_files);
+            }
+        }
+        if (!_closed && text == _text && _results.Count > 0)
+        {
+            run(_results[0]);
+        }
+    }
+
+    bool NothingButWeb => _results is [] or [{ Kind: SearchKind.Web }];
+
+    async Task ReadAppsAsync()
+    {
         var apps = await Task.Run(readApps);
         if (!_closed)
         {
@@ -285,15 +325,9 @@ public sealed class SearchSession(SearchSources from, Func<IReadOnlyList<SearchA
         }
     }
 
-    public async void Type(string text)
+    async Task FindFilesAsync(string text, IReadOnlyList<SearchResult> others, CancellationToken stop)
     {
-        _stop.Cancel();
-        _stop.Dispose();
-        var stop = (_stop = new CancellationTokenSource()).Token;
-        _text = text;
-        var results = Search.Find(text, _from, history, DateTime.Now, CultureInfo.CurrentCulture);
-        Found?.Invoke(results);
-        if (text.Trim().Length < 2 || results.Any(r => r.Kind < SearchKind.App))
+        if (text.Trim().Length < 2 || others.Any(r => r.Kind < SearchKind.App))
         {
             return; // A sum or a reminder isn't the name of a file.
         }
@@ -303,13 +337,19 @@ public sealed class SearchSession(SearchSources from, Func<IReadOnlyList<SearchA
             var files = await Task.Run(() => FileFinder.Find(folders(), text, Search.MaxResults, stop), stop);
             if (!stop.IsCancellationRequested && files.Count > 0)
             {
-                Found?.Invoke(Search.WithFiles(results, files));
+                Show(Search.WithFiles(others, files));
             }
         }
         catch (OperationCanceledException)
         {
             // Another letter was typed, or the page closed.
         }
+    }
+
+    void Show(IReadOnlyList<SearchResult> results)
+    {
+        _results = results;
+        Found?.Invoke(results);
     }
 
     public void Dispose()

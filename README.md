@@ -10,7 +10,8 @@ Standalone: no Windhawk or other modding tools. First versions for [Ubuntu](#ubu
   Pictures, Music and Videos), notes and copies, and runs IslandX's own actions. It also answers sums
   (`15% of 240`, `240 + 18%`) and conversions (`10 km in mi`), starts a timer (`timer 10`), sets a reminder
   (`remind 5pm call Ravi`) and writes a note (`note buy milk`). The arrows choose, Enter does it. It keeps no
-  index and nothing runs in the background: it looks when you type. The same on Windows, Ubuntu and macOS.
+  index of your files and nothing runs in the background: it looks when you type. (On Windows it keeps the
+  list of your apps, about 20 KB, so they open at once.) The same on Windows, Ubuntu and macOS.
 - **Motion**: dashboard pages slide in and the dock highlight glides to the next icon; a new song
   slides in, its picture cross-fades, and the bars, progress and glow take the picture's colour
   (Settings > Features > Music turns that off). Pick Calm, Smooth or Bouncy in Settings >

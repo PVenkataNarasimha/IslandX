@@ -19,6 +19,9 @@ public partial class DashboardView
     public event Action<string>? SearchTyped;
     public event Action<SearchResult>? SearchRun;
 
+    /// <summary>Enter, with nothing chosen: the first result.</summary>
+    public event Action? SearchEntered;
+
     void InitSearch()
     {
         SearchBox.MaxLength = Search.MaxLength;
@@ -35,10 +38,17 @@ public partial class DashboardView
                 e.Handled = true;
                 Choose((_chosen + (e.Key == Key.Down ? 1 : _found.Count - 1)) % _found.Count);
             }
-            else if (e.Key == Key.Enter && _chosen < _found.Count)
+            else if (e.Key == Key.Enter)
             {
                 e.Handled = true;
-                SearchRun?.Invoke(_found[_chosen]);
+                if (_chosen > 0)
+                {
+                    SearchRun?.Invoke(_found[_chosen]);
+                }
+                else
+                {
+                    SearchEntered?.Invoke();
+                }
             }
         };
     }

@@ -11,6 +11,7 @@ namespace IslandX.App;
 public partial class IslandWindow
 {
     static string SearchPath => Path.Combine(SettingsStore.DefaultDirectory, "search.json");
+    static string AppsPath => Path.Combine(SettingsStore.DefaultDirectory, "apps.json");
 
     SearchSession? _search;
 
@@ -20,6 +21,7 @@ public partial class IslandWindow
         d.PageChanged += page => OpenSearch(page == DashPage.Search);
         d.SearchTyped += text => _search?.Type(text);
         d.SearchRun += Run;
+        d.SearchEntered += () => _search?.Enter(Run);
         PreviewTextInput += (_, e) => e.Handled = _isExpanded && _dashboard && d.TypeToSearch(e.Text);
     }
 
@@ -32,10 +34,23 @@ public partial class IslandWindow
             ShortcutAction[] own = [new("settings", "IslandX settings", ""), new("capture", "New note", "")];
             var actions = Shortcuts.All.Where(a => a.Id != "page.search")
                 .Select(a => a.Id.StartsWith(Shortcuts.PagePrefix, StringComparison.Ordinal) ? a with { Name = $"{a.Name} page" } : a);
-            _search = new(new([], [.. own, .. actions], SortedNotes(), _clips.Items.ToList()), InstalledApps.Read, SearchFolders, LoadSearchHistory());
+            // Windows takes a second or more to list the apps. With the list of the last time, Enter opens one at once.
+            SearchApp[] known = [.. (Load<SearchApp[]>(AppsPath) ?? []).Where(a => a is { Name.Length: > 0, Id.Length: > 0 })];
+            _search = new(new(known, [.. own, .. actions], SortedNotes(), _clips.Items.ToList()), () => ReadApps(known), SearchFolders, LoadSearchHistory());
             _search.Found += View.Dashboard.SetSearch;
-            _ = _search.StartAsync();
+            _search.Start();
         }
+    }
+
+    /// <summary>The apps as they are now, kept for the next time. Off the UI thread.</summary>
+    IReadOnlyList<SearchApp> ReadApps(SearchApp[] known)
+    {
+        var apps = InstalledApps.Read();
+        if (!apps.SequenceEqual(known))
+        {
+            Dispatcher.BeginInvoke(() => Save(AppsPath, apps));
+        }
+        return apps;
     }
 
     SearchHistory LoadSearchHistory() => (Load<SearchHistory>(SearchPath) ?? new()).Normalize();
@@ -125,7 +140,8 @@ public partial class IslandWindow
         }
     }
 
-    void OpenFound(SearchResult r)
+    /// <summary>Off the UI thread: the island is closing, and what opens can take a moment.</summary>
+    void OpenFound(SearchResult r) => Task.Run(() =>
     {
         try
         {
@@ -133,18 +149,14 @@ public partial class IslandWindow
             {
                 InstalledApps.Start(r.Value);
             }
-            else if (r.Kind == SearchKind.File)
-            {
-                InstalledApps.Open(r.Value);
-            }
             else
             {
-                using var browser = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(r.Value) { UseShellExecute = true });
+                InstalledApps.Open(r.Value);
             }
         }
         catch (Win32Exception e)
         {
-            LogMessage?.Invoke($"Opening a search result failed: {e.Message}");
+            Dispatcher.BeginInvoke(() => LogMessage?.Invoke($"Opening a search result failed: {e.Message}"));
         }
-    }
+    });
 }

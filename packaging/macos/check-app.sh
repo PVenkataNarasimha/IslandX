@@ -186,6 +186,24 @@ SWIFT
     picture settings-closed
     expect "closing the settings gives the keyboard back" "$(front)" TextEdit
 
+    # Typing fast: Enter comes right after the last letter, and the app takes the keyboard while the island still closes.
+    mouse "$middle" $((top + 14)) click
+    sleep 1
+    events 'keystroke "calculator"'
+    events 'key code 36'
+    mouse 60 $((top + 500))
+    sleep 4
+    picture opened-from-search
+    expect "Search opens an app, in front" "$(front)" Calculator
+    mouse "$middle" $((top + 14)) click
+    sleep 1
+    events 'keystroke "textedit"'
+    events 'key code 36'
+    mouse 60 $((top + 500))
+    sleep 2
+    expect "and the next one" "$(front)" TextEdit
+    osascript -e 'quit app "Calculator"' || true
+
     echo "== A phone"
     dotnet publish tools/phone.cs -o "$tools/phone" --nologo -v q
     "$island" phone.pair # It turns the link on, too.
