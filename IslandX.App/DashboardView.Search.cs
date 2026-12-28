@@ -74,7 +74,7 @@ public partial class DashboardView
         {
             ShowPage(DashPage.Search);
         }
-        SearchBox.Text += text; // After what is there: just opened, the box doesn't have the keyboard yet.
+        SearchBox.Text += text; // After what is there, if the keyboard was only elsewhere on the page.
         SearchBox.CaretIndex = SearchBox.Text.Length;
         SearchBox.Focus();
         return true;
@@ -86,7 +86,7 @@ public partial class DashboardView
         SearchBox.Text = "";
         if (open)
         {
-            Dispatcher.BeginInvoke(() => SearchBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+            FocusNow(SearchBox);
         }
         else
         {

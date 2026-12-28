@@ -31,7 +31,7 @@ public partial class IslandWindow : Window
     readonly ForegroundWatcher _foreground = new();
 
     IslandSettings _s = new();
-    IntPtr _hwnd, _prevForeground, _lastAppWindow, _activeWindow;
+    IntPtr _hwnd, _prevForeground, _activeWindow;
     DisplayMonitor? _monitor;
     bool _isExpanded, _pinned, _hover, _animating, _positioning;
     bool _userHidden, _fullscreenHidden, _excludedAppInFront;
@@ -59,12 +59,6 @@ public partial class IslandWindow : Window
     public event Action<string>? HotkeyFailed;
 
     public bool IsExpanded => _isExpanded;
-
-    /// <summary>
-    /// The window with the keyboard, to give it back later. A click on the island takes it from there before the
-    /// island hears of it, so none is in front: then it is the last window of another app.
-    /// </summary>
-    public IntPtr KeyboardOwner => GetForegroundWindow() is var fg && fg != IntPtr.Zero && fg != _hwnd ? fg : _lastAppWindow;
 
     public bool IsUserHidden => _userHidden;
 
@@ -151,10 +145,18 @@ public partial class IslandWindow : Window
             // A click outside the open island.
             if (_isExpanded && _pinned)
             {
-                _prevForeground = IntPtr.Zero;
                 Collapse(restoreFocus: false);
             }
         };
+        // When a window closes, Windows gives the keyboard to the one that had it before. If that is the island, by now
+        // closed again, what the user types would be lost.
+        Activated += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            if (!_pinned)
+            {
+                RestoreForeground();
+            }
+        });
         DpiChanged += (_, _) => Reposition();
         SystemEvents.DisplaySettingsChanged += OnDisplayOrPowerChanged;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
@@ -337,13 +339,18 @@ public partial class IslandWindow : Window
         _hoverTimer.Stop();
         _collapseTimer.Stop();
         _pinned = pinned;
+        if (pinned)
+        {
+            MayHaveKeyboard(true);
+        }
         if (pinned && !IsActive)
         {
             // Being active is what lets a click outside close the island.
-            _prevForeground = KeyboardOwner;
+            _prevForeground = GetForegroundWindow();
             if (!Activate())
             {
                 _pinned = false; // Windows refused focus: close when the pointer leaves instead.
+                MayHaveKeyboard(false);
             }
         }
         if (IsActive)
@@ -405,17 +412,23 @@ public partial class IslandWindow : Window
         {
             RestoreForeground();
         }
-        _prevForeground = IntPtr.Zero;
+        MayHaveKeyboard(false);
         ResetIdle();
+    }
+
+    /// <summary>Only the island opened for good may have the keyboard: a click on the closed one or its preview leaves it with the app in front.</summary>
+    void MayHaveKeyboard(bool may)
+    {
+        long ex = GetWindowLongPtr(_hwnd, GWL_EXSTYLE).ToInt64();
+        SetWindowLongPtr(_hwnd, GWL_EXSTYLE, new IntPtr(may ? ex & ~WS_EX_NOACTIVATE : ex | WS_EX_NOACTIVATE));
     }
 
     /// <summary>Gives the keyboard back to the window that had it before the island took it.</summary>
     void RestoreForeground()
     {
-        IntPtr prev = _prevForeground;
-        if (IsActive && prev != IntPtr.Zero && IsWindow(prev) && IsWindowVisible(prev))
+        if (IsActive)
         {
-            SetForegroundWindow(prev);
+            SetForegroundWindow(ForegroundWatcher.Next(_prevForeground));
         }
     }
 
@@ -525,8 +538,6 @@ public partial class IslandWindow : Window
         }
         _dragOffset = null;
         View.Pill.ReleaseMouseCapture();
-        RestoreForeground(); // The press activated the island; give the keyboard back.
-        _prevForeground = IntPtr.Zero;
         Moved?.Invoke(offset.X, offset.Y);
     }
 
@@ -537,20 +548,8 @@ public partial class IslandWindow : Window
         switch (msg)
         {
             case WM_MOUSEACTIVATE:
-            {
-                // Activate only for a click that may open the island (or start a drag),
-                // so hovering or clicking an open island never steals focus.
                 handled = true;
-                bool opens = (GetKeyState(VK_LBUTTON) & 0x8000) != 0
-                             && (_s.Trigger != ExpandTrigger.Hover || _s.AllowDrag)
-                             && View.Pill.IsMouseOver
-                             && (!_isExpanded || !_pinned);
-                if (opens)
-                {
-                    _prevForeground = KeyboardOwner;
-                }
-                return new IntPtr(opens ? MA_ACTIVATE : MA_NOACTIVATE);
-            }
+                return new IntPtr(MA_NOACTIVATE); // Pressing never takes the keyboard: Expand does, when the island opens for good.
             case WM_HOTKEY:
                 handled = true;
                 if (wParam.ToInt32() == HotkeyToggleId)
@@ -644,7 +643,6 @@ public partial class IslandWindow : Window
         {
             return;
         }
-        _lastAppWindow = fg;
         TrackForeground(fg);
         CheckDistraction(fg);
         _excludedAppInFront = _s.ExcludedApps.Count > 0 && _s.ExcludedApps.Contains(ForegroundWatcher.ProcessName(fg));
@@ -884,6 +882,7 @@ public partial class IslandWindow : Window
         // Keep it out of Alt+Tab.
         long ex = GetWindowLongPtr(_hwnd, GWL_EXSTYLE).ToInt64();
         SetWindowLongPtr(_hwnd, GWL_EXSTYLE, new IntPtr(ex | WS_EX_TOOLWINDOW));
+        MayHaveKeyboard(false);
         HwndSource.FromHwnd(_hwnd).AddHook(WndProc);
         Reposition();
         RegisterHotkeys();

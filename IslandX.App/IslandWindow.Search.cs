@@ -80,7 +80,8 @@ public partial class IslandWindow
                 RunShortcut(r.Value);
                 return;
             case SearchKind.App or SearchKind.File or SearchKind.Web:
-                Collapse(restoreFocus: false); // What opens takes the keyboard.
+                // What opens takes the keyboard. Until then it stays here: given back at once, what opened stayed behind the app before now and then.
+                Collapse(restoreFocus: false);
                 OpenFound(r);
                 return;
             case SearchKind.Action when r.Value == "settings":
@@ -141,22 +142,30 @@ public partial class IslandWindow
     }
 
     /// <summary>Off the UI thread: the island is closing, and what opens can take a moment.</summary>
-    void OpenFound(SearchResult r) => Task.Run(() =>
+    async void OpenFound(SearchResult r)
     {
         try
         {
-            if (r.Kind == SearchKind.App)
+            await Task.Run(() =>
             {
-                InstalledApps.Start(r.Value);
-            }
-            else
-            {
-                InstalledApps.Open(r.Value);
-            }
+                if (r.Kind == SearchKind.App)
+                {
+                    InstalledApps.Start(r.Value);
+                }
+                else
+                {
+                    InstalledApps.Open(r.Value);
+                }
+            });
         }
         catch (Win32Exception e)
         {
-            Dispatcher.BeginInvoke(() => LogMessage?.Invoke($"Opening a search result failed: {e.Message}"));
+            LogMessage?.Invoke($"Opening a search result failed: {e.Message}");
         }
-    });
+        await Task.Delay(3000);
+        if (!_pinned)
+        {
+            RestoreForeground(); // Nothing came in front: back to the app before.
+        }
+    }
 }

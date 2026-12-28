@@ -18,14 +18,39 @@ public sealed class ForegroundWatcher : IDisposable
 
     public ForegroundWatcher()
     {
-        // The window that is in front now, when it is another app's: after two quick changes, the first one can be reported last.
-        _proc = (_, _, hwnd, _, _, _, _) => ForegroundChanged?.Invoke(
-            GetForegroundWindow() is var now && now != IntPtr.Zero && !IsOwnWindow(now) ? now : hwnd);
+        _proc = (_, _, hwnd, _, _, _, _) => ForegroundChanged?.Invoke(hwnd);
         _hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _proc, 0, 0,
             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     }
 
     public static IntPtr Foreground() => GetForegroundWindow();
+
+    /// <summary>
+    /// The window that gets the keyboard once IslandX is done with it: <paramref name="before"/>, which had it before,
+    /// or if that one is gone or minimized, the next one on the screen. With none, the desktop.
+    /// </summary>
+    public static IntPtr Next(IntPtr before)
+    {
+        if (CanHaveKeyboard(before))
+        {
+            return before;
+        }
+        IntPtr next = IntPtr.Zero;
+        EnumWindows((hwnd, _) => // From the top one down.
+        {
+            const long NotToTypeIn = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
+            if (CanHaveKeyboard(hwnd) && (GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64() & NotToTypeIn) == 0 && Title(hwnd).Length > 0)
+            {
+                next = hwnd;
+            }
+            return next == IntPtr.Zero;
+        }, IntPtr.Zero);
+        return next != IntPtr.Zero ? next : GetShellWindow();
+    }
+
+    /// <summary>The user sees it and can type in it. A window on another desktop is "visible" too, but cloaked, as is an app that sleeps.</summary>
+    static bool CanHaveKeyboard(IntPtr hwnd) => IsWindowVisible(hwnd) && IsWindowEnabled(hwnd) && !IsIconic(hwnd)
+        && (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) != 0 || cloaked == 0);
 
     /// <summary>
     /// True while a fullscreen game, video or presentation covers
@@ -148,10 +173,16 @@ public sealed class ForegroundWatcher : IDisposable
     const uint GA_ROOT = 2;
     const uint MONITOR_DEFAULTTONULL = 0;
     const int GWL_STYLE = -16;
+    const int GWL_EXSTYLE = -20;
+    const long WS_EX_TOPMOST = 0x00000008;
+    const long WS_EX_TOOLWINDOW = 0x00000080;
+    const long WS_EX_NOACTIVATE = 0x08000000;
+    const int DWMWA_CLOAKED = 14;
     const long WS_CAPTION = 0x00C00000;
     const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 
     delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+    delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr parameter);
 
     [StructLayout(LayoutKind.Sequential)]
     struct RECT
@@ -182,6 +213,21 @@ public sealed class ForegroundWatcher : IDisposable
 
     [DllImport("user32.dll")]
     static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    static extern bool EnumWindows(EnumWindowsProc each, IntPtr parameter);
+
+    [DllImport("user32.dll")]
+    static extern IntPtr GetShellWindow();
+
+    [DllImport("dwmapi.dll")]
+    static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+
+    [DllImport("user32.dll")]
+    static extern bool IsWindowEnabled(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    static extern bool IsIconic(IntPtr hwnd);
 
     [DllImport("user32.dll")]
     static extern bool IsWindowVisible(IntPtr hwnd);
