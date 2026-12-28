@@ -31,7 +31,7 @@ public partial class IslandWindow : Window
     readonly ForegroundWatcher _foreground = new();
 
     IslandSettings _s = new();
-    IntPtr _hwnd, _prevForeground, _activeWindow;
+    IntPtr _hwnd, _prevForeground, _lastAppWindow, _activeWindow;
     DisplayMonitor? _monitor;
     bool _isExpanded, _pinned, _hover, _animating, _positioning;
     bool _userHidden, _fullscreenHidden, _excludedAppInFront;
@@ -60,8 +60,11 @@ public partial class IslandWindow : Window
 
     public bool IsExpanded => _isExpanded;
 
-    /// <summary>The last window of another app that had the keyboard (to give it back after IslandX's menu).</summary>
-    public IntPtr LastAppWindow { get; private set; }
+    /// <summary>
+    /// The window with the keyboard, to give it back later. A click on the island takes it from there before the
+    /// island hears of it, so none is in front: then it is the last window of another app.
+    /// </summary>
+    public IntPtr KeyboardOwner => GetForegroundWindow() is var fg && fg != IntPtr.Zero && fg != _hwnd ? fg : _lastAppWindow;
 
     public bool IsUserHidden => _userHidden;
 
@@ -337,11 +340,15 @@ public partial class IslandWindow : Window
         if (pinned && !IsActive)
         {
             // Being active is what lets a click outside close the island.
-            _prevForeground = GetForegroundWindow();
+            _prevForeground = KeyboardOwner;
             if (!Activate())
             {
                 _pinned = false; // Windows refused focus: close when the pointer leaves instead.
             }
+        }
+        if (IsActive)
+        {
+            Keyboard.Focus(this); // Not the box that had it when the island closed, as WPF tries: that one is hidden, and what is typed would be lost.
         }
         if (dashboard && _s.DashboardEnabled)
         {
@@ -540,7 +547,7 @@ public partial class IslandWindow : Window
                              && (!_isExpanded || !_pinned);
                 if (opens)
                 {
-                    _prevForeground = GetForegroundWindow();
+                    _prevForeground = KeyboardOwner;
                 }
                 return new IntPtr(opens ? MA_ACTIVATE : MA_NOACTIVATE);
             }
@@ -637,7 +644,7 @@ public partial class IslandWindow : Window
         {
             return;
         }
-        LastAppWindow = fg;
+        _lastAppWindow = fg;
         TrackForeground(fg);
         CheckDistraction(fg);
         _excludedAppInFront = _s.ExcludedApps.Count > 0 && _s.ExcludedApps.Contains(ForegroundWatcher.ProcessName(fg));
