@@ -212,9 +212,9 @@ public partial class IslandWindow
             image.Freeze();
             return image;
         }
-        catch (Exception e) when (e is NotSupportedException or IOException or ArgumentException or InvalidOperationException)
+        catch (Exception)
         {
-            return null; // Not an image WPF can read: show the placeholder.
+            return null; // Broken, or not an image WPF can read: show the placeholder.
         }
     }
 
