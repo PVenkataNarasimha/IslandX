@@ -92,18 +92,18 @@ sealed partial class NativeWindow : IDisposable
     /// <summary>
     /// GNOME looks anew at what is under the mouse when the mouse leaves the area it found last or when a window
     /// moves, not when such an area changes. Without this, clicks beside the island are lost after the mouse was on
-    /// it, until it is far away. So a window moves: one of a single point, out of sight.
+    /// it, until it is far away. So a window moves: a small one, out of sight.
     /// </summary>
     void Nudge()
     {
         if (_nudge == 0)
         {
             var unmanaged = new XSetWindowAttributes { OverrideRedirect = 1 };
-            _nudge = XCreateWindow(_display, XDefaultRootWindow(_display), -2, -2, 1, 1, 0, 0, InputOutput, 0, OverrideRedirect, in unmanaged);
+            _nudge = XCreateWindow(_display, XDefaultRootWindow(_display), -20, -20, 10, 10, 0, 0, InputOutput, 0, OverrideRedirect, in unmanaged);
             XMapWindow(_display, _nudge);
         }
         _nudged = !_nudged;
-        XMoveWindow(_display, _nudge, _nudged ? -3 : -2, -2);
+        XMoveWindow(_display, _nudge, _nudged ? -40 : -20, -20); // Far enough to be a move on a scaled screen as well.
     }
 
     public void Dispose()
