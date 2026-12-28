@@ -65,7 +65,7 @@ public sealed class NotificationWatcher : IDisposable
             string app;
             try
             {
-                app = n.AppInfo.DisplayInfo.DisplayName;
+                app = n.AppInfo?.DisplayInfo?.DisplayName ?? "";
             }
             catch (COMException)
             {
@@ -73,7 +73,7 @@ public sealed class NotificationWatcher : IDisposable
             }
             Arrived?.Invoke(new IncomingNotification(app, texts[0], string.Join(" ", texts.Skip(1)), await IconAsync(n, app)));
         }
-        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
+        catch (Exception) // WinRT failures surface as many exception types, and on this thread any of them would end IslandX.
         {
             // Gone already, or access withdrawn in Settings.
         }
@@ -92,12 +92,15 @@ public sealed class NotificationWatcher : IDisposable
         byte[]? bytes = null;
         try
         {
-            using var stream = await n.AppInfo.DisplayInfo.GetLogo(new Windows.Foundation.Size(32, 32)).OpenReadAsync();
-            using var copy = new MemoryStream();
-            await stream.AsStreamForRead().CopyToAsync(copy);
-            bytes = copy.Length is > 0 and < 512 * 1024 ? copy.ToArray() : null;
+            if (n.AppInfo?.DisplayInfo?.GetLogo(new Windows.Foundation.Size(32, 32)) is { } logo) // Null for an app without one.
+            {
+                using var stream = await logo.OpenReadAsync();
+                using var copy = new MemoryStream();
+                await stream.AsStreamForRead().CopyToAsync(copy);
+                bytes = copy.Length is > 0 and < 512 * 1024 ? copy.ToArray() : null;
+            }
         }
-        catch (Exception e) when (e is COMException or UnauthorizedAccessException or IOException or ArgumentException)
+        catch (Exception) // The text is worth showing whatever is wrong with the picture.
         {
             // No logo for this app: the island shows a bell.
         }
