@@ -80,6 +80,7 @@ partial class IslandWindow
             return;
         }
         _link = link;
+        _ = FileLinkAsync(link);
         _announcer = new Announcer();
         _ = PublishAsync(_announcer, link.Port);
         _pairingEnds.Tick += (_, _) => EndPairing();

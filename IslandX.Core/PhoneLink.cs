@@ -148,7 +148,7 @@ public static class PhoneLink
 
 /// <summary>
 /// One message. "t" says what it is: pair, pair-key, pair-open, pair-ok, pair-no; hello, unknown; then, sealed,
-/// ready, clip, ping, pong.
+/// ready, clip, ping, pong, and a file's file, file-part, file-end, file-stop (see <see cref="FileInbox"/>).
 /// </summary>
 public sealed record LinkMessage
 {
@@ -172,6 +172,18 @@ public sealed record LinkMessage
 
     /// <summary>The PC's island colours, so the phone's island looks the same: background, text, accent.</summary>
     public string[]? Colors { get; init; }
+
+    /// <summary>A file's length in bytes.</summary>
+    public long? Size { get; init; }
+
+    /// <summary>A file's type ("image/jpeg"), so the phone puts photos and videos where its gallery finds them.</summary>
+    public string? Mime { get; init; }
+
+    /// <summary>A part of a file (base64 in the JSON).</summary>
+    public byte[]? Data { get; init; }
+
+    /// <summary>A whole file's SHA-256, base64: what arrived is what was sent.</summary>
+    public string? Hash { get; init; }
 }
 
 /// <summary>

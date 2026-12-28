@@ -229,4 +229,72 @@ public sealed class PhoneLinkTests
             Assert.False(server.SendClip("secret"));
         }
     }
+
+    [Fact]
+    public async Task Server_CarriesFilesBothWays_AndDropsOneThatChangedOnTheWay()
+    {
+        byte[] paired = Run(9, 32);
+        string inbox = Directory.CreateTempSubdirectory("islandx-inbox").FullName;
+        try
+        {
+            using var server = new PhoneLinkServer("pc-1", "Test PC", id => id == "phone-1" ? paired : null) { Inbox = inbox };
+            var arrived = new TaskCompletionSource<FileArrival>();
+            server.FileArrived += a => arrived.TrySetResult(a);
+            var connected = new TaskCompletionSource<string?>();
+            server.PhoneChanged += name => connected.TrySetResult(name);
+            server.Start(0);
+            using var phone = new TestPhone(server.Port);
+            await Within(phone.ConnectAsync("phone-1", paired));
+            await Within(connected.Task);
+
+            // From the phone: more than one part, under a name with a folder in it.
+            byte[] photo = [.. Enumerable.Range(0, PhoneFiles.PartSize * 2 + 100).Select(i => (byte)i)];
+            await foreach (var m in PhoneFiles.Messages(new MemoryStream(photo), "f1", "../photo.jpg", "image/jpeg"))
+            {
+                await phone.SendSealedAsync(m);
+            }
+            var arrival = await Within(arrived.Task);
+            Assert.Equal(Path.Combine(inbox, "photo.jpg"), arrival.Path);
+            Assert.Equal(photo, await File.ReadAllBytesAsync(arrival.Path!));
+
+            // A part changed on the way: nothing is kept, and the phone hears so.
+            arrived = new TaskCompletionSource<FileArrival>();
+            var messages = new List<LinkMessage>();
+            await foreach (var m in PhoneFiles.Messages(new MemoryStream(photo), "f2", "photo.jpg", null))
+            {
+                messages.Add(m);
+            }
+            messages[1] = messages[1] with { Data = [.. messages[1].Data!.Reverse()] };
+            foreach (var m in messages)
+            {
+                await phone.SendSealedAsync(m);
+            }
+            Assert.Null((await Within(arrived.Task)).Path);
+            Assert.Equal("file-stop", (await Within(phone.ReadSealedAsync()))?.Type);
+            Assert.Equal(["photo.jpg"], Directory.GetFiles(inbox).Select(Path.GetFileName));
+
+            // To the phone.
+            string video = Path.Combine(inbox, "video.mp4");
+            await File.WriteAllBytesAsync(video, photo[..1000]);
+            Assert.True(await Within(server.SendFileAsync(video, "video/mp4")));
+            var file = await Within(phone.ReadSealedAsync());
+            Assert.Equal(("file", "video.mp4", 1000L, "video/mp4"), (file?.Type, file?.Name, file?.Size, file?.Mime));
+            Assert.Equal(photo[..1000], (await Within(phone.ReadSealedAsync()))?.Data);
+            Assert.Equal("file-end", (await Within(phone.ReadSealedAsync()))?.Type);
+        }
+        finally
+        {
+            Directory.Delete(inbox, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("photo.jpg", "photo.jpg")]
+    [InlineData("../../etc/passwd", "passwd")]
+    [InlineData("C:\\Users\\a\\b.pdf", "b.pdf")]
+    [InlineData(".bashrc", "bashrc")]
+    [InlineData("a:b?.txt", "a_b_.txt")]
+    [InlineData("", "file")]
+    [InlineData(null, "file")]
+    public void SafeName_KeepsOnlyAName(string? name, string expected) => Assert.Equal(expected, PhoneFiles.SafeName(name));
 }

@@ -36,7 +36,7 @@ sealed class SettingsWindow : Window
     /// <param name="pairPhone">Lets a phone pair for a few minutes.</param>
     /// <param name="forgetPhone">Forgets a paired phone, by its id.</param>
     public SettingsWindow(IslandSettings current, Action<IslandSettings> changed, UpdateWatcher updates, Action flash, Action setUpScreenTime, Action clearScreenTime,
-        Action pairPhone, Action<string> forgetPhone)
+        Action pairPhone, Action<string> forgetPhone, Action sendFiles)
     {
         _forgetPhone = forgetPhone;
         _s = IslandJson.Clone(current);
@@ -175,6 +175,8 @@ sealed class SettingsWindow : Window
                     Heading("Phone"),
                     Shared("Link IslandX on my phone: what I copy goes both ways", s => s.PhoneLinkEnabled, v => _s.PhoneLinkEnabled = v),
                     Button("Pair a phone", pairPhone),
+                    Button("Send files to the phone", sendFiles),
+                    Hint("Or drop files on the island, or pick Scripts > Send to phone on them in Files. What the phone sends lands in Downloads."),
                     _phones,
                     Hint($"Install IslandX on the phone, open it and pick this {Os.Computer}; both screens show a code to compare. Copies go encrypted, on this network only. Off, nothing listens on the network."),
                     _phoneAddress,

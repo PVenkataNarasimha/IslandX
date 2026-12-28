@@ -192,6 +192,14 @@ class MainActivity : Activity() {
             note("Phones pause apps in the background to save battery, and the link with them. Leave IslandX out of that:")
             button("Keep the link on in the background") { keepRunning() }
         }
+        button("Send photos, videos or files to the PC") {
+            startActivityForResult(
+                Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+                PICK_FILES,
+            )
+        }
+        note("Or Share > Send to PC from Gallery or any app. What the PC sends lands in Pictures, Movies or Download, in IslandX.")
         button("Send what's copied now") {
             val clip = getSystemService(ClipboardManager::class.java).primaryClip
             LinkService.start(this, clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString() ?: "")
@@ -212,6 +220,16 @@ class MainActivity : Activity() {
                 .setNegativeButton("Cancel", null)
                 .show()
         }
+    }
+
+    @Deprecated("The newer way needs AndroidX, which this app doesn't use.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_FILES || resultCode != RESULT_OK || data == null) return
+        val clip = data.clipData
+        val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOfNotNull(data.data)
+        LinkService.sendFiles(this, uris)
     }
 
     /** Android's own dialog, which asks the user; the link is what a sync app needs it for. */
@@ -262,4 +280,8 @@ class MainActivity : Activity() {
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        const val PICK_FILES = 2
+    }
 }

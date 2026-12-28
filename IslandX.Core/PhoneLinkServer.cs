@@ -68,6 +68,9 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
 
     readonly CancellationTokenSource _stop = new();
 
+    /// <summary>Files go to the phone one at a time, so one's parts never mix with another's.</summary>
+    readonly SemaphoreSlim _files = new(1, 1);
+
     /// <summary>Phones paired since the start: known at once, before whoever keeps them has saved them.</summary>
     readonly ConcurrentDictionary<string, byte[]> _justPaired = new();
     readonly Lock _gate = new();
@@ -84,6 +87,9 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
     /// <summary>The port it listens on: <see cref="PhoneLink.Port"/>, or the one given.</summary>
     public int Port { get; private set; }
 
+    /// <summary>Where files from the phone go (Downloads).</summary>
+    public string Inbox { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+
     /// <summary>The name of the phone that is connected now; null for none.</summary>
     public string? Phone { get; private set; }
 
@@ -94,6 +100,12 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
 
     /// <summary>The phone sent what was copied on it: its name, and the text.</summary>
     public event Action<string, string>? ClipReceived;
+
+    /// <summary>A file started arriving from the phone: its name and size.</summary>
+    public event Action<string, long>? FileStarted;
+
+    /// <summary>A file from the phone arrived, or didn't.</summary>
+    public event Action<FileArrival>? FileArrived;
 
     /// <summary>A phone connected (its name) or the connected one went (null).</summary>
     public event Action<string?>? PhoneChanged;
@@ -122,6 +134,58 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
         }
         _ = SendQuietlyAsync(session, new LinkMessage { Type = "clip", Text = Shorten(text) });
         return true;
+    }
+
+    /// <summary>
+    /// Sends a file to the connected phone, after the ones already going. False when no phone is connected or the
+    /// connection went on the way. Throws an <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>
+    /// when the file can't be read.
+    /// </summary>
+    public async Task<bool> SendFileAsync(string path, string? mime, IProgress<double>? progress = null, CancellationToken cancel = default)
+    {
+        await _files.WaitAsync(cancel);
+        try
+        {
+            Session? session;
+            lock (_gate)
+            {
+                session = _session;
+            }
+            if (session is null)
+            {
+                return false;
+            }
+            await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            if (file.Length > PhoneFiles.MaxSize)
+            {
+                throw new IOException("It is bigger than 8 GB.");
+            }
+            using var both = CancellationTokenSource.CreateLinkedTokenSource(cancel, _stop.Token);
+            string id = Guid.NewGuid().ToString("N");
+            try
+            {
+                await foreach (var message in PhoneFiles.Messages(file, id, PhoneFiles.SafeName(Path.GetFileName(path)), mime, both.Token))
+                {
+                    await session.SendAsync(message, both.Token);
+                    progress?.Report(file.Length == 0 ? 1 : (double)file.Position / file.Length);
+                }
+                return true;
+            }
+            catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or SocketException)
+            {
+                if (e is IOException && file.CanRead)
+                {
+                    // The file failed, not the connection: the phone drops what it has.
+                    await SendQuietlyAsync(session, new LinkMessage { Type = "file-stop", Id = id, Text = "It couldn't be read on the PC." });
+                    throw;
+                }
+                return false;
+            }
+        }
+        finally
+        {
+            _files.Release();
+        }
     }
 
     /// <summary>A phone was forgotten on the PC: its connection ends now.</summary>
@@ -264,6 +328,8 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
         }
         before?.Close(); // The same phone again (a new network), or another one: the newest wins.
         Raise(() => PhoneChanged?.Invoke(name));
+        using var inbox = new FileInbox(Inbox);
+        inbox.Started += (file, size) => Raise(() => FileStarted?.Invoke(file, size));
         try
         {
             while (Open(await ReadAsync(stream, Idle, stop), open) is { } message)
@@ -275,6 +341,16 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
                         break;
                     case "ping":
                         await session.SendAsync(new LinkMessage { Type = "pong" }, stop);
+                        break;
+                    case "file" or "file-part" or "file-end" or "file-stop":
+                        if (await inbox.TakeAsync(message, stop) is { } arrival)
+                        {
+                            if (arrival.Path is null && message.Type != "file-stop")
+                            {
+                                await session.SendAsync(new LinkMessage { Type = "file-stop", Id = message.Id, Text = $"Not saved on the PC: {arrival.Problem}." }, stop);
+                            }
+                            Raise(() => FileArrived?.Invoke(arrival));
+                        }
                         break;
                 }
             }
