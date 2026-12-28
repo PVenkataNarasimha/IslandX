@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before Android 12: the same, the pairing key isn't backed up. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>

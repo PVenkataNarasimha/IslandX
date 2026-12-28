@@ -5,6 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Platform;
 using IslandX.Core;
 
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("macos")]
+
 namespace IslandX.Linux.Services;
 
 /// <summary>What the shared screens ask of the system they run on: this is the Mac's.</summary>

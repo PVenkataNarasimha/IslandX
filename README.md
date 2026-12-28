@@ -110,6 +110,11 @@ at login. The dashboard's pages:
 - **System**: processor, memory, disk and network (and graphics on AMD) with their last minute.
 - **Search**: as on Windows; typing on any page starts it.
 
+**Phone** (opt-in, Settings > Phone): with [IslandX for Android](IslandX.Android/README.md) on the phone, what
+you copy on the PC is on the phone's clipboard at once, and what you copy on the phone comes to the PC with a
+tap on the phone's island. You pair once on the same Wi-Fi by comparing a code on both screens; copies go
+encrypted, on that network only, and nothing listens while it is off.
+
 The closed island also tells you for a moment when the volume or screen brightness changes, the charger
 goes in or out, the battery is low or charged, the internet drops or comes back, a Bluetooth device
 connects, a browser finishes a download (click to show it in its folder) and a screenshot is saved to
@@ -189,10 +194,10 @@ run on GitHub's build machines so far**, which have no battery, Wi-Fi, Bluetooth
 needs those is written but not tried on a real Mac yet.
 
 The same as on Ubuntu: Home, Music, Controls, Focus, Screen time, Notes with reminders, Calendar (macOS's own
-Calendar app), Clipboard, Weather, Units, System and Search; the focus nudge and the daily limits; themes and motion;
-your own message; the messages for volume, battery, internet, downloads, screenshots, camera, calls and Caps Lock;
-keyboard shortcuts, the icon in the menu bar, and start at login. Screen time needs nothing to set up here; only to
-tell distracting websites apart, allow IslandX under Accessibility.
+Calendar app), Clipboard, Weather, Units, System and Search; the link with IslandX on your phone; the focus nudge and
+the daily limits; themes and motion; your own message; the messages for volume, battery, internet, downloads,
+screenshots, camera, calls and Caps Lock; keyboard shortcuts, the icon in the menu bar, and start at login. Screen
+time needs nothing to set up here; only to tell distracting websites apart, allow IslandX under Accessibility.
 
 What macOS doesn't let an app do, and so isn't there: other apps' notifications, a list of Wi-Fi networks (the
 Controls page switches Wi-Fi and opens macOS's settings for the rest), airplane mode, and power modes. Music
@@ -209,9 +214,9 @@ Bluetooth devices. Not there yet: refresh rates and screen arrangement, Night Sh
 4. To remove it: quit IslandX and put it in the Bin. Settings and notes are in
    `~/Library/Application Support/IslandX`.
 
-macOS asks before IslandX may see your calendars, ask Spotify or Music what they play, use Bluetooth, or look in
-your Desktop, Documents and Downloads. Each question comes when you first use what needs it, and *no* only turns
-that part off. Needs macOS 14 or later.
+macOS asks before IslandX may see your calendars, ask Spotify or Music what they play, use Bluetooth, be found by
+your phone on the local network, or look in your Desktop, Documents and Downloads. Each question comes when you first
+use what needs it, and *no* only turns that part off. Needs macOS 14 or later.
 
 ## Build
 

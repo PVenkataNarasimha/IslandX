@@ -40,5 +40,11 @@
     <string>To show new screenshots, and to find your files in Search.</string>
     <key>NSDocumentsFolderUsageDescription</key>
     <string>To find your files in Search.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>So that IslandX on your phone finds this Mac.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_islandx._tcp</string>
+    </array>
 </dict>
 </plist>

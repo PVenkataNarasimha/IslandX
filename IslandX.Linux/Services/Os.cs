@@ -4,6 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Platform;
 using IslandX.Core;
 
+// Linux only: X11, D-Bus and Linux's files throughout.
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("linux")]
+
 namespace IslandX.Linux.Services;
 
 /// <summary>What the shared screens ask of the system they run on: this is Ubuntu's; IslandX.Mac has its own.</summary>

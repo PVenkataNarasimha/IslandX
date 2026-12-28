@@ -1,0 +1,14 @@
+package io.github.islandx.phone
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+
+/** After the phone starts, or the app is updated: linked again, without opening the app. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED) && Store(context).pc != null) {
+            LinkService.start(context)
+        }
+    }
+}

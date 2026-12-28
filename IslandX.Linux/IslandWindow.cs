@@ -119,6 +119,7 @@ sealed partial class IslandWindow : Window
             }
             StartAlerts();
             StartScreenTime();
+            ApplyPhoneLink();
             _machine.Microphone.Changed += _ => ShowLive();
             ApplyClipboard();
             ApplyNotifications();
@@ -171,6 +172,7 @@ sealed partial class IslandWindow : Window
             _notes.Flush();
             StopDaily();
             StopScreenTime();
+            StopPhoneLink();
             StopAlerts();
             StopCopies();
             _updates.Dispose();
@@ -328,15 +330,16 @@ sealed partial class IslandWindow : Window
             _native.ToFront(_settingsWindow);
             return;
         }
-        _settingsWindow = new SettingsWindow(_s, ApplySettings, _updates, FlashMessage, EnableFrontApp, ClearScreenTime);
+        _settingsWindow = new SettingsWindow(_s, ApplySettings, _updates, FlashMessage, EnableFrontApp, ClearScreenTime, StartPairing, ForgetPhone);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         GiveBackAfter(_settingsWindow);
+        _settingsWindow.ShowPhones(_phones.Phones, _link is null ? [] : Addresses());
         _settingsWindow.Show();
     }
 
     /// <summary>
-    /// When the user closes this window, the app they were in before takes the keyboard again. macOS leaves
-    /// IslandX in front otherwise, with nothing to type into.
+    /// When the user closes this window, the app they were in before takes the keyboard again, unless the
+    /// settings are open. macOS leaves IslandX in front otherwise, with nothing to type into.
     /// </summary>
     void GiveBackAfter(Window window)
     {
@@ -344,7 +347,7 @@ sealed partial class IslandWindow : Window
         window.Closing += (_, _) => wasActive = window.IsActive;
         window.Closed += (_, _) =>
         {
-            if (wasActive)
+            if (wasActive && _settingsWindow is null)
             {
                 _native.ReleaseKeyboard();
             }
@@ -405,6 +408,7 @@ sealed partial class IslandWindow : Window
         WatchCameras();
         WatchLockKeys();
         ApplyScreenTime();
+        ApplyPhoneLink();
         RefreshWeather();
         UpdatePresence();
         Place();
