@@ -18,7 +18,9 @@ public sealed class ForegroundWatcher : IDisposable
 
     public ForegroundWatcher()
     {
-        _proc = (_, _, hwnd, _, _, _, _) => ForegroundChanged?.Invoke(hwnd);
+        // The window that is in front now, when it is another app's: after two quick changes, the first one can be reported last.
+        _proc = (_, _, hwnd, _, _, _, _) => ForegroundChanged?.Invoke(
+            GetForegroundWindow() is var now && now != IntPtr.Zero && !IsOwnWindow(now) ? now : hwnd);
         _hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _proc, 0, 0,
             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     }
