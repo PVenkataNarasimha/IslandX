@@ -1,7 +1,8 @@
 #!/bin/bash
 # Installs artifacts/IslandX-*.dmg and checks that the island starts, stays up on every page, takes and gives back
-# the mouse and the keyboard, and closes; pictures go to artifacts/mac-pictures. For the CI and Release workflows:
-# it puts the app in /Applications, writes its settings, and types and clicks, so don't run it on your own Mac.
+# the mouse and the keyboard, links with a phone, and closes; pictures go to artifacts/mac-pictures. For the CI and
+# Release workflows: it puts the app in /Applications, writes its settings, and types and clicks, so don't run it on
+# your own Mac.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 pictures="$PWD/artifacts/mac-pictures"
@@ -184,6 +185,38 @@ SWIFT
     sleep 1.5
     picture settings-closed
     expect "closing the settings gives the keyboard back" "$(front)" TextEdit
+
+    echo "== A phone"
+    dotnet publish tools/phone.cs -o "$tools/phone" --nologo -v q
+    "$island" phone.pair # It turns the link on, too.
+    sleep 3
+    picture may-phones-find-this-mac
+    events 'tell process "UserNotificationCenter" to click button "Allow" of window 1' || echo "macOS asked nothing."
+    sleep 2
+    # As the administrator, because macOS would ask about this program as well.
+    sudo dns-sd -L "IslandX on $(hostname -s)" _islandx._tcp local. > "$tools/found" 2>&1 &
+    sleep 3
+    sudo pkill dns-sd || true
+    cat "$tools/found"
+    expect "phones find this Mac" "$(grep -o ':47811' "$tools/found" | head -1)" ":47811"
+    "$tools/phone/phone" "from the phone" > "$tools/heard" 2>&1 &
+    for _ in $(seq 40); do grep -q code: "$tools/heard" && break; sleep 0.25; done
+    sleep 1.5
+    picture pairing
+    expect "the question about the phone is in front" "$(front)" IslandX
+    events 'key code 48' # Tab, to "Don't pair".
+    events 'key code 48' # To "Pair".
+    events 'key code 49' # Space.
+    sleep 2.5
+    picture paired
+    expect "after the answer, the keyboard is the other app's again" "$(front)" TextEdit
+    expect "what the phone sends is on the clipboard here" "$(pbpaste)" "from the phone"
+    printf 'from the Mac' | pbcopy
+    sleep 2
+    cat "$tools/heard"
+    expect "the phone is paired" "$(grep paired: "$tools/heard")" "paired: pair-ok"
+    expect "what is copied here is on the phone" "$(grep clip: "$tools/heard" | tail -1)" "clip: from the Mac"
+    memory "with a phone linked"
     expect "nothing of all that was typed into the other app" "$(text)" "abtext"
     osascript -e 'quit app "TextEdit" saving no' 2>/dev/null || pkill -x TextEdit || true
     kill -0 "$pid" 2>/dev/null || stopped "stopped by itself."
