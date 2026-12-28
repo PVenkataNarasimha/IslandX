@@ -24,7 +24,7 @@ sealed class SettingsWindow : Window
     readonly TextBlock _phoneAddress = Hint("");
     readonly Action<string> _forgetPhone;
     readonly UpdateWatcher _updates;
-    readonly TextBlock _updateStatus = new() { TextWrapping = TextWrapping.Wrap };
+    readonly TextBlock _updateStatus = new() { TextWrapping = TextWrapping.WrapWithOverflow };
     readonly StackPanel _updateButtons = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     bool _takingOver;
     IslandSettings _s;
@@ -60,7 +60,7 @@ sealed class SettingsWindow : Window
         };
         ApplyVariant();
 
-        var note = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false, Foreground = Brushes.IndianRed };
+        var note = new TextBlock { TextWrapping = TextWrapping.WrapWithOverflow, IsVisible = false, Foreground = Brushes.IndianRed };
         var startup = new CheckBox { Content = "Start IslandX when I log in", IsChecked = Autostart.IsEnabled };
         startup.IsCheckedChanged += (_, _) =>
         {
@@ -338,7 +338,7 @@ sealed class SettingsWindow : Window
             _shortcuts.Children.Add(Hint("They need the GNOME desktop. On another one, add shortcuts in its own settings that run a command such as \"islandx open\"."));
             return;
         }
-        var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false, Foreground = Brushes.IndianRed };
+        var problem = new TextBlock { TextWrapping = TextWrapping.WrapWithOverflow, IsVisible = false, Foreground = Brushes.IndianRed };
         _shortcuts.Children.AddRange([Hint(DesktopShortcuts.Hint), problem]);
         foreach (var action in DesktopShortcuts.Actions)
         {
@@ -409,7 +409,7 @@ sealed class SettingsWindow : Window
         return control;
     }
 
-    static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap };
+    static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.WrapWithOverflow };
 
     void ApplyVariant() => RequestedThemeVariant = _s.Theme.IsLight() ? ThemeVariant.Light : ThemeVariant.Dark;
 

@@ -95,7 +95,9 @@ sealed class ScreenTimePage : UserControl
         bool isToday = day.Date == today;
         double total = isToday ? day.TotalSeconds : 0;
         _total.Text = ScreenTimeDay.Format(total);
-        _versus.Text = week[^2] > 0 ? DailySummary.VersusYesterday(total, week[^2]) : "In front, since midnight";
+        // On its own line under the total, so without the summary's leading ", ".
+        string versus = week[^2] > 0 ? DailySummary.VersusYesterday(total, week[^2]).TrimStart(',', ' ') : "";
+        _versus.Text = versus.Length > 0 ? char.ToUpper(versus[0]) + versus[1..] : "In front, since midnight";
 
         _apps.Children.Clear();
         var top = isToday ? day.Top(TopApps).ToList() : [];

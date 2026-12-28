@@ -57,7 +57,7 @@ sealed class ReminderForm : UserControl
             repeats.Children.Add(_repeats[r] = ui.TextButton(r.ToString(), () => Pick(r), small: true));
         }
         _summary = ui.Label(12, ui.Secondary);
-        _summary.TextWrapping = TextWrapping.Wrap;
+        _summary.TextWrapping = TextWrapping.WrapWithOverflow;
         _summary.Height = 34;
         _add = ui.TextButton("Add reminder", Add, filled: true);
         var fields = ui.Card(new StackPanel

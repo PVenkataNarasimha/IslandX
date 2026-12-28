@@ -159,7 +159,7 @@ sealed class CalendarPage : UserControl
         if (events is not { Count: > 0 })
         {
             var text = _ui.Label(13, _ui.Secondary);
-            text.TextWrapping = TextWrapping.Wrap;
+            text.TextWrapping = TextWrapping.WrapWithOverflow;
             text.Margin = new Thickness(2, 4);
             text.Text = events is not null ? "Nothing planned." : _problem ?? "Reading your calendar…";
             _list.Children.Add(text);
