@@ -87,7 +87,7 @@ sealed class DesktopSession(Bus bus)
         }
         catch (Exception e) when (Bus.IsRefusal(e))
         {
-            Command.Open("xdg-open", Path.GetDirectoryName(path)!); // A file manager that can't select one.
+            Command.OpenDefault(Path.GetDirectoryName(path)!); // A file manager that can't select one.
         }
     }
 

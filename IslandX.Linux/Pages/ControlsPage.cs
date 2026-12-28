@@ -89,7 +89,7 @@ sealed class ControlsPage : UserControl
     Shown _shows;
     bool _reading, _again, _busy;
 
-    /// <param name="openSettings">Opens a page of Ubuntu's Settings.</param>
+    /// <param name="openSettings">Opens a page of the system's settings: wifi or bluetooth.</param>
     public ControlsPage(Ui ui, Machine machine, Action<string> openSettings)
     {
         (_ui, _machine, _openSettings) = (ui, machine, openSettings);
@@ -111,7 +111,7 @@ sealed class ControlsPage : UserControl
         _bluetoothTab = ui.TextButton("Bluetooth", () => ShowList(Shown.Bluetooth), small: true);
         _displayTab = ui.TextButton("Display", () => ShowList(Shown.Display), small: true);
         _scan = ui.IconButton(Icons.Reset, "Look for networks", () => ReadNetworks(scan: true), 28);
-        var settings = ui.IconButton(Icons.Sliders, "Open Ubuntu's settings", () => openSettings(_shows switch { Shown.Bluetooth => "bluetooth", Shown.Display => "display", _ => "wifi" }), 28);
+        var settings = ui.IconButton(Icons.Sliders, $"Open {Os.Name}'s settings", () => openSettings(_shows switch { Shown.Bluetooth => "bluetooth", Shown.Display => "display", _ => "wifi" }), 28);
         var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _scan, settings } };
         DockPanel.SetDock(end, Dock.Right);
         var header = new DockPanel
@@ -141,11 +141,8 @@ sealed class ControlsPage : UserControl
         Say("");
         ShowLevels();
         _ = _machine.Microphone.ReadAsync();
+        _machine.Look();
         await ReadAsync();
-        if (_wifiState is null && _machine.Bluetooth.Current is not null)
-        {
-            ShowList(Shown.Bluetooth);
-        }
         ReadNetworks(scan: true);
     }
 
@@ -241,7 +238,7 @@ sealed class ControlsPage : UserControl
             _powerRow.Children.Clear();
             foreach (string mode in all)
             {
-                // As Ubuntu's Settings call them, shorter.
+                // As the system's settings call them, shorter.
                 string name = mode switch { "power-saver" => "Saver", "balanced" => "Balanced", "performance" => "Performance", _ => mode };
                 _powerRow.Children.Add(_ui.TextButton(name, () => SetMode(mode), small: true));
             }
@@ -276,15 +273,19 @@ sealed class ControlsPage : UserControl
 
     void ShowList(Shown shows)
     {
-        _shows = shows;
         var b = _machine.Bluetooth.Current;
+        if (shows == Shown.Wifi && _wifiState is null && b is not null)
+        {
+            shows = Shown.Bluetooth; // No Wi-Fi here, so no button to pick it either.
+        }
+        _shows = shows;
         _wifiTab.IsVisible = _wifiState is not null;
         _bluetoothTab.IsVisible = b is not null;
         _displayTab.IsVisible = DisplayLines().Count > 0;
         _ui.Mark(_wifiTab, shows == Shown.Wifi);
         _ui.Mark(_bluetoothTab, shows == Shown.Bluetooth);
         _ui.Mark(_displayTab, shows == Shown.Display);
-        _scan.IsVisible = shows == Shown.Wifi && _wifiState is { On: true };
+        _scan.IsVisible = Os.ListsNetworks && shows == Shown.Wifi && _wifiState is { On: true };
 
         IReadOnlyList<Line> lines = shows switch
         {
@@ -294,9 +295,9 @@ sealed class ControlsPage : UserControl
         };
         string empty = shows switch
         {
-            Shown.Bluetooth => b switch { null => "No Bluetooth on this PC.", { On: false } => "Bluetooth is off.", _ => "No paired devices. Pair one in Ubuntu's settings." },
+            Shown.Bluetooth => b switch { null => $"No Bluetooth on this {Os.Computer}.", { On: false } => "Bluetooth is off.", _ => $"No paired devices. Pair one in {Os.Name}'s settings." },
             Shown.Display => "Nothing to change on this screen.",
-            _ => _wifiState switch { null => "No Wi-Fi on this PC.", { On: false } => "Wi-Fi is off.", _ => "Looking for networks…" },
+            _ => _wifiState switch { null => $"No Wi-Fi on this {Os.Computer}.", { On: false } => "Wi-Fi is off.", _ => Os.ListsNetworks ? "Looking for networks…" : $"Choose a network in {Os.Name}'s settings: the button above." },
         };
         if (lines.Count > 0 && lines.SequenceEqual(_lines))
         {
@@ -367,7 +368,7 @@ sealed class ControlsPage : UserControl
         }
         if (item is WifiNetwork { IsReady: false })
         {
-            _openSettings("wifi"); // Ubuntu asks for the password itself.
+            _openSettings("wifi"); // The system asks for the password itself.
             return;
         }
         _busy = true;

@@ -1,11 +1,17 @@
 # IslandX
 
 A Dynamic Island for Windows 11 (and Windows 10 2004+), in C# / WPF on .NET 10.
-Standalone: no Windhawk or other modding tools. A first version for [Ubuntu](#ubuntu) is included.
+Standalone: no Windhawk or other modding tools. First versions for [Ubuntu](#ubuntu) and [macOS](#macos) are included.
 
 - **Island**: a floating pill at the top of the screen; hover or click to open it.
 - **Dashboard**: music, Control Center, calendar, notifications, focus timer, screen time,
   clipboard, notes, system monitor.
+- **Search**: open the dashboard and type. It finds your apps, files and folders (by name: Desktop, Documents,
+  Downloads, Pictures, Music, Videos and what is in them), notes and copies, and runs IslandX's own actions. It also answers sums
+  (`15% of 240`, `240 + 18%`) and conversions (`10 km in mi`), starts a timer (`timer 10`), sets a reminder
+  (`remind 5pm call Ravi`) and writes a note (`note buy milk`). The arrows choose, Enter does it. It keeps no
+  index of your files and nothing runs in the background: it looks when you type. (On Windows it keeps the
+  list of your apps, about 20 KB, so they open at once.) The same on Windows, Ubuntu and macOS.
 - **Motion**: dashboard pages slide in and the dock highlight glides to the next icon; a new song
   slides in, its picture cross-fades, and the bars, progress and glow take the picture's colour
   (Settings > Features > Music turns that off). Pick Calm, Smooth or Bouncy in Settings >
@@ -54,6 +60,7 @@ app. Later versions install themselves (Settings > Updates).
 | Right-click the island or the tray icon | Menu: open/close, hide/show, Settings, Exit |
 | Scroll over the closed island | Volume up or down (turn it off in Settings > Appearance) |
 | Swipe sideways on the closed island, or Shift and scroll | Next or previous song while music plays |
+| Type in the dashboard | Search: apps, files, folders, notes, copies, actions, sums, conversions, timers, reminders |
 | Ctrl+1 to Ctrl+9, ← and → in the dashboard | Go to a page of the dock, or the one next to it (the arrows go to text boxes, sliders and lists when they have the keyboard) |
 | Ctrl+Alt+I | Open or close (change it in Settings > Shortcuts) |
 | Ctrl+Alt+Shift+I | Hide or show (configurable) |
@@ -72,7 +79,7 @@ theme can follow Windows' light and dark mode, with a theme of your choice for e
 
 Settings: `%LOCALAPPDATA%\IslandX\settings.json`, applied live when saved. Errors go to
 `islandx-app.log` in the same folder. Nothing leaves the PC except the weather (opt-in,
-Open-Meteo) and update checks (GitHub).
+Open-Meteo) and update checks (GitHub). *Search the web* in Search opens your browser with what you typed.
 
 ## Ubuntu
 
@@ -102,6 +109,7 @@ at login. The dashboard's pages:
 - **Weather**: now, the next hours and five days, once you type your city.
 - **Units**: type a number and see it in every unit.
 - **System**: processor, memory, disk and network (and graphics on AMD) with their last minute.
+- **Search**: as on Windows; typing on any page starts it.
 
 **Phone** (opt-in, Settings > Phone): with [IslandX for Android](IslandX.Android/README.md) on the phone, what
 you copy on the PC is on the phone's clipboard at once, and what you copy on the phone comes to the PC with a
@@ -180,6 +188,37 @@ list of releases, and, once you type a city for the weather, its name and place 
   speakers play, and Ubuntu would show that something is recording.
 - Not there yet: updating itself (install the new `.deb` instead).
 
+## macOS
+
+A first version for the Mac, with the same screens as the Ubuntu app, from the same files. **It has only
+run on GitHub's build machines so far**, which have no battery, Wi-Fi, Bluetooth, camera or music player: what
+needs those is written but not tried on a real Mac yet.
+
+The same as on Ubuntu: Home, Music, Controls, Focus, Screen time, Notes with reminders, Calendar (macOS's own
+Calendar app), Clipboard, Weather, Units, System and Search; the link with IslandX on your phone; the focus nudge and
+the daily limits; themes and motion; your own message; the messages for volume, battery, internet, downloads,
+screenshots, camera, calls and Caps Lock; keyboard shortcuts, the icon in the menu bar, and start at login. Screen
+time needs nothing to set up here; only to tell distracting websites apart, allow IslandX under Accessibility.
+
+What macOS doesn't let an app do, and so isn't there: other apps' notifications, a list of Wi-Fi networks (the
+Controls page switches Wi-Fi and opens macOS's settings for the rest), airplane mode, and power modes. Music
+follows Spotify and Apple's Music, not web browsers. There are no messages for the screen's brightness or for
+Bluetooth devices. Not there yet: refresh rates and screen arrangement, Night Shift, and updating itself.
+
+1. Download `IslandX-<version>-mac-arm64.dmg` (Apple's own processors, M1 and later) or
+   `IslandX-<version>-mac-x64.dmg` (Intel) from a release that has one, or build it on a Mac:
+   `packaging/macos/build-dmg.sh`. The newest build of `main` is the `islandx-macos` artifact of its
+   [CI run](../../actions/workflows/ci.yml).
+2. Open it and drag IslandX onto Applications.
+3. IslandX has no Apple developer account, so macOS refuses it the first time. Open it once, then choose *Open
+   Anyway* in System Settings > Privacy & Security.
+4. To remove it: quit IslandX and put it in the Bin. Settings and notes are in
+   `~/Library/Application Support/IslandX`.
+
+macOS asks before IslandX may see your calendars, ask Spotify or Music what they play, use Bluetooth, be found by
+your phone on the local network, or look in your Desktop, Documents and Downloads. Each question comes when you first
+use what needs it, and *no* only turns that part off. Needs macOS 14 or later.
+
 ## Build
 
 Requirements: the .NET 10 SDK; for the installer, also the Windows 10/11 SDK (makeappx, signtool).
@@ -202,8 +241,9 @@ the calendar, the startup task and self-updates; run from a folder, those are un
 | `IslandX.Core` | Settings, themes, update logic, weather, animation and other logic with no Windows dependency (unit-tested) |
 | `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, power mode, battery, system monitor, clipboard, notifications, calendar, update download and install |
 | `IslandX.Linux` | The Ubuntu app (Avalonia). Not in `IslandX.sln`: build it with `dotnet build IslandX.Linux` |
+| `IslandX.Mac` | The macOS app: the screens of `IslandX.Linux` with macOS's own services. Not in `IslandX.sln`: build it with `dotnet build IslandX.Mac` (on any system) |
 | `IslandX.Tests` | xUnit tests for Core |
-| `packaging` | MSIX manifest, build script, Install/Uninstall scripts; `packaging/linux` builds the `.deb` |
+| `packaging` | MSIX manifest, build script, Install/Uninstall scripts; `packaging/linux` builds the `.deb`, `packaging/macos` the `.dmg` |
 | `tools/perf` | `perf-check.ps1` measures start time, idle CPU, memory, exit time and size against `budget.json` (CI runs it on every pull request); the other scripts measure CPU and memory of the installed app |
 | `tools/make_icon.py` | Generates `res/islandx.ico` |
 

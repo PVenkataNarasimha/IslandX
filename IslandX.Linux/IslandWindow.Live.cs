@@ -28,9 +28,7 @@ partial class IslandWindow
         while (_recordersAgain)
         {
             _recordersAgain = false;
-            var outputs = await Command.RunAsync("pactl", "-f", "json", "list", "source-outputs");
-            var sources = await Command.RunAsync("pactl", "list", "short", "sources");
-            TrackCalls(Recorders.Read(outputs.Output, sources.Output));
+            TrackCalls(await VolumeControl.RecordingAppsAsync());
             if (_calls.Any)
             {
                 await _machine.Microphone.ReadAsync();
@@ -75,7 +73,7 @@ partial class IslandWindow
     DateTimeOffset _eventsAt, _upcomingAt;
     bool _readingEvents, _readingUpcoming;
 
-    DesktopCalendar Calendar => _calendar ??= new(_machine.Session);
+    DesktopCalendar Calendar => _calendar ??= new(_machine);
 
     void ShowCalendar() => _dash.CalendarView.Show(_s.CalendarEnabled, _events, _calendarProblem);
 
@@ -149,7 +147,7 @@ partial class IslandWindow
     void Join(Uri link)
     {
         Show(Face.Compact);
-        Command.Open("xdg-open", link.AbsoluteUri);
+        Command.OpenDefault(link.AbsoluteUri);
     }
 
     /// <summary>The closed island shows the call, else the next meeting, else the song or the time.</summary>
@@ -182,7 +180,7 @@ partial class IslandWindow
         }
     }
 
-    // Keyboard shortcuts: "islandx [action]", started by GNOME
+    // Keyboard shortcuts, and "islandx [action]"
 
     readonly CancellationTokenSource _stopListening = new();
 

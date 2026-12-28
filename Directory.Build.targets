@@ -1,0 +1,16 @@
+<Project>
+  <!-- An app that brings its own .NET leaves out what only debuggers and other garbage collectors use. -->
+  <PropertyGroup>
+    <DebuggerFiles>^(lib)?(mscordaccore.*|mscordbi|clrgc|clrgcexp|coreclrtraceptprovider|createdump|Microsoft\.DiaSymReader\.Native\..*)$</DebuggerFiles>
+  </PropertyGroup>
+  <Target Name="LeaveOutDebuggerFiles" AfterTargets="ResolveRuntimePackAssets">
+    <ItemGroup>
+      <RuntimePackAsset Remove="@(RuntimePackAsset)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '$(DebuggerFiles)'))" />
+    </ItemGroup>
+  </Target>
+  <Target Name="LeaveOutDebuggerFilesToPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '$(DebuggerFiles)'))" />
+    </ItemGroup>
+  </Target>
+</Project>

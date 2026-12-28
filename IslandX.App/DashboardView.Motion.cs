@@ -36,6 +36,7 @@ public partial class DashboardView
             [DashPage.Message] = MessagePage,
             [DashPage.Weather] = WeatherPage,
             [DashPage.Units] = UnitsPage,
+            [DashPage.Search] = SearchPage,
             [DashPage.Music] = MusicPage,
         };
         DockHighlight.RenderTransform = _dockShift;

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Input;
 using Avalonia.Threading;
+using IslandX.Linux.Services;
 
 namespace IslandX.Linux;
 
@@ -17,6 +18,9 @@ partial class IslandWindow
     PixelPoint? _pressedAt;
     int _dragStartOffset;
     bool _dragging;
+
+    /// <summary>From Avalonia's units to those of the window's place (<see cref="Os.PlacingScale"/>).</summary>
+    double _placing = 1;
 
     /// <summary>Called whenever the face or the mouse changes: shows the island, and fades it later when it rests.</summary>
     void UpdatePresence()
@@ -64,13 +68,13 @@ partial class IslandWindow
         }
         var now = this.PointToScreen(e.GetPosition(this));
         int dx = now.X - start.X;
-        if (!_dragging && Math.Abs(dx) < DragThreshold * RenderScaling)
+        if (!_dragging && Math.Abs(dx) < DragThreshold * _placing)
         {
             return;
         }
         _dragging = true;
         _hoverTimer.Stop();
-        _s.OffsetX = _dragStartOffset + (int)Math.Round(dx / RenderScaling);
+        _s.OffsetX = _dragStartOffset + (int)Math.Round(dx / _placing);
         Place();
     }
 

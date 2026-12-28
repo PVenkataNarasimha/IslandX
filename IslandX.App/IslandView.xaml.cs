@@ -384,6 +384,24 @@ public partial class IslandView : UserControl
         }
     }
 
+    bool _dashboardOpen;
+
+    /// <summary>
+    /// The open dashboard is there from the first moment, before it begins to fade in: only what is visible can have
+    /// the keyboard, and what is typed before that would be lost.
+    /// </summary>
+    public bool DashboardOpen
+    {
+        set
+        {
+            _dashboardOpen = value;
+            if (value)
+            {
+                Dashboard.Visibility = Visibility.Visible;
+            }
+        }
+    }
+
     /// <summary>
     /// Sets the current size, corner radius and how open the island is (0 = compact, 1 = expanded).
     /// <paramref name="zoom"/> is how much smaller the content starts (0 = no zoom, 0.12 = starts at 88 %).
@@ -408,7 +426,7 @@ public partial class IslandView : UserControl
         ExpandedContent.IsHitTestVisible = f > 0.9 && (d < 0.1 || player); // Media buttons work once it is open.
         Dashboard.Opacity = d * d;
         Dashboard.IsHitTestVisible = d > 0.9;
-        Dashboard.Visibility = d > 0.002 ? Visibility.Visible : Visibility.Collapsed;
+        Dashboard.Visibility = _dashboardOpen || d > 0.002 ? Visibility.Visible : Visibility.Collapsed;
         double a = Math.Clamp(activity, 0, 1);
         // Line at rest is a bare bar: its content fades in as it grows (music, timer).
         double rest = BareAtRest(h) ? 0 : 1;

@@ -7,6 +7,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using IslandX.Core;
+using IslandX.Linux.Services;
 
 namespace IslandX.Linux.Pages;
 
@@ -62,7 +63,7 @@ sealed class CalendarPage : UserControl
         day.Padding = new Thickness(12, 10);
         Grid.SetColumn(day, 2);
         _page = new Grid { ColumnDefinitions = new("290,12,*"), Children = { month, day } };
-        _off = ui.Off("Calendar is off. When it is on, IslandX reads the calendars in Ubuntu's own Calendar app, also those of accounts you added in Ubuntu's settings. Nothing is changed or sent.", "Turn on", turnOn);
+        _off = ui.Off($"Calendar is off. When it is on, IslandX reads the calendars in {Os.Name}'s own Calendar app, also those of accounts you added in {Os.Name}'s settings. Nothing is changed or sent.", "Turn on", turnOn);
         Today();
     }
 

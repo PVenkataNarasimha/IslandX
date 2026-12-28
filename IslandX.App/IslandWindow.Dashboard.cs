@@ -87,6 +87,7 @@ public partial class IslandWindow
             }
         };
 
+        InitSearch();
         var d = View.Dashboard;
         d.PageChanged += page =>
         {
@@ -226,6 +227,7 @@ public partial class IslandWindow
             return;
         }
         _dashboard = on;
+        View.DashboardOpen = on;
         if (on)
         {
             // Unread notifications (the dot on the closed island) open their page.
@@ -238,6 +240,8 @@ public partial class IslandWindow
         {
             _dashTimer.Stop();
             View.Dashboard.EndEditing();
+            OpenSearch(false);
+            View.Dashboard.EnterSearch(false);
             DropEmptyCapture();
             if (_notesSaveTimer.IsEnabled)
             {

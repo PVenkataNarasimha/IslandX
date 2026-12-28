@@ -11,7 +11,7 @@ using IslandX.Services;
 namespace IslandX.App;
 
 /// <summary>Dashboard pages, each with an icon in the dock.</summary>
-public enum DashPage { Home, Music, Focus, ScreenTime, Clipboard, Notes, System, Controls, Calendar, Notifications, Message, Weather, Units }
+public enum DashPage { Home, Music, Focus, ScreenTime, Clipboard, Notes, System, Controls, Calendar, Notifications, Message, Weather, Units, Search }
 
 /// <summary>
 /// The dashboard a click on the island opens. It only draws and reports
@@ -37,6 +37,7 @@ public partial class DashboardView : UserControl
         (DashPage.Weather, "", "Weather"),
         (DashPage.Units, "", "Units"),
         (DashPage.Message, "", "Message"),
+        (DashPage.Search, "\uE721", "Search"),
     ];
 
     /// <summary>The dock's last button: Windows Settings (a laptop), not IslandX's (the gear in the header).</summary>
@@ -166,6 +167,7 @@ public partial class DashboardView : UserControl
         InitNoteTools();
         InitReminderForm();
         InitPages();
+        InitSearch();
         ShowPage(DashPage.Home);
     }
 
@@ -288,6 +290,10 @@ public partial class DashboardView : UserControl
         if (changed)
         {
             PageChanged?.Invoke(page);
+            if (page == DashPage.Search || before == DashPage.Search)
+            {
+                EnterSearch(page == DashPage.Search);
+            }
         }
     }
 
@@ -315,8 +321,8 @@ public partial class DashboardView : UserControl
         }
         if (to != Page)
         {
+            _dock[to].Focus(); // Tab then goes on from the page's own place in the dock. Search gives the keyboard to its box.
             ShowPage(to);
-            _dock[to].Focus(); // Tab then goes on from the page's own place in the dock.
         }
         return true;
     }
@@ -755,13 +761,21 @@ public partial class DashboardView : UserControl
         if (focusEditor && editing is not null)
         {
             CloseReminderForm(); // A new note (or the quick-note shortcut) wants the editor.
-            // After layout: a page that was just shown (the quick-note shortcut) can't take focus yet.
-            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
-            {
-                NoteEditor.Focus();
-                Keyboard.Focus(NoteEditor);
-                NoteEditor.CaretIndex = NoteEditor.Text.Length;
-            });
+            FocusNow(NoteEditor);
+            NoteEditor.CaretIndex = NoteEditor.Text.Length;
+        }
+    }
+
+    /// <summary>
+    /// The keyboard goes to the box at once, not after the next layout: what is typed right after a shortcut belongs in it.
+    /// The first time the dashboard opens, its pages come into being only with that layout.
+    /// </summary>
+    static void FocusNow(TextBox box)
+    {
+        if (!box.Focus())
+        {
+            box.UpdateLayout();
+            box.Focus();
         }
     }
 

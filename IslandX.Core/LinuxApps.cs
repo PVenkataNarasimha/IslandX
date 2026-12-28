@@ -2,13 +2,15 @@ namespace IslandX.Core;
 
 /// <summary>
 /// Apps on Ubuntu, as GNOME names them: a desktop id ("firefox_firefox.desktop", "org.gnome.Nautilus.desktop",
-/// "com.discordapp.Discord.desktop") rather than Windows' program file ("discord.exe").
+/// "com.discordapp.Discord.desktop") rather than Windows' program file ("discord.exe"). On a Mac, by their names
+/// ("Google Chrome").
 /// </summary>
 public static class LinuxApps
 {
     static readonly HashSet<string> Browsers = new(StringComparer.Ordinal)
     {
         "firefox", "chrome", "chromium", "brave", "edge", "vivaldi", "opera", "librewolf", "zen", "floorp", "epiphany", "waterfox", "thorium", "yandex", "whale",
+        "safari", "arc", "orion", "duckduckgo",
     };
 
     /// <summary>

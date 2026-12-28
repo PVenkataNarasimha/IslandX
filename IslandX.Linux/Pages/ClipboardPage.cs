@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using IslandX.Core;
+using IslandX.Linux.Services;
 
 namespace IslandX.Linux.Pages;
 
@@ -31,7 +32,7 @@ sealed class ClipboardPage : UserControl
         var card = ui.Card(new DockPanel { Children = { top, new ScrollViewer { Content = _list } } });
         card.Padding = new Thickness(12);
         _page = card;
-        _off = ui.Off("Clipboard history is off. When it is on, text, pictures and files you copy are kept here, in memory only, until IslandX closes. Only what you pin is saved on this PC. Passwords from password managers are left out.", "Turn on", turnOn);
+        _off = ui.Off($"Clipboard history is off. When it is on, text, pictures and files you copy are kept here, in memory only, until IslandX closes. Only what you pin is saved on this {Os.Computer}. Passwords from password managers are left out.", "Turn on", turnOn);
     }
 
     public void Show(bool on, ClipboardHistory history)

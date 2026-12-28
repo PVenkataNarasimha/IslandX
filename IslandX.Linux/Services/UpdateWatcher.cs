@@ -6,7 +6,7 @@ namespace IslandX.Linux.Services;
 
 /// <summary>
 /// Looks for a new IslandX on GitHub's release list now and then, and remembers what it found in updates.json.
-/// It never downloads or installs anything: Ubuntu installs a .deb only with the user's password.
+/// It never downloads or installs anything: that is up to the user.
 /// </summary>
 sealed class UpdateWatcher : IDisposable
 {
@@ -76,8 +76,8 @@ sealed class UpdateWatcher : IDisposable
         _state.PausedUntil = result.PausedUntil;
         if (result.Releases is { } releases)
         {
-            // Only a release with a .deb: one without has nothing to install on Ubuntu.
-            Available = Releases.Pick(releases, channel, Installed, r => r.Deb);
+            // Only a release with something to install on this system.
+            Available = Releases.Pick(releases, channel, Installed, Os.Package);
             _state.LatestVersion = Releases.Latest(releases, channel)?.VersionText ?? "";
             Status = Available is { } a ? $"IslandX {a.VersionText} is out." : $"IslandX {Releases.Text(Installed)} is the newest.";
         }
@@ -100,15 +100,15 @@ sealed class UpdateWatcher : IDisposable
         }
     }
 
-    /// <summary>The release's page, with what is new and the .deb to download. Only GitHub's pages are opened.</summary>
-    public void OpenPage(ReleaseInfo release) => Command.Open("xdg-open", Releases.IsTrustedUrl(release.PageUrl) ? release.PageUrl : _config.ReleasesPage);
+    /// <summary>The release's page, with what is new and the file to download. Only GitHub's pages are opened.</summary>
+    public void OpenPage(ReleaseInfo release) => Command.OpenDefault(Releases.IsTrustedUrl(release.PageUrl) ? release.PageUrl : _config.ReleasesPage);
 
-    /// <summary>The browser downloads the .deb; double-click it to install.</summary>
+    /// <summary>The browser downloads it; double-click it to install.</summary>
     public void Download(ReleaseInfo release)
     {
-        if (release.Deb is { } deb && Releases.IsTrustedUrl(deb.Url))
+        if (Os.Package(release) is { } file && Releases.IsTrustedUrl(file.Url))
         {
-            Command.Open("xdg-open", deb.Url);
+            Command.OpenDefault(file.Url);
         }
         else
         {

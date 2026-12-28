@@ -7,9 +7,9 @@ namespace IslandX.Linux.Services;
 /// The calendars GNOME's own calendar shows (on this PC, and from Google and other accounts in Ubuntu's settings),
 /// read from the service that keeps them (Evolution Data Server). IslandX never changes them.
 /// </summary>
-/// <param name="bus">The session bus.</param>
-sealed class DesktopCalendar(Bus bus)
+sealed class DesktopCalendar(Machine machine)
 {
+    readonly Bus _bus = machine.Session;
     const string Prefix = "org.gnome.evolution.dataserver", Root = "/org/gnome/evolution/dataserver";
     const string Sources = Prefix + ".Sources5", Calendars = Prefix + ".Calendar8", Calendar = Prefix + ".Calendar";
     static readonly TimeSpan Patience = TimeSpan.FromSeconds(30); // It asks the internet for an online calendar the first time.
@@ -59,7 +59,7 @@ sealed class DesktopCalendar(Bus bus)
     /// <summary>The calendars that are switched on.</summary>
     async Task<IReadOnlyList<string>> SourcesAsync()
     {
-        var objects = await bus.CallAsync(Sources, $"{Root}/SourceManager", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", Bus.ReadObjects);
+        var objects = await _bus.CallAsync(Sources, $"{Root}/SourceManager", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", Bus.ReadObjects);
         var found = new List<string>();
         foreach (var parts in objects.Values)
         {
@@ -93,23 +93,23 @@ sealed class DesktopCalendar(Bus bus)
     /// <summary>Single events as they are; a repeating one whole, with the times that were moved.</summary>
     async Task<List<string>> ReadAsync(string id, DateTimeOffset from, DateTimeOffset to)
     {
-        var (path, service) = await bus.CallAsync(Calendars, $"{Root}/CalendarFactory", Prefix + ".CalendarFactory", "OpenCalendar",
+        var (path, service) = await _bus.CallAsync(Calendars, $"{Root}/CalendarFactory", Prefix + ".CalendarFactory", "OpenCalendar",
             static r => (r.ReadString(), r.ReadString()), "s", (ref MessageWriter w) => w.WriteString(id), Patience);
         try
         {
-            await bus.CallAsync(service, path, Calendar, "Open", patience: Patience);
+            await _bus.CallAsync(service, path, Calendar, "Open", patience: Patience);
             return await TextsAsync(service, path, from, to);
         }
         finally
         {
-            await bus.CallAsync(service, path, Calendar, "Close");
+            await _bus.CallAsync(service, path, Calendar, "Close");
         }
     }
 
     async Task<List<string>> TextsAsync(string service, string path, DateTimeOffset from, DateTimeOffset to)
     {
         string query = $"(occur-in-time-range? (make-time \"{from.UtcDateTime:yyyyMMdd'T'HHmmss'Z'}\") (make-time \"{to.UtcDateTime:yyyyMMdd'T'HHmmss'Z'}\"))";
-        var found = await bus.CallAsync(service, path, Calendar, "GetObjectList", static r => r.ReadArrayOfString(), "s", (ref MessageWriter w) => w.WriteString(query), Patience);
+        var found = await _bus.CallAsync(service, path, Calendar, "GetObjectList", static r => r.ReadArrayOfString(), "s", (ref MessageWriter w) => w.WriteString(query), Patience);
 
         var texts = new List<string>();
         var repeating = new HashSet<string>();
@@ -121,7 +121,7 @@ sealed class DesktopCalendar(Bus bus)
             }
             else if (UidOf(text) is { } uid && repeating.Add(uid))
             {
-                texts.Add(await bus.CallAsync(service, path, Calendar, "GetObject", static r => r.ReadString(), "ss", (ref MessageWriter w) =>
+                texts.Add(await _bus.CallAsync(service, path, Calendar, "GetObject", static r => r.ReadString(), "ss", (ref MessageWriter w) =>
                 {
                     w.WriteString(uid);
                     w.WriteString("");

@@ -11,9 +11,9 @@ readonly record struct Front(string Id, string Name, string Title);
 /// lets only the shell see that. The extension says only that, on this PC's session bus; window titles only
 /// while <see cref="Titles"/> asks for them.
 /// </summary>
-/// <param name="bus">The session bus.</param>
-sealed partial class FrontApp(Bus bus)
+sealed partial class FrontApp(Machine machine)
 {
+    readonly Bus _bus = machine.Session;
     public const string Uuid = "front-app@islandx";
     const string Shell = "org.gnome.Shell", Path = "/io/github/IslandX/FrontApp", Interface = "io.github.IslandX.FrontApp";
     const string Installed = "/usr/share/gnome-shell/extensions/" + Uuid;
@@ -40,15 +40,15 @@ sealed partial class FrontApp(Bus bus)
             if (!_watching)
             {
                 // Only from the shell: another program can't tell IslandX that something else is in front.
-                await bus.WatchAsync(new MatchRule { Type = MessageType.Signal, Sender = Shell, Interface = Interface, Member = "Changed", Path = Path }, ReadFront, front =>
+                await _bus.WatchAsync(new MatchRule { Type = MessageType.Signal, Sender = Shell, Interface = Interface, Member = "Changed", Path = Path }, ReadFront, front =>
                 {
                     Current = front;
                     Changed?.Invoke(front);
                 });
                 _watching = true;
             }
-            await bus.CallAsync(Shell, Path, Interface, "WatchTitles", "b", (ref MessageWriter w) => w.WriteBool(Titles));
-            Current = await bus.CallAsync(Shell, Path, Interface, "Get", ReadFront);
+            await _bus.CallAsync(Shell, Path, Interface, "WatchTitles", "b", (ref MessageWriter w) => w.WriteBool(Titles));
+            Current = await _bus.CallAsync(Shell, Path, Interface, "Get", ReadFront);
             Changed?.Invoke(Current);
             return true;
         }

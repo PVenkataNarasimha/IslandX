@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using IslandX.Core;
 using IslandX.Linux.Services;
 
@@ -29,7 +30,7 @@ partial class IslandWindow
         public readonly Spring Opacity = new() { Damping = 1, Epsilon = 0.004 };
     }
 
-    readonly X11Window _x11 = new();
+    readonly NativeWindow _native = new();
     readonly bool _desktopAnimates = DesktopSettings.AnimationsEnabled();
     readonly Spring _w = new(), _h = new(), _r = new() { Damping = 1 };
     readonly Border _pill = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true };
@@ -45,6 +46,13 @@ partial class IslandWindow
     Border _gloss = null!;
     Dictionary<Face, Layer> _layers = [];
     Face _face;
+    /// <summary>The closed dashboard's memory goes back to the system: what its pages read isn't needed any more.</summary>
+    readonly DispatcherTimer _tidy = Once(() =>
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        Os.GiveMemoryBack();
+    });
+
     bool _animating, _mouseOver;
     TimeSpan? _lastFrame;
 
@@ -102,7 +110,7 @@ partial class IslandWindow
             Color = Color.FromArgb((byte)(t.ShadowOpacity * 255 / 100), 0, 0, 0),
         });
 
-        _battery = LinuxBattery.Read(LinuxBattery.Folder);
+        _battery = Os.Battery();
         ShowClock();
         ShowBattery();
         ShowMusic();
@@ -144,7 +152,7 @@ partial class IslandWindow
 
     Dashboard BuildDashboard(DashPage page)
     {
-        var d = new Dashboard(_ui, _s, _players, _volume, _notes, _machine, OpenUbuntuSettings, ChangeSettings);
+        var d = new Dashboard(_ui, _s, _players, _volume, _notes, _machine, OpenSystemSettings, ChangeSettings);
         d.CloseClicked += () => Show(Face.Compact);
         d.SettingsClicked += OpenSettings;
         var f = d.FocusView;
@@ -164,6 +172,9 @@ partial class IslandWindow
         };
         d.NotificationsView.QuietToggled += () => ChangeSettings(s => s.NotificationsQuiet = !s.NotificationsQuiet);
         d.NotificationsView.AppMuted += app => ChangeSettings(s => s.NotificationMutedApps.Add(app));
+        d.SearchView.Typed += text => _search?.Type(text);
+        d.SearchView.Chosen += Run;
+        d.SearchView.Entered += () => _search?.Enter(Run);
         d.ClipboardView.Copied += CopyAgain;
         d.ClipboardView.PinToggled += item => ChangeClips(() => _ = item.Pinned ? _clips.Unpin(item) : _clips.Pin(item));
         d.ClipboardView.Removed += item => ChangeClips(() => _clips.Remove(item));
@@ -297,37 +308,8 @@ partial class IslandWindow
     void AddPointer()
     {
         _pill.PointerWheelChanged += OnWheel;
-        _pill.PointerEntered += (_, _) =>
-        {
-            _mouseOver = true;
-            TakeMouse();
-            UpdatePresence();
-            _leaveTimer.Stop();
-            FlashEdge();
-            if (_messageClick is not null)
-            {
-                _messageTimer.Stop(); // It stays to be read or clicked.
-            }
-            else if (_face is Face.Compact or Face.Message && !_calls.Any) // A call stays on it: a click mutes.
-            {
-                Start(_hoverTimer, _s.HoverDelayMs);
-            }
-        };
-        _pill.PointerExited += (_, _) =>
-        {
-            _mouseOver = false;
-            TakeMouse();
-            UpdatePresence();
-            _hoverTimer.Stop();
-            if (_messageClick is not null)
-            {
-                Start(_messageTimer, 4000);
-            }
-            else if (_face == Face.Preview)
-            {
-                Start(_leaveTimer, _s.CollapseDelayMs);
-            }
-        };
+        _pill.PointerEntered += (_, _) => MouseCame();
+        _pill.PointerExited += (_, _) => MouseLeft();
         _pill.PointerPressed += (_, e) =>
         {
             if (_face == Face.Dashboard || !e.GetCurrentPoint(_pill).Properties.IsLeftButtonPressed || StartDrag(e))
@@ -335,16 +317,76 @@ partial class IslandWindow
                 return;
             }
             Click();
+            LeaveKeyboard();
         };
         _pill.PointerMoved += (_, e) => OnDragMove(e);
         _pill.PointerReleased += (_, _) =>
         {
-            if (_pressedAt is not null && !EndDrag())
+            if (_pressedAt is null)
+            {
+                return;
+            }
+            if (!EndDrag())
             {
                 Click();
             }
+            LeaveKeyboard();
         };
         _pill.PointerCaptureLost += (_, _) => EndDrag();
+    }
+
+    /// <summary>The mouse is on the pill now. On a Mac <see cref="NativeWindow"/> may be the first to notice.</summary>
+    internal void MouseCame()
+    {
+        if (_mouseOver)
+        {
+            return;
+        }
+        _mouseOver = true;
+        TakeMouse();
+        UpdatePresence();
+        _leaveTimer.Stop();
+        FlashEdge();
+        if (_messageClick is not null)
+        {
+            _messageTimer.Stop(); // It stays to be read or clicked.
+        }
+        else if (_face is Face.Compact or Face.Message && !_calls.Any) // A call stays on it: a click mutes.
+        {
+            Start(_hoverTimer, _s.HoverDelayMs);
+        }
+    }
+
+    internal void MouseLeft()
+    {
+        if (!_mouseOver)
+        {
+            return;
+        }
+        _mouseOver = false;
+        TakeMouse();
+        UpdatePresence();
+        _hoverTimer.Stop();
+        if (_messageClick is not null)
+        {
+            Start(_messageTimer, 4000);
+        }
+        else if (_face == Face.Preview)
+        {
+            Start(_leaveTimer, _s.CollapseDelayMs);
+        }
+    }
+
+    /// <summary>
+    /// After the menu, and on a Mac after every click on the island, IslandX is in front although nothing of it
+    /// needs the keyboard: the app the user was in takes it again.
+    /// </summary>
+    void LeaveKeyboard()
+    {
+        if (_face != Face.Dashboard && IsActive && _settingsWindow is null)
+        {
+            _native.ReleaseKeyboard();
+        }
     }
 
     /// <summary>A click on the closed island or its message.</summary>
@@ -369,14 +411,11 @@ partial class IslandWindow
         }
     }
 
-    void OpenDashboard()
+    public void OpenDashboard()
     {
         SetHidden(false);
         Show(Face.Dashboard);
-        if (TryGetPlatformHandle() is { } handle)
-        {
-            _x11.TakeKeyboard(handle.Handle); // For typing notes, and to notice a click elsewhere.
-        }
+        _native.TakeKeyboard(); // For typing notes, and to notice a click elsewhere.
         RefreshWeather();
     }
 
@@ -390,7 +429,15 @@ partial class IslandWindow
         }
         if (_face == Face.Dashboard && IsActive)
         {
-            _x11.ReleaseKeyboard();
+            _native.ReleaseKeyboard();
+        }
+        if (_face == Face.Dashboard)
+        {
+            Start(_tidy, 15_000);
+        }
+        else if (face == Face.Dashboard)
+        {
+            _tidy.Stop();
         }
         _face = face;
         if (face != Face.Message)
@@ -419,6 +466,7 @@ partial class IslandWindow
     /// <summary>The pages that say how long ago something was, or read it anew.</summary>
     void EnterLists()
     {
+        OpenSearch(IsOpen(DashPage.Search));
         if (IsOpen(DashPage.Calendar))
         {
             RefreshCalendar();
@@ -438,24 +486,20 @@ partial class IslandWindow
     }
 
     /// <summary>
-    /// The mouse reaches the pill only; clicks next to it go to the window below. While the mouse is on the
-    /// pill the whole window listens instead: XWayland doesn't tell an X11 window that the mouse left it for
-    /// a Wayland one, so the first move off the pill must land on this window to be noticed.
+    /// The mouse reaches the pill only; clicks next to it go to the window below. Where the window may miss
+    /// that the mouse left, all of it listens while the mouse is on the pill: the first move off the pill then
+    /// still lands on this window and is noticed.
     /// </summary>
     void TakeMouse()
     {
-        if (TryGetPlatformHandle() is not { } handle)
-        {
-            return;
-        }
         if (_hidden)
         {
-            _x11.SetInput(handle.Handle, 0, 0, 0, 0); // Clicks go through.
+            _native.SetInput(default); // Clicks go through.
             return;
         }
-        double k = RenderScaling;
-        double w = _mouseOver ? Width : _w.Target, h = _mouseOver ? Height : _h.Target;
-        _x11.SetInput(handle.Handle, (int)((Width - w) / 2 * k), 0, (int)Math.Ceiling(w * k), (int)Math.Ceiling(h * k));
+        bool all = _mouseOver && NativeWindow.MissesLeaving;
+        double w = all ? Width : _w.Target, h = all ? Height : _h.Target;
+        _native.SetInput(new Rect((Width - w) / 2, 0, w, h));
     }
 
     /// <summary>Top centre of the main screen (or where it was dragged to), below the desktop's own bar.</summary>
@@ -465,10 +509,11 @@ partial class IslandWindow
         {
             return;
         }
-        int width = (int)Math.Round(Width * screen.Scaling);
+        double k = _placing = Os.PlacingScale(this, screen);
+        int width = (int)Math.Round(Width * k);
         // Moved along the top by dragging; never so far that the closed island leaves the screen.
-        int room = Math.Max(0, (int)((screen.Bounds.Width - _compact.NeededWidth * screen.Scaling) / 2));
-        int offset = _s.AllowDrag ? Math.Clamp((int)Math.Round(_s.OffsetX * screen.Scaling), -room, room) : 0;
+        int room = Math.Max(0, (int)((screen.Bounds.Width - _compact.NeededWidth * k) / 2));
+        int offset = _s.AllowDrag ? Math.Clamp((int)Math.Round(_s.OffsetX * k), -room, room) : 0;
         var place = new PixelPoint(screen.Bounds.X + (screen.Bounds.Width - width) / 2 + offset, screen.WorkingArea.Y);
         if (place != Position)
         {

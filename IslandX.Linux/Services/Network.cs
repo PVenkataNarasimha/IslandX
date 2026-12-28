@@ -23,12 +23,19 @@ sealed class Network(Bus bus)
 
     public Task WatchAsync() => bus.WatchAsync(Bus.Changes(Root), () => Changed?.Invoke());
 
-    /// <summary>Whether the PC is online, and over which connection ("" when unnamed).</summary>
-    public async Task<(bool Online, string Name)> ReadAsync()
+    /// <summary>Whether the PC is online, and over which connection ("" when unnamed). Null without NetworkManager.</summary>
+    public async Task<(bool Online, string Name)?> ReadAsync()
     {
-        bool online = (await bus.GetAsync(Service, Root, Service, "State")).GetUInt32() >= ConnectedGlobal;
-        string connection = online ? (await bus.GetAsync(Service, Root, Service, "PrimaryConnection")).GetObjectPathAsString() : "/";
-        return (online, connection == "/" ? "" : (await bus.GetAsync(Service, connection, Service + ".Connection.Active", "Id")).GetString());
+        try
+        {
+            bool online = (await bus.GetAsync(Service, Root, Service, "State")).GetUInt32() >= ConnectedGlobal;
+            string connection = online ? (await bus.GetAsync(Service, Root, Service, "PrimaryConnection")).GetObjectPathAsString() : "/";
+            return (online, connection == "/" ? "" : (await bus.GetAsync(Service, connection, Service + ".Connection.Active", "Id")).GetString());
+        }
+        catch (Exception e) when (Bus.IsRefusal(e))
+        {
+            return null;
+        }
     }
 
     /// <summary>Null when the PC has no Wi-Fi (or no NetworkManager).</summary>

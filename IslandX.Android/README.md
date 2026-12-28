@@ -1,6 +1,6 @@
 # IslandX for Android
 
-The island on the phone, linked with IslandX on the PC (Ubuntu for now). What you copy on the PC is on the
+The island on the phone, linked with IslandX on the PC (Ubuntu and macOS for now). What you copy on the PC is on the
 phone's clipboard at once; what you copy on the phone goes to the PC with one tap on the island.
 
 ## Use
@@ -33,8 +33,9 @@ Then:
   AES-256-GCM, the frames numbered, so frames can't be read, changed, replayed or reordered.
 - The same code is in C# (`IslandX.Core/PhoneLink.cs`, `PhoneLinkServer.cs`) and Kotlin (`Link.kt`, `PcLink.kt`).
   Both test suites check the same fixed values, which were also checked against a separate HKDF and AES-GCM.
-- The PC keeps paired phones' keys in `~/.local/share/IslandX/phones.json`, readable by the user only. The phone
-  keeps the PC's in its private storage, out of backups and phone-to-phone transfers.
+- The PC keeps paired phones' keys in `~/.local/share/IslandX/phones.json` (a Mac in
+  `~/Library/Application Support/IslandX`), readable by the user only. The phone keeps the PC's in its private
+  storage, out of backups and phone-to-phone transfers.
 
 ## Build
 

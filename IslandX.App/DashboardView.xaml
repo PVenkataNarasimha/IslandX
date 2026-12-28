@@ -76,6 +76,21 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
 
+        <Style x:Key="SearchRow" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="12" Padding="12,0" Height="34">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- A tile: the whole card is a button that opens its page. -->
         <Style x:Key="Tile" TargetType="Button">
             <Setter Property="Focusable" Value="False" />
@@ -1033,6 +1048,22 @@
                             <TextBlock x:Name="UnitOutputName" Style="{StaticResource Small}" Margin="0,7,0,0" />
                             <WrapPanel x:Name="UnitTo" Margin="0,8,0,0" />
                         </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- Search page: apps, files, notes, sums and more, from one box. -->
+            <Border x:Name="SearchPage" Style="{StaticResource Panel}" Visibility="Collapsed">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBox x:Name="SearchBox" Style="{StaticResource Field}" FontSize="17" Padding="7,5" AutomationProperties.Name="Search" />
+                        <TextBlock x:Name="SearchHint" Style="{StaticResource Small}" Text="Search, or ask for a sum, a timer, a reminder" FontSize="15" Margin="19,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    </Grid>
+                    <Grid>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <StackPanel x:Name="SearchList" />
+                        </ScrollViewer>
+                        <ContentControl x:Name="SearchEmpty" Focusable="False" VerticalAlignment="Center" HorizontalAlignment="Center" />
                     </Grid>
                 </DockPanel>
             </Border>

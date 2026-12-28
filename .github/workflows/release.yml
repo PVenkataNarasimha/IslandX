@@ -1,6 +1,6 @@
 # Builds, tests, signs and publishes IslandX when a version tag is pushed (v1.2.3).
 # The release gets the update package (.msix + .sha256) that installed copies of IslandX
-# download, the installer zip for new users, and the .deb for Ubuntu. See RELEASING.md.
+# download, the installer zip for new users, the .deb for Ubuntu and the .dmg for macOS. See RELEASING.md.
 #
 # Secrets (Settings > Secrets and variables > Actions):
 #   SIGNING_CERT_PFX_BASE64   the "CN=IslandX" signing certificate (.pfx), base64-encoded
@@ -123,3 +123,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # --clobber: a second run replaces the file instead of failing.
         run: gh release upload "$TAG" "artifacts/islandx_${TAG#v}_amd64.deb" --clobber
+
+  macos:
+    # Adds the macOS apps to the release, on its own like the Ubuntu one.
+    needs: release
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the .dmg for both processors
+        run: |
+          packaging/macos/build-dmg.sh arm64
+          packaging/macos/build-dmg.sh x64
+
+      - name: Install and start it
+        run: packaging/macos/check-app.sh
+
+      - name: Add them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" artifacts/IslandX-"${TAG#v}"-mac-*.dmg --clobber

@@ -19,6 +19,7 @@ public sealed class LinuxAppsTests
     [InlineData("firefox", "firefox", true)]
     [InlineData("org.gnome.nautilus", "discord", false)]
     [InlineData("", "discord", false)]
+    [InlineData("google chrome", "chrome", true)] // A Mac's, by name.
     public void Matches_ByKeyOrWord(string key, string app, bool matches) => Assert.Equal(matches, LinuxApps.Matches(key, [app]));
 
     [Theory]
@@ -26,6 +27,9 @@ public sealed class LinuxAppsTests
     [InlineData("google-chrome", true)]
     [InlineData("microsoft-edge", true)]
     [InlineData("com.brave.browser", true)]
+    [InlineData("safari", true)]
+    [InlineData("google chrome", true)]
+    [InlineData("microsoft edge", true)]
     [InlineData("org.gnome.nautilus", false)]
     public void IsBrowser(string key, bool browser) => Assert.Equal(browser, LinuxApps.IsBrowser(key));
 

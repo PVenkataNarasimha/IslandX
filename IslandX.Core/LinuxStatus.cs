@@ -181,6 +181,12 @@ public static class LinuxRegion
     }
 }
 
+/// <summary>A paired Bluetooth device; its battery in percent when it tells.</summary>
+public sealed record BluetoothDevice(string Path, string Name, bool Connected, int? Battery);
+
+/// <summary>Bluetooth is on or off, and the paired devices, connected ones first.</summary>
+public sealed record BluetoothState(bool On, IReadOnlyList<BluetoothDevice> Devices);
+
 /// <summary>A Wi-Fi network in reach. <paramref name="Saved"/> is the id of the connection Ubuntu keeps for it, if any.</summary>
 public sealed record WifiNetwork(string Name, int Signal, bool Secured, bool Connected, string? Saved)
 {

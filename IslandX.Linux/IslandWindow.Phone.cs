@@ -20,7 +20,7 @@ partial class IslandWindow
     readonly PhonesFile _phones = SafeFile.Read<PhonesFile>(PhonesPath) ?? new();
     readonly DispatcherTimer _pairingEnds = new() { Interval = TimeSpan.FromMinutes(3) };
     PhoneLinkServer? _link;
-    Avahi? _avahi;
+    Announcer? _announcer;
     PairWindow? _pairWindow;
 
     /// <summary>The phones' keys as the link's threads read them: replaced whole, never changed.</summary>
@@ -80,17 +80,17 @@ partial class IslandWindow
             return;
         }
         _link = link;
-        _avahi = new Avahi();
-        _ = PublishAsync(_avahi, link.Port);
+        _announcer = new Announcer();
+        _ = PublishAsync(_announcer, link.Port);
         _pairingEnds.Tick += (_, _) => EndPairing();
     }
 
-    async Task PublishAsync(Avahi avahi, int port)
+    async Task PublishAsync(Announcer announcer, int port)
     {
         string name = $"IslandX on {PcName}";
-        if (await avahi.PublishAsync(name.Length > 60 ? name[..60] : name, PhoneLink.ServiceType, port, [$"id={_phones.PcId}"]) is { } error)
+        if (await announcer.PublishAsync(name.Length > 60 ? name[..60] : name, PhoneLink.ServiceType, port, [$"id={_phones.PcId}"]) is { } error)
         {
-            Console.Error.WriteLine($"IslandX: phones can't find this PC by itself ({error}); its address can be typed on the phone.");
+            Console.Error.WriteLine($"IslandX: phones can't find this {Os.Computer} by itself ({error}); its address can be typed on the phone.");
         }
     }
 
@@ -98,8 +98,8 @@ partial class IslandWindow
     {
         EndPairing();
         _link?.Dispose();
-        _avahi?.Dispose();
-        (_link, _avahi) = (null, null);
+        _announcer?.Dispose();
+        (_link, _announcer) = (null, null);
     }
 
     /// <summary>Settings > Phone > Pair a phone: for three minutes, a phone may ask to pair.</summary>
@@ -116,7 +116,7 @@ partial class IslandWindow
         }
         _link.Pairing = true;
         Start(_pairingEnds, TimeSpan.FromMinutes(3).TotalMilliseconds);
-        Say(Icons.Phone, "Open IslandX on your phone and pick this PC", seconds: 8);
+        Say(Icons.Phone, $"Open IslandX on your phone and pick this {Os.Computer}", seconds: 8);
     }
 
     void EndPairing()
@@ -133,6 +133,7 @@ partial class IslandWindow
         _pairWindow?.Close(); // Only one at a time; the older one is a no.
         _pairWindow = new PairWindow(request, _s.Theme.IsLight());
         _pairWindow.Closed += (_, _) => _pairWindow = null;
+        GiveBackAfter(_pairWindow);
         _pairWindow.Show();
         _pairWindow.Activate();
     }

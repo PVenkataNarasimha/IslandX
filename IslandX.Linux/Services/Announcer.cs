@@ -7,7 +7,7 @@ namespace IslandX.Linux.Services;
 /// Tells devices on the local network where IslandX listens (mDNS), through Avahi, which Ubuntu runs. The entry
 /// goes when this connection to the system bus closes, so a crash leaves nothing behind.
 /// </summary>
-sealed class Avahi : IDisposable
+sealed class Announcer : IDisposable
 {
     const string Service = "org.freedesktop.Avahi", Group = "org.freedesktop.Avahi.EntryGroup";
     const int AnyNetwork = -1, AnyProtocol = -1;

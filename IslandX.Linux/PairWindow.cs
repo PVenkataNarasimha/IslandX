@@ -34,7 +34,9 @@ sealed class PairWindow : Window
             LetterSpacing = 2,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        var pair = new Button { Content = "Pair", IsDefault = true, Classes = { "accent" } };
+        // Not the default button: the window comes to the front by itself, and an Enter meant for the app the user was
+        // in must not be the answer.
+        var pair = new Button { Content = "Pair", Classes = { "accent" } };
         var no = new Button { Content = "Don't pair", IsCancel = true };
         pair.Click += (_, _) => Answer(true);
         no.Click += (_, _) => Answer(false);

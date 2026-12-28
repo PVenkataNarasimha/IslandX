@@ -9,7 +9,7 @@ namespace IslandX.Linux;
 /// Screen time (the app in front, counted between changes, as on Windows and in the same files), the focus
 /// guard (a nudge when a distracting app or website comes to the front during a focus round), the distracting
 /// apps' daily limit, the screen time limit, and the daily and weekly summaries.
-/// The app in front comes from IslandX's GNOME extension; without it, none of this counts.
+/// On Ubuntu the app in front comes from IslandX's GNOME extension; without it, none of this counts.
 /// </summary>
 partial class IslandWindow
 {
@@ -35,7 +35,7 @@ partial class IslandWindow
     void StartScreenTime()
     {
         _screen.Apps ??= [];
-        var front = _front = new FrontApp(_machine.Session) { Titles = SitesWatched };
+        var front = _front = new FrontApp(_machine) { Titles = SitesWatched };
         front.Changed += OnFront;
         _ = _machine.Desktop.WatchLockAsync(locked =>
         {
@@ -298,7 +298,7 @@ partial class IslandWindow
         var page = _dash.ScreenTimeView;
         if (!_s.ScreenTimeEnabled)
         {
-            page.ShowOff("Screen time counts how long each app is in front, on this PC only.", "Turn it on", () => ChangeSettings(s => s.ScreenTimeEnabled = true));
+            page.ShowOff($"Screen time counts how long each app is in front, on this {Os.Computer} only.", "Turn it on", () => ChangeSettings(s => s.ScreenTimeEnabled = true));
             return;
         }
         switch (_frontState)

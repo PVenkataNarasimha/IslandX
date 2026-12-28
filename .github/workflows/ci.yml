@@ -41,7 +41,8 @@ jobs:
 
   performance:
     # Starts the built app and measures start time, idle CPU, memory, exit time and size against
-    # tools/perf/budget.json, so a change that makes IslandX slower or heavier fails here.
+    # tools/perf/budget.json, so a change that makes IslandX slower or heavier fails here. Then uses it with real
+    # clicks and keys, and looks who has the keyboard after each step.
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -61,15 +62,24 @@ jobs:
         shell: pwsh
         run: ./tools/perf/perf-check.ps1
 
+      - name: Use it with the mouse and the keyboard
+        shell: pwsh
+        run: |
+          dotnet run tools/windows-check.cs IslandX.App/bin/Release/net10.0-windows10.0.22621.0/IslandX.exe artifacts/windows-pictures
+          if ($LASTEXITCODE) { throw 'IslandX did not do what was expected; see above.' }
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: islandx-windows-pictures
+          path: artifacts/windows-pictures
+          if-no-files-found: ignore
+
   core-tests:
-    # IslandX itself runs on Windows only (WPF and Windows APIs). Its logic, IslandX.Core, is
-    # plain .NET: testing it on Linux and macOS too keeps it free of Windows assumptions (paths,
-    # line endings, time zones, culture), so it can be reused if IslandX ever comes to them.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # IslandX.Core, the logic all three apps share, is plain .NET: testing it on Linux and macOS too
+    # keeps it free of Windows assumptions (paths, line endings, time zones, culture).
+    # On macOS that is part of the job below: GitHub has few Macs, and gives up on a job that waits too long for one.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -103,4 +113,36 @@ jobs:
         with:
           name: islandx-ubuntu-deb
           path: artifacts/*.deb
+          if-no-files-found: error
+
+  macos:
+    # Tests IslandX.Core, builds IslandX for macOS and its .dmg files, installs one, opens every page and takes
+    # pictures of them. The .dmg files and the pictures can be downloaded from the run's page.
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test IslandX.Core (warnings are errors)
+        run: dotnet test IslandX.Tests -c Release --logger "console;verbosity=normal"
+
+      - name: Build the .dmg for both processors (warnings are errors)
+        run: |
+          packaging/macos/build-dmg.sh arm64
+          packaging/macos/build-dmg.sh x64
+
+      - name: Install and start it
+        run: packaging/macos/check-app.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: islandx-macos
+          path: |
+            artifacts/*.dmg
+            artifacts/mac-pictures
           if-no-files-found: error

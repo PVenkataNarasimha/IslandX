@@ -6,11 +6,10 @@ namespace IslandX.App;
 static class NativeMethods
 {
     public const int WM_MOUSEACTIVATE = 0x0021;
-    public const int MA_ACTIVATE = 1;
     public const int MA_NOACTIVATE = 3;
-    public const int VK_LBUTTON = 0x01;
     public const int GWL_EXSTYLE = -20;
     public const int WS_EX_TOOLWINDOW = 0x00000080;
+    public const int WS_EX_NOACTIVATE = 0x08000000;
     public static readonly IntPtr HWND_TOPMOST = new(-1);
     public const uint SWP_NOACTIVATE = 0x0010;
 
@@ -45,12 +44,6 @@ static class NativeMethods
 
     [DllImport("user32.dll")]
     public static extern bool IsWindow(IntPtr hwnd);
-
-    [DllImport("user32.dll")]
-    public static extern bool IsWindowVisible(IntPtr hwnd);
-
-    [DllImport("user32.dll")]
-    public static extern short GetKeyState(int key);
 
     [DllImport("user32.dll")]
     public static extern short GetAsyncKeyState(int key);
