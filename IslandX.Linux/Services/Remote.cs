@@ -6,13 +6,12 @@ namespace IslandX.Linux.Services;
 /// <summary>What keyboard shortcuts and "islandx [action]" can do.</summary>
 static class IslandActions
 {
-    /// <summary>The shared actions, with the two that Windows keeps apart and pairing a phone; not those this app has nothing for.</summary>
+    /// <summary>The shared actions, with those that Windows keeps apart; not those this app has nothing for.</summary>
     public static readonly IReadOnlyList<ShortcutAction> All =
     [
         new("open", "Open or close the island", "Island"),
         new("capture", "New note, with the selected text", "Island"),
         new("hide", "Hide or show the island", "Island"),
-        new("phone.pair", "Pair a phone", "Island"),
         .. Shortcuts.All.Where(a => Os.ReadsNotifications || a.Id != "page.notifications")
             .Select(a => a.Id.StartsWith(Shortcuts.PagePrefix, StringComparison.Ordinal) ? a with { Name = $"{a.Name} page" } : a),
     ];

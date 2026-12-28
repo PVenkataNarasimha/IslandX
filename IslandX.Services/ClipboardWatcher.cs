@@ -4,7 +4,7 @@ using IslandX.Core;
 namespace IslandX.Services;
 
 /// <summary>
-/// Clipboard history source. Windows posts WM_CLIPBOARDUPDATE to the window
+/// What is copied, for clipboard history and for the phone. Windows posts WM_CLIPBOARDUPDATE to the window
 /// after <see cref="Start"/>; no polling. Copies that ask not to be recorded
 /// are skipped: password managers mark them with
 /// "ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore"
@@ -14,10 +14,12 @@ public static class ClipboardWatcher
 {
     public const int WM_CLIPBOARDUPDATE = 0x031D;
     const uint CF_UNICODETEXT = 13, CF_DIB = 8, CF_HDROP = 15;
+    const uint GMEM_MOVEABLE = 0x0002, GMEM_ZEROINIT = 0x0040;
 
     static readonly uint Exclude = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
     static readonly uint ViewerIgnore = RegisterClipboardFormat("Clipboard Viewer Ignore");
     static readonly uint CanIncludeInHistory = RegisterClipboardFormat("CanIncludeInClipboardHistory");
+    static readonly uint CanGoToOtherDevices = RegisterClipboardFormat("CanUploadToCloudClipboard");
 
     public static bool Start(IntPtr hwnd) => AddClipboardFormatListener(hwnd);
 
@@ -33,22 +35,12 @@ public static class ClipboardWatcher
         bool files = IsClipboardFormatAvailable(CF_HDROP);
         bool text = IsClipboardFormatAvailable(CF_UNICODETEXT);
         bool picture = IsClipboardFormatAvailable(CF_DIB);
-        if (!(files || text || picture)
-            || IsClipboardFormatAvailable(Exclude)
-            || IsClipboardFormatAvailable(ViewerIgnore))
+        if (!(files || text || picture) || !OpenUnlessPrivate(hwnd, out _))
         {
-            return null;
-        }
-        if (!OpenClipboard(hwnd))
-        {
-            return null; // Another app holds it; skip this copy rather than wait.
+            return null; // Busy: skip this copy rather than wait.
         }
         try
         {
-            if (IsClipboardFormatAvailable(CanIncludeInHistory) && ReadDword(CanIncludeInHistory) == 0)
-            {
-                return null;
-            }
             if (files && ReadFiles() is { Count: > 0 } paths)
             {
                 return new ClipboardCopy(null, paths, null);
@@ -65,7 +57,85 @@ public static class ClipboardWatcher
         }
     }
 
-    static string? ReadText()
+    /// <summary>
+    /// The copied text, for the phone. Null when files or something else was copied, or the copy is private:
+    /// besides the marks above, "CanUploadToCloudClipboard" = 0 keeps a copy from the user's other devices.
+    /// </summary>
+    /// <param name="busy">Another app holds the clipboard: ask again in a moment.</param>
+    public static string? ReadTextForPhone(IntPtr hwnd, out bool busy)
+    {
+        busy = false;
+        if (!IsClipboardFormatAvailable(CF_UNICODETEXT) || !OpenUnlessPrivate(hwnd, out busy))
+        {
+            return null;
+        }
+        try
+        {
+            return IsClipboardFormatAvailable(CF_HDROP) || IsOff(CanGoToOtherDevices)
+                ? null
+                : ReadText(2 * PhoneLink.MaxText); // All that can go: its line ends get half as long on the way.
+        }
+        finally
+        {
+            CloseClipboard();
+        }
+    }
+
+    /// <summary>
+    /// Puts a text on the clipboard; false while another app holds it. In one step: WPF's Clipboard takes two, and when
+    /// a clipboard manager or Windows' own history reads in between, both wait for each other and the copy can fail.
+    /// </summary>
+    public static bool WriteText(IntPtr hwnd, string text)
+    {
+        if (!OpenClipboard(hwnd))
+        {
+            return false;
+        }
+        IntPtr data = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, (nuint)(text.Length + 1) * sizeof(char)); // It ends with a zero.
+        try
+        {
+            IntPtr p = GlobalLock(data);
+            if (p == IntPtr.Zero)
+            {
+                return false;
+            }
+            Marshal.Copy(text.ToCharArray(), 0, p, text.Length);
+            GlobalUnlock(data);
+            if (!EmptyClipboard() || SetClipboardData(CF_UNICODETEXT, data) == IntPtr.Zero)
+            {
+                return false;
+            }
+            data = IntPtr.Zero; // Windows' own now.
+            return true;
+        }
+        finally
+        {
+            CloseClipboard();
+            GlobalFree(data);
+        }
+    }
+
+    /// <summary>Opens the clipboard to read it (close it after), unless the copy asks not to be recorded or another app holds it.</summary>
+    static bool OpenUnlessPrivate(IntPtr hwnd, out bool busy)
+    {
+        busy = !OpenClipboard(hwnd);
+        if (busy)
+        {
+            return false;
+        }
+        // Not before it is open: until then another app can still put a password there.
+        if (IsClipboardFormatAvailable(Exclude) || IsClipboardFormatAvailable(ViewerIgnore) || IsOff(CanIncludeInHistory))
+        {
+            CloseClipboard();
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>With the clipboard open: the copy has this mark, and it says 0.</summary>
+    static bool IsOff(uint mark) => IsClipboardFormatAvailable(mark) && ReadDword(mark) == 0;
+
+    static string? ReadText(int max = 1_000_000)
     {
         IntPtr data = GetClipboardData(CF_UNICODETEXT);
         IntPtr text = data == IntPtr.Zero ? IntPtr.Zero : GlobalLock(data);
@@ -76,7 +146,7 @@ public static class ClipboardWatcher
         try
         {
             // Bounded by the allocation size: the data isn't guaranteed to end with a zero.
-            int chars = (int)Math.Min((long)GlobalSize(data) / 2, 1_000_000);
+            int chars = (int)Math.Min((long)GlobalSize(data) / 2, max);
             string s = Marshal.PtrToStringUni(text, chars);
             int end = s.IndexOf('\0');
             return end >= 0 ? s[..end] : s;
@@ -202,6 +272,18 @@ public static class ClipboardWatcher
 
     [DllImport("user32.dll")]
     static extern IntPtr GetClipboardData(uint format);
+
+    [DllImport("user32.dll")]
+    static extern bool EmptyClipboard();
+
+    [DllImport("user32.dll")]
+    static extern IntPtr SetClipboardData(uint format, IntPtr mem);
+
+    [DllImport("kernel32.dll")]
+    static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
+
+    [DllImport("kernel32.dll")]
+    static extern IntPtr GlobalFree(IntPtr mem);
 
     [DllImport("kernel32.dll")]
     static extern IntPtr GlobalLock(IntPtr mem);

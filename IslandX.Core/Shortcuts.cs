@@ -34,6 +34,7 @@ public static class Shortcuts
         new("water.add", "Add a glass of water", "Focus and health"),
         new("mic.mute", "Mute or unmute the microphone", "Devices"),
         new("message.flash", "Show your message", "Island"),
+        new("phone.pair", "Pair a phone", "Island"),
     ];
 
     public static ShortcutAction? Find(string id) => All.FirstOrDefault(a => a.Id == id);

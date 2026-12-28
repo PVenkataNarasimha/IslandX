@@ -168,7 +168,7 @@ public sealed class IslandSettings
 
     /// <summary>
     /// Opt-in: links with IslandX on a phone on the same network, paired once; what is copied goes both ways.
-    /// Off, nothing listens on the network. Ubuntu and macOS for now.
+    /// Off, nothing listens on the network.
     /// </summary>
     public bool PhoneLinkEnabled { get; set; }
 

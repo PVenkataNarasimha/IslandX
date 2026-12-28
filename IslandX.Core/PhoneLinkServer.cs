@@ -98,11 +98,12 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
     /// <summary>A phone connected (its name) or the connected one went (null).</summary>
     public event Action<string?>? PhoneChanged;
 
-    /// <summary>Starts listening on every network of this PC. Throws a <see cref="SocketException"/> when the port is taken.</summary>
-    public void Start(int port = PhoneLink.Port)
+    /// <summary>Starts listening. Throws a <see cref="SocketException"/> when the port is taken.</summary>
+    /// <param name="address">One address of this PC; null for every network it is on.</param>
+    public void Start(int port = PhoneLink.Port, IPAddress? address = null)
     {
         _context = SynchronizationContext.Current;
-        _listener = new TcpListener(IPAddress.Any, port);
+        _listener = new TcpListener(address ?? IPAddress.Any, port);
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
         _ = AcceptAsync(_listener, _stop.Token);

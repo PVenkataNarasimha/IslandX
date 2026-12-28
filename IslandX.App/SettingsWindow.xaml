@@ -12,7 +12,7 @@
         FontSize="14">
 
     <!--
-        Settings since 0.17.1: five pages, only the choices people use. Everything else has a good
+        Settings since 0.17.1: a few pages, only the choices people use. Everything else has a good
         default (and the old fine-tuning options were reset to it once, see IslandSettings.ResetHiddenOptions).
     -->
     <Window.Resources>
@@ -157,6 +157,9 @@
                     </ListBoxItem>
                     <ListBoxItem Tag="PageFeatures">
                         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE71D;" /><TextBlock Text="Features" /></StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="PagePhone">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8EA;" /><TextBlock Text="Phone" /></StackPanel>
                     </ListBoxItem>
                     <ListBoxItem Tag="PageUpdates">
                         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE895;" /><TextBlock Text="Updates" /></StackPanel>
@@ -668,6 +671,33 @@
                                 </Border>
                             </StackPanel>
 
+                            <!-- Phone: the phone app sends people here, "Settings > Phone > Pair a phone". -->
+                            <StackPanel x:Name="PagePhone" Style="{StaticResource Page}">
+                                <TextBlock Text="Phone" Style="{StaticResource PageTitle}" />
+                                <TextBlock Style="{StaticResource Subtitle}" Text="What you copy on this PC is on your phone at once; what you copy on the phone comes here with a tap." />
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource Feature}">
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{c:Setting PhoneLinkEnabled}" AutomationProperties.Name="Link IslandX on my phone" />
+                                            <Border Style="{StaticResource FeatureIcon}"><TextBlock Style="{StaticResource FeatureGlyph}" Text="&#xE8EA;" /></Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource FeatureName}" Text="Link IslandX on my phone" />
+                                                <TextBlock Style="{StaticResource FeatureText}" Text="What I copy goes both ways, encrypted, on this network only. Private copies (passwords) stay here. Off, nothing listens on the network." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <TextBlock x:Name="PhoneProblemText" Style="{StaticResource Note}" Margin="0,0,0,10" Foreground="{DynamicResource Ix.Warning}" />
+                                            <StackPanel x:Name="PhoneList" />
+                                            <Button x:Name="PairPhoneButton" Content="Pair a phone" HorizontalAlignment="Left" />
+                                            <TextBlock Style="{StaticResource Note}" Text="Install IslandX on the phone, open it and pick this PC; both screens show a code to compare." />
+                                            <TextBlock x:Name="PhoneFirewallNote" Style="{StaticResource Note}"
+                                                       Text="This copy of IslandX isn't installed, so Windows asks once whether it may use the network. Without a yes there, the phone can't connect." />
+                                            <TextBlock x:Name="PhoneAddressText" Style="{StaticResource Note}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
                             <!-- Updates -->
                             <StackPanel x:Name="PageUpdates" Style="{StaticResource Page}">
                                 <TextBlock Text="Updates" Style="{StaticResource PageTitle}" />
@@ -763,7 +793,7 @@
                                     <StackPanel>
                                         <TextBlock Text="Privacy" Style="{StaticResource CardTitle}" />
                                         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Ix.TextSecondary}" FontSize="13"
-                                                   Text="Everything stays on this PC: settings, notes and screen time are files in your local app data folder. IslandX only goes online to check for updates (GitHub) and, if you turn it on, for the weather (Open-Meteo). Music and notifications are only shown, never stored." />
+                                                   Text="Everything stays on this PC: settings, notes and screen time are files in your local app data folder. IslandX only goes online to check for updates (GitHub) and, if you turn it on, for the weather (Open-Meteo). If you link your phone, what you copy goes to it, encrypted, over your own network. Music and notifications are only shown, never stored." />
                                         <WrapPanel Margin="0,14,0,0">
                                             <Button x:Name="OpenFolderButton" Content="Open data folder" Margin="0,0,8,8" />
                                             <Button x:Name="ClearScreenTimeButton" Content="Delete screen time" Margin="0,0,8,8" />

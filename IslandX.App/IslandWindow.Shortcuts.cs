@@ -94,6 +94,7 @@ public partial class IslandWindow
             case "water.add": AddWaterByShortcut(); break;
             case "mic.mute": ToggleMicMute(); break;
             case "message.flash": FlashMessage(); break;
+            case "phone.pair": StartPairing(); break;
         }
     }
 

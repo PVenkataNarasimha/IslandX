@@ -580,7 +580,7 @@ public partial class IslandWindow
         {
             return; // Called again from OnSourceInitialized.
         }
-        bool listen = _s.ClipboardHistoryEnabled || _s.CopiedActivity;
+        bool listen = _s.ClipboardHistoryEnabled || _s.CopiedActivity || _s.PhoneLinkEnabled;
         if (listen && !_clipListening)
         {
             _clipListening = ClipboardWatcher.Start(_hwnd);
@@ -602,7 +602,11 @@ public partial class IslandWindow
         {
             return;
         }
-        ShowCopied();
+        if (!IsFromPhone) // The island tells that itself, and the phone has it.
+        {
+            ShowCopied();
+            SendToPhone();
+        }
         if (!_s.ClipboardHistoryEnabled || ClipboardWatcher.Read(_hwnd) is not { } copy)
         {
             return;
@@ -880,11 +884,11 @@ public partial class IslandWindow
         }
     }
 
-    void Save<T>(string path, T value)
+    void Save<T>(string path, T value, bool onlyUser = false)
     {
         try
         {
-            IslandJson.WriteFile(path, value);
+            IslandJson.WriteFile(path, value, onlyUser);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

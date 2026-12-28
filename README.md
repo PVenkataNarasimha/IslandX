@@ -20,6 +20,10 @@ Standalone: no Windhawk or other modding tools. First versions for [Ubuntu](#ubu
   and past the limit. History stays in memory only; pinned text and file paths are saved on this
   PC so pins last after a restart (pinned pictures are not saved). Pictures are kept smaller
   (1600 px at most) and compressed, and only the last 5 besides pinned ones.
+- **Phone**: opt-in (Settings > Phone). With [IslandX for Android](IslandX.Android/README.md) on the phone, what you
+  copy on the PC is on the phone's clipboard at once, and what you copy on the phone comes to the PC with a tap on
+  the phone's island. You pair once on the same Wi-Fi by comparing a code on both screens. Texts only, encrypted, on
+  that network only; copies that a password manager marks as private stay on the PC, and nothing listens while it is off.
 - **Control Center**: switches that act directly (Wi-Fi with a network list, Bluetooth,
   IslandX Focus, display mode and refresh rate, power mode: Best power efficiency,
   Balanced or Best performance), sliders for volume, microphone and brightness, and
@@ -64,13 +68,14 @@ app. Later versions install themselves (Settings > Updates).
 | Ctrl+Alt+I | Open or close (change it in Settings > Shortcuts) |
 | Ctrl+Alt+Shift+I | Hide or show (configurable) |
 | Ctrl+Alt+N | A new note, ready to type, starting with the text selected in the app in front; Esc closes it, and an empty one isn't kept (configurable) |
-| Your own keys (Settings > Shortcuts) | Open any dashboard page (press again to close it), play/pause, next or previous track, start or pause focus, add a glass of water, mute the microphone, show your message. None are set until you pick keys, so IslandX never takes a shortcut another app uses; Settings warns when two actions share keys |
+| Your own keys (Settings > Shortcuts) | Open any dashboard page (press again to close it), play/pause, next or previous track, start or pause focus, add a glass of water, mute the microphone, show your message, pair a phone. None are set until you pick keys, so IslandX never takes a shortcut another app uses; Settings warns when two actions share keys |
 | Ctrl+Enter in a note | Ticks the checklist line under the cursor (`[ ]` / `[x]`), or makes the line one |
 | Click the island during a meeting countdown | That meeting's details, with a Join button |
 | Click the island while it shows a screenshot | Opens the screenshot |
 | Click the island while it shows a download | Opens its folder with the file selected |
 | Click the island during a call | Mutes or unmutes the microphone |
 | Click the island during the daily or weekly summary | The Screen time page: apps, hours of the day and the week |
+| Click the island while it shows what the phone sent | The Clipboard page, with the whole text (when clipboard history is on) |
 | Start IslandX again | Opens the Settings window of the running instance |
 
 The first start shows a short welcome tour; Settings > About shows it again. In Settings > Appearance the
@@ -78,7 +83,8 @@ theme can follow Windows' light and dark mode, with a theme of your choice for e
 
 Settings: `%LOCALAPPDATA%\IslandX\settings.json`, applied live when saved. Errors go to
 `islandx-app.log` in the same folder. Nothing leaves the PC except the weather (opt-in,
-Open-Meteo) and update checks (GitHub). *Search the web* in Search opens your browser with what you typed.
+Open-Meteo), update checks (GitHub) and, with a phone linked (opt-in), the texts you copy: those go to that phone
+only, over your own network. *Search the web* in Search opens your browser with what you typed.
 
 ## Ubuntu
 
@@ -110,10 +116,7 @@ at login. The dashboard's pages:
 - **System**: processor, memory, disk and network (and graphics on AMD) with their last minute.
 - **Search**: as on Windows; typing on any page starts it.
 
-**Phone** (opt-in, Settings > Phone): with [IslandX for Android](IslandX.Android/README.md) on the phone, what
-you copy on the PC is on the phone's clipboard at once, and what you copy on the phone comes to the PC with a
-tap on the phone's island. You pair once on the same Wi-Fi by comparing a code on both screens; copies go
-encrypted, on that network only, and nothing listens while it is off.
+**Phone** (opt-in, Settings > Phone): the link with [IslandX for Android](IslandX.Android/README.md), as on Windows.
 
 The closed island also tells you for a moment when the volume or screen brightness changes, the charger
 goes in or out, the battery is low or charged, the internet drops or comes back, a Bluetooth device
@@ -238,7 +241,7 @@ the calendar, the startup task and self-updates; run from a folder, those are un
 |---|---|
 | `IslandX.App` | WPF app: island, dashboard, settings window, tray icon, updater |
 | `IslandX.Core` | Settings, themes, update logic, weather, animation and other logic with no Windows dependency (unit-tested) |
-| `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, power mode, battery, system monitor, clipboard, notifications, calendar, update download and install |
+| `IslandX.Services` | Windows integrations: displays, media sessions, audio, brightness (WMI, DDC/CI), radios and Wi-Fi, Bluetooth devices, display modes, power mode, battery, system monitor, clipboard, notifications, calendar, being found by phones (mDNS), update download and install |
 | `IslandX.Linux` | The Ubuntu app (Avalonia). Not in `IslandX.sln`: build it with `dotnet build IslandX.Linux` |
 | `IslandX.Mac` | The macOS app: the screens of `IslandX.Linux` with macOS's own services. Not in `IslandX.sln`: build it with `dotnet build IslandX.Mac` (on any system) |
 | `IslandX.Tests` | xUnit tests for Core |
@@ -257,3 +260,7 @@ the calendar, the startup task and self-updates; run from a folder, those are un
 - On Windows 11 24H2 and later, the Wi-Fi network list needs location access for apps.
 - Synthetic keyboard input can't trigger the shortcuts while an elevated app is in front
   (Windows UIPI). Real key presses work.
+- The phone link needs Windows' firewall to let the phone in on port 47811. The installed version brings that rule
+  with it, for every kind of network, and Windows asks nothing. Run from a folder, Windows asks the first time the link
+  is on, and only an administrator can say yes. On networks that keep devices apart (many guest and office networks) the
+  phone can't reach the PC at all.

@@ -1,6 +1,5 @@
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Text.Json;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using IslandX.Core;
@@ -193,19 +192,7 @@ partial class IslandWindow
     {
         try
         {
-            Directory.CreateDirectory(SettingsStore.DefaultDirectory);
-            string temp = PhonesPath + ".tmp";
-            File.Delete(temp);
-            using (var file = new FileStream(temp, new FileStreamOptions
-            {
-                Mode = FileMode.CreateNew,
-                Access = FileAccess.Write,
-                UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
-            }))
-            {
-                JsonSerializer.Serialize(file, _phones, IslandJson.Options);
-            }
-            File.Move(temp, PhonesPath, overwrite: true);
+            IslandJson.WriteFile(PhonesPath, _phones, onlyUser: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

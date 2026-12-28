@@ -4,7 +4,7 @@
 // A stand-in for IslandX on the phone, for the checks: pairs with the IslandX that runs on this computer, sends it a
 // text, and prints each text copied here until IslandX closes. It does what the Android app does (PcLink.kt).
 //
-//   islandx phone.pair
+//   islandx phone.pair     (or Settings > Phone > Pair a phone, as on Windows)
 //   dotnet run tools/phone.cs "from the phone"
 
 using System.Net.Sockets;
