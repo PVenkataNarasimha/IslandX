@@ -67,7 +67,7 @@ public sealed class NotificationWatcher : IDisposable
             {
                 app = n.AppInfo?.DisplayInfo?.DisplayName ?? "";
             }
-            catch (COMException)
+            catch (Exception) // For an app Windows doesn't know, even "not implemented".
             {
                 app = ""; // Some apps' info can't be read; show the text anyway.
             }
