@@ -101,6 +101,12 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
     /// <summary>The phone sent what was copied on it: its name, and the text.</summary>
     public event Action<string, string>? ClipReceived;
 
+    /// <summary>A notification on the phone: the app's name and its text.</summary>
+    public event Action<string, string>? NoticeReceived;
+
+    /// <summary>The phone's battery: 0 to 100, and whether it is charging.</summary>
+    public event Action<int, bool>? BatteryChanged;
+
     /// <summary>A file started arriving from the phone: its name and size.</summary>
     public event Action<string, long>? FileStarted;
 
@@ -341,6 +347,12 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
                         break;
                     case "ping":
                         await session.SendAsync(new LinkMessage { Type = "pong" }, stop);
+                        break;
+                    case "notice" when message.Text is { Length: > 0 } text:
+                        Raise(() => NoticeReceived?.Invoke(NameOf(message.Name), Shorten(text)));
+                        break;
+                    case "battery" when message.Level is int level:
+                        Raise(() => BatteryChanged?.Invoke(Math.Clamp(level, 0, 100), message.Charging == true));
                         break;
                     case "file" or "file-part" or "file-end" or "file-stop":
                         if (await inbox.TakeAsync(message, stop) is { } arrival)

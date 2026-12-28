@@ -199,6 +199,10 @@ class MainActivity : Activity() {
                 PICK_FILES,
             )
         }
+        if (!NoticeListener.isAllowed(this)) {
+            note("See your phone's notifications on the PC's island, and have one-time codes (OTP) copied there at once:")
+            button("Allow IslandX to read notifications") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        }
         note("Or Share > Send to PC from Gallery or any app. What the PC sends lands in Pictures, Movies or Download, in IslandX.")
         button("Send what's copied now") {
             val clip = getSystemService(ClipboardManager::class.java).primaryClip

@@ -148,7 +148,8 @@ public static class PhoneLink
 
 /// <summary>
 /// One message. "t" says what it is: pair, pair-key, pair-open, pair-ok, pair-no; hello, unknown; then, sealed,
-/// ready, clip, ping, pong, and a file's file, file-part, file-end, file-stop (see <see cref="FileInbox"/>).
+/// ready, clip, ping, pong, a file's file, file-part, file-end, file-stop (see <see cref="FileInbox"/>), and from
+/// the phone, notice (a notification: the app's name and its text) and battery.
 /// </summary>
 public sealed record LinkMessage
 {
@@ -184,6 +185,33 @@ public sealed record LinkMessage
 
     /// <summary>A whole file's SHA-256, base64: what arrived is what was sent.</summary>
     public string? Hash { get; init; }
+
+    /// <summary>The phone's battery, 0 to 100 ("battery").</summary>
+    public int? Level { get; init; }
+
+    /// <summary>The phone is charging ("battery").</summary>
+    public bool? Charging { get; init; }
+}
+
+/// <summary>The one-time code in a message ("Your OTP is 482913"), so it can be copied on the PC at once.</summary>
+public static partial class OneTimeCode
+{
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(otp|code|passcode|password|pin|verification|verify|token|one[- ]time|login|sign[- ]in)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex Keyword();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<![\d₹$€£.,:/])(\d{4,8}|\d{3}[- ]\d{3})(?![\d.,:/%])")]
+    private static partial System.Text.RegularExpressions.Regex Digits();
+
+    /// <summary>The code, without a space or dash in it; null when the text has no code word or no code.</summary>
+    public static string? Find(string? text)
+    {
+        if (text is null || !Keyword().IsMatch(text))
+        {
+            return null;
+        }
+        var m = Digits().Match(text);
+        return m.Success ? m.Value.Replace(" ", "").Replace("-", "") : null;
+    }
 }
 
 /// <summary>

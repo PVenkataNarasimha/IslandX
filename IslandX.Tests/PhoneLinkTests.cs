@@ -297,4 +297,15 @@ public sealed class PhoneLinkTests
     [InlineData("", "file")]
     [InlineData(null, "file")]
     public void SafeName_KeepsOnlyAName(string? name, string expected) => Assert.Equal(expected, PhoneFiles.SafeName(name));
+
+    [Theory]
+    [InlineData("482913 is your OTP for login. Do not share it.", "482913")]
+    [InlineData("Your verification code is 123-456", "123456")]
+    [InlineData("Use code 7781 to sign in", "7781")]
+    [InlineData("G-552901 is your Google verification code.", "552901")]
+    [InlineData("Paid ₹2500 to Ravi on 12/04", null)]
+    [InlineData("Meeting at 1530 tomorrow", null)]
+    [InlineData("Your OTP will arrive shortly", null)]
+    [InlineData(null, null)]
+    public void OneTimeCode_FindsTheCode_OnlyInAMessageAboutOne(string? text, string? code) => Assert.Equal(code, OneTimeCode.Find(text));
 }

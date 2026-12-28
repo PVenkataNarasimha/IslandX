@@ -9,6 +9,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.BroadcastReceiver
+import android.os.BatteryManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
@@ -52,8 +55,13 @@ class LinkService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /** The battery as the PC heard it last: sent again only when it changes. */
+    @Volatile private var battery: Pair<Int, Boolean>? = null
+    private var batteryWatch: BroadcastReceiver? = null
+
     override fun onCreate() {
         super.onCreate()
+        current = this
         store = Store(this)
         island = Island(this)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -83,6 +91,9 @@ class LinkService : Service() {
         if (!running) {
             running = true
             watchNetworks()
+            batteryWatch = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = sendBattery(intent)
+            }.also { registerReceiver(it, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
             thread(name = "IslandX link") { keepLinked() }
         }
         return START_STICKY
@@ -109,6 +120,8 @@ class LinkService : Service() {
                 store.port = port
                 c.colors?.let { store.colors = it }
                 connection = c
+                battery = null
+                onMain { sendBattery(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))) }
                 wait = 2_000L
                 tryLast = true
                 onMain {
@@ -247,6 +260,25 @@ class LinkService : Service() {
         }
     }
 
+    /** The battery, when its percent or charging changed; the PC says when it runs low. */
+    private fun sendBattery(intent: Intent?) {
+        intent ?: return
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (level < 0 || scale <= 0) return
+        val now = (level * 100 / scale) to (intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)
+        val c = connection ?: return
+        if (now == battery) return
+        battery = now
+        sender.execute { quietly { c.send(Msg("battery", level = now.first, charging = now.second)) } }
+    }
+
+    /** A notification from another app (NoticeListener), to the PC's island. */
+    fun notice(app: String, text: String) {
+        val c = connection ?: return
+        sender.execute { quietly { c.send(Msg("notice", name = app, text = text.take(Link.MAX_TEXT))) } }
+    }
+
     /** A new network: the PC may be there, so try at once. */
     private fun watchNetworks() {
         val callback = object : ConnectivityManager.NetworkCallback() {
@@ -288,6 +320,8 @@ class LinkService : Service() {
     }
 
     override fun onDestroy() {
+        current = null
+        batteryWatch?.let { unregisterReceiver(it) }
         running = false
         wake.offer(Unit)
         connection?.close()
@@ -300,6 +334,10 @@ class LinkService : Service() {
 
     companion object {
         const val ACTION_SEND = "io.github.islandx.phone.SEND"
+        /** The running service, for NoticeListener; null when it isn't. */
+        @Volatile var current: LinkService? = null
+            private set
+
         const val ACTION_SEND_FILES = "io.github.islandx.phone.SEND_FILES"
         const val EXTRA_TEXT = "text"
         private const val CHANNEL = "link"

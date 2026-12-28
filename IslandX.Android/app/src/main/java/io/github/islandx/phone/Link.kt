@@ -198,6 +198,9 @@ data class Msg(
     val mime: String? = null,
     val data: ByteArray? = null,
     val hash: String? = null,
+    /** The phone's battery, 0 to 100, and whether it charges ("battery"). */
+    val level: Int? = null,
+    val charging: Boolean? = null,
 ) {
     fun encode(): ByteArray {
         val o = JSONObject().put("t", t)
@@ -212,6 +215,8 @@ data class Msg(
         mime?.let { o.put("mime", it) }
         data?.let { o.put("data", PcLink.base64(it)) }
         hash?.let { o.put("hash", it) }
+        level?.let { o.put("level", it) }
+        charging?.let { o.put("charging", it) }
         return o.toString().toByteArray(Charsets.UTF_8)
     }
 
@@ -225,6 +230,8 @@ data class Msg(
                     it, o.text("id"), o.text("name"), o.text("key"), o.text("nonce"), o.text("commit"), o.text("text"), colors,
                     if (o.has("size") && !o.isNull("size")) o.getLong("size") else null, o.text("mime"),
                     o.text("data")?.let { d -> PcLink.unbase64(d) }, o.text("hash"),
+                    if (o.has("level") && !o.isNull("level")) o.getInt("level") else null,
+                    if (o.has("charging") && !o.isNull("charging")) o.getBoolean("charging") else null,
                 )
             }
         } catch (e: JSONException) {
