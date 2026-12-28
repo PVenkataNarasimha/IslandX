@@ -165,18 +165,18 @@ sealed class SettingsWindow : Window
                     Shared($"Show the calendars of {Os.Name}'s own Calendar app", s => s.CalendarEnabled, v => _s.CalendarEnabled = v),
                     Check("Count down to the next meeting on the closed island", _s.CalendarReminders, v => _s.CalendarReminders = v),
                     Row("Minutes before", Number(_s.CalendarReminderMinutes, 1, 120, v => _s.CalendarReminderMinutes = v)),
-                    Check("Morning briefing: the day's meetings and the weather, the first time I use the PC in the morning", _s.MorningBriefing, v => _s.MorningBriefing = v),
+                    Check($"Morning briefing: the day's meetings and the weather, the first time I use the {Os.Computer} in the morning", _s.MorningBriefing, v => _s.MorningBriefing = v),
                     Hint("Meetings when the calendar is on, the weather when it is on. Once a day, before noon."),
 
                     Heading("Clipboard"),
                     Shared("Keep what I copy on the Clipboard page", s => s.ClipboardHistoryEnabled, v => _s.ClipboardHistoryEnabled = v),
-                    Hint("In memory only, until IslandX closes. What you pin is saved on this PC. Off forgets all of it."),
+                    Hint($"In memory only, until IslandX closes. What you pin is saved on this {Os.Computer}. Off forgets all of it."),
 
                     Heading("Phone"),
                     Shared("Link IslandX on my phone: what I copy goes both ways", s => s.PhoneLinkEnabled, v => _s.PhoneLinkEnabled = v),
                     Button("Pair a phone", pairPhone),
                     _phones,
-                    Hint("Install IslandX on the phone, open it and pick this PC; both screens show a code to compare. Copies go encrypted, on this network only. Off, nothing listens on the network."),
+                    Hint($"Install IslandX on the phone, open it and pick this {Os.Computer}; both screens show a code to compare. Copies go encrypted, on this network only. Off, nothing listens on the network."),
                     _phoneAddress,
 
                     Heading("Keyboard shortcuts"),
@@ -189,7 +189,7 @@ sealed class SettingsWindow : Window
                     Check("Show the running timer on the closed island", _s.FocusOnIsland, v => _s.FocusOnIsland = v),
 
                     Heading("Screen time"),
-                    Shared("Count how long each app is in front (on this PC only)", s => s.ScreenTimeEnabled, v => _s.ScreenTimeEnabled = v),
+                    Shared($"Count how long each app is in front (on this {Os.Computer} only)", s => s.ScreenTimeEnabled, v => _s.ScreenTimeEnabled = v),
                     When(!Os.TellsFrontApp, new StackPanel
                     {
                         Spacing = 12,
@@ -231,7 +231,7 @@ sealed class SettingsWindow : Window
                     _updateButtons,
                     Hint("IslandX asks GitHub, where it is published, and sends nothing about you. It never installs anything itself: download the new version and open it to install it."),
 
-                    Hint($"\nIslandX {Releases.Text(UpdateWatcher.Installed)} for {Os.Name}. Settings and notes stay on this PC."),
+                    Hint($"\nIslandX {Releases.Text(UpdateWatcher.Installed)} for {Os.Name}. Settings and notes stay on this {Os.Computer}."),
                 },
             },
         };
@@ -298,7 +298,7 @@ sealed class SettingsWindow : Window
             _phones.Children.Add(Beside($"Paired: {phone.Name}", forget));
         }
         _phoneAddress.IsVisible = addresses.Count > 0;
-        _phoneAddress.Text = $"If the phone doesn't find this PC by itself, type this on the phone: {string.Join(" or ", addresses.Select(a => $"{a}:{PhoneLink.Port}"))}";
+        _phoneAddress.Text = $"If the phone doesn't find this {Os.Computer} by itself, type this on the phone: {string.Join(" or ", addresses.Select(a => $"{a}:{PhoneLink.Port}"))}";
     }
 
     /// <summary>The apps whose notifications are ignored, each with a way back.</summary>

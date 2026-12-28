@@ -193,8 +193,9 @@ SWIFT
     picture may-phones-find-this-mac
     events 'tell process "UserNotificationCenter" to click button "Allow" of window 1' || echo "macOS asked nothing."
     sleep 2
-    # As the administrator, because macOS would ask about this program as well.
-    sudo dns-sd -L "IslandX on $(hostname -s)" _islandx._tcp local. > "$tools/found" 2>&1 &
+    name="IslandX on $(hostname -s)"
+    # As the administrator, because macOS would ask about this program as well. The app shortens the name like this.
+    sudo dns-sd -L "${name:0:60}" _islandx._tcp local. > "$tools/found" 2>&1 &
     sleep 3
     sudo pkill dns-sd || true
     cat "$tools/found"

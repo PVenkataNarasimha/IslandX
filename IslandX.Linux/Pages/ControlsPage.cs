@@ -143,10 +143,6 @@ sealed class ControlsPage : UserControl
         _ = _machine.Microphone.ReadAsync();
         _machine.Look();
         await ReadAsync();
-        if (_wifiState is null && _machine.Bluetooth.Current is not null)
-        {
-            ShowList(Shown.Bluetooth);
-        }
         ReadNetworks(scan: true);
     }
 
@@ -277,8 +273,12 @@ sealed class ControlsPage : UserControl
 
     void ShowList(Shown shows)
     {
-        _shows = shows;
         var b = _machine.Bluetooth.Current;
+        if (shows == Shown.Wifi && _wifiState is null && b is not null)
+        {
+            shows = Shown.Bluetooth; // No Wi-Fi here, so no button to pick it either.
+        }
+        _shows = shows;
         _wifiTab.IsVisible = _wifiState is not null;
         _bluetoothTab.IsVisible = b is not null;
         _displayTab.IsVisible = DisplayLines().Count > 0;
@@ -295,9 +295,9 @@ sealed class ControlsPage : UserControl
         };
         string empty = shows switch
         {
-            Shown.Bluetooth => b switch { null => "No Bluetooth on this PC.", { On: false } => "Bluetooth is off.", _ => $"No paired devices. Pair one in {Os.Name}'s settings." },
+            Shown.Bluetooth => b switch { null => $"No Bluetooth on this {Os.Computer}.", { On: false } => "Bluetooth is off.", _ => $"No paired devices. Pair one in {Os.Name}'s settings." },
             Shown.Display => "Nothing to change on this screen.",
-            _ => _wifiState switch { null => "No Wi-Fi on this PC.", { On: false } => "Wi-Fi is off.", _ => Os.ListsNetworks ? "Looking for networks…" : $"Choose a network in {Os.Name}'s settings: the button above." },
+            _ => _wifiState switch { null => $"No Wi-Fi on this {Os.Computer}.", { On: false } => "Wi-Fi is off.", _ => Os.ListsNetworks ? "Looking for networks…" : $"Choose a network in {Os.Name}'s settings: the button above." },
         };
         if (lines.Count > 0 && lines.SequenceEqual(_lines))
         {

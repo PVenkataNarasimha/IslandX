@@ -298,7 +298,7 @@ partial class IslandWindow
         var page = _dash.ScreenTimeView;
         if (!_s.ScreenTimeEnabled)
         {
-            page.ShowOff("Screen time counts how long each app is in front, on this PC only.", "Turn it on", () => ChangeSettings(s => s.ScreenTimeEnabled = true));
+            page.ShowOff($"Screen time counts how long each app is in front, on this {Os.Computer} only.", "Turn it on", () => ChangeSettings(s => s.ScreenTimeEnabled = true));
             return;
         }
         switch (_frontState)

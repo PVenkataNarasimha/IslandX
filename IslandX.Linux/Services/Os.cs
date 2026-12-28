@@ -14,6 +14,9 @@ static partial class Os
 {
     public const string Name = "Ubuntu";
 
+    /// <summary>What its users call their computer.</summary>
+    public const string Computer = "PC";
+
     /// <summary>The command that opens a file, folder or page in the user's app for it.</summary>
     public const string Opener = "xdg-open";
 

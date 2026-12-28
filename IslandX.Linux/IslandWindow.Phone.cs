@@ -90,7 +90,7 @@ partial class IslandWindow
         string name = $"IslandX on {PcName}";
         if (await announcer.PublishAsync(name.Length > 60 ? name[..60] : name, PhoneLink.ServiceType, port, [$"id={_phones.PcId}"]) is { } error)
         {
-            Console.Error.WriteLine($"IslandX: phones can't find this PC by itself ({error}); its address can be typed on the phone.");
+            Console.Error.WriteLine($"IslandX: phones can't find this {Os.Computer} by itself ({error}); its address can be typed on the phone.");
         }
     }
 
@@ -116,7 +116,7 @@ partial class IslandWindow
         }
         _link.Pairing = true;
         Start(_pairingEnds, TimeSpan.FromMinutes(3).TotalMilliseconds);
-        Say(Icons.Phone, "Open IslandX on your phone and pick this PC", seconds: 8);
+        Say(Icons.Phone, $"Open IslandX on your phone and pick this {Os.Computer}", seconds: 8);
     }
 
     void EndPairing()
