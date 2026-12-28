@@ -20,12 +20,13 @@ static class Program
         if (action == "send")
         {
             var files = args.Skip(1).Select(Path.GetFullPath).ToList();
-            if (files.Count == 0 || isFirst)
+            // Straight to the pipe, not by the mutex: Files may run this from another session.
+            if (files.Count > 0 && Remote.Send("send\n" + string.Join('\n', files)))
             {
-                Console.Error.WriteLine(files.Count == 0 ? "Which files? islandx send [files]" : "IslandX isn't running.");
-                return 1;
+                return 0;
             }
-            return Remote.Send("send\n" + string.Join('\n', files)) ? 0 : 1;
+            Console.Error.WriteLine(files.Count == 0 ? "Which files? islandx send [files]" : "IslandX isn't running.");
+            return 1;
         }
         if (IslandActions.All.All(a => a.Id != action))
         {
