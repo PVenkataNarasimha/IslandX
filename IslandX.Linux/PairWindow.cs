@@ -13,11 +13,12 @@ namespace IslandX.Linux;
 /// </summary>
 sealed class PairWindow : Window
 {
-    readonly PairRequest _request;
+    /// <summary>What it asks about.</summary>
+    public PairRequest Request { get; }
 
     public PairWindow(PairRequest request, bool light)
     {
-        _request = request;
+        Request = request;
         Title = "Pair a phone";
         Width = 380;
         SizeToContent = SizeToContent.Height;
@@ -64,7 +65,7 @@ sealed class PairWindow : Window
 
     void Answer(bool yes)
     {
-        _request.Answer(yes);
+        Request.Answer(yes);
         Close();
     }
 }
