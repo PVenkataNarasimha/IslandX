@@ -6,8 +6,8 @@ Standalone: no Windhawk or other modding tools. First versions for [Ubuntu](#ubu
 - **Island**: a floating pill at the top of the screen; hover or click to open it.
 - **Dashboard**: music, Control Center, calendar, notifications, focus timer, screen time,
   clipboard, notes, system monitor.
-- **Search**: open the dashboard and type. It finds your apps, files (by name, in Desktop, Documents, Downloads,
-  Pictures, Music and Videos), notes and copies, and runs IslandX's own actions. It also answers sums
+- **Search**: open the dashboard and type. It finds your apps, files and folders (by name: Desktop, Documents,
+  Downloads, Pictures, Music, Videos and what is in them), notes and copies, and runs IslandX's own actions. It also answers sums
   (`15% of 240`, `240 + 18%`) and conversions (`10 km in mi`), starts a timer (`timer 10`), sets a reminder
   (`remind 5pm call Ravi`) and writes a note (`note buy milk`). The arrows choose, Enter does it. It keeps no
   index of your files and nothing runs in the background: it looks when you type. (On Windows it keeps the
@@ -60,7 +60,7 @@ app. Later versions install themselves (Settings > Updates).
 | Right-click the island or the tray icon | Menu: open/close, hide/show, Settings, Exit |
 | Scroll over the closed island | Volume up or down (turn it off in Settings > Appearance) |
 | Swipe sideways on the closed island, or Shift and scroll | Next or previous song while music plays |
-| Type in the dashboard | Search: apps, files, notes, copies, actions, sums, conversions, timers, reminders |
+| Type in the dashboard | Search: apps, files, folders, notes, copies, actions, sums, conversions, timers, reminders |
 | Ctrl+1 to Ctrl+9, ← and → in the dashboard | Go to a page of the dock, or the one next to it (the arrows go to text boxes, sliders and lists when they have the keyboard) |
 | Ctrl+Alt+I | Open or close (change it in Settings > Shortcuts) |
 | Ctrl+Alt+Shift+I | Hide or show (configurable) |

@@ -209,6 +209,23 @@ public class SearchTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public void TheUsersFoldersThemselvesAreFoundToo()
+    {
+        string root = Directory.CreateTempSubdirectory("islandx-find").FullName;
+        try
+        {
+            string downloads = Directory.CreateDirectory(Path.Combine(root, "Downloads")).FullName, file = Path.Combine(downloads, "downloads.txt");
+            File.WriteAllText(file, "");
+            // Given twice, once with a separator at its end, and inside another one.
+            Assert.Equal([downloads, file], FileFinder.Find([root, downloads + Path.DirectorySeparatorChar, downloads, ""], "downloads", 10, default));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }
 
 /// <summary>Enter while the apps are still being read: Windows needs a second or more to list them.</summary>

@@ -20,8 +20,8 @@ public static class FileFinder
     };
 
     /// <summary>
-    /// The best matches, files and folders, nearest the top first. A copy that lies only in the cloud is listed
-    /// but never opened, so looking downloads nothing.
+    /// The best matches, files and folders, nearest the top first: <paramref name="folders"/> themselves ("downloads"),
+    /// then what is in them. A copy that lies only in the cloud is listed but never opened, so looking downloads nothing.
     /// </summary>
     public static IReadOnlyList<string> Find(IEnumerable<string> folders, string query, int most, CancellationToken stop)
     {
@@ -33,10 +33,18 @@ public static class FileFinder
         long end = Environment.TickCount64 + (long)Patience.TotalMilliseconds;
         int seen = 0;
         var seenFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var next = new Queue<(string Folder, int Depth)>(folders.Where(f => f.Length > 0).Select(f => (f, 0)));
+        var next = new Queue<(string Folder, int Depth)>();
+        foreach (string folder in folders.Where(Directory.Exists).Select(Path.TrimEndingDirectorySeparator))
+        {
+            if (Search.Score(query, Path.GetFileName(folder)) is > 0 and var score)
+            {
+                found.Add((folder, score, -1));
+            }
+            next.Enqueue((folder, 0));
+        }
         while (next.TryDequeue(out var at))
         {
-            if (!seenFolders.Add(Path.TrimEndingDirectorySeparator(at.Folder)))
+            if (!seenFolders.Add(at.Folder))
             {
                 continue; // One of the folders lies inside another.
             }
