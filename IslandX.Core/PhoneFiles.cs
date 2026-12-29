@@ -41,7 +41,9 @@ public static class PhoneFiles
     /// </summary>
     public static string SafeName(string? name)
     {
-        string n = System.IO.Path.GetFileName((name ?? "").Replace('\\', '/'));
+        // Not Path.GetFileName: on Windows it also cuts at a drive's "C:".
+        string n = (name ?? "").Replace('\\', '/');
+        n = n[(n.LastIndexOf('/') + 1)..];
         n = new string([.. n.Select(c => c < ' ' || c is '/' or '\\' or ':' or '*' or '?' or '"' or '<' or '>' or '|' ? '_' : c)]).Trim().TrimStart('.');
         if (n.Length == 0)
         {
