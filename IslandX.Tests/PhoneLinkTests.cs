@@ -1,4 +1,8 @@
+using System.Net;
 using System.Net.Sockets;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text.Json;
 using IslandX.Core;
 
 namespace IslandX.Tests;
@@ -75,7 +79,53 @@ public sealed class PhoneLinkTests
         Assert.Null(PhoneLink.Decode("{}"u8.ToArray()));
     }
 
-    // The server, with a stand-in for the phone that does what the Android app does.
+    [Fact]
+    public void PhoneBattery_IsToldOnTheWayDownAndWhenFull()
+    {
+        var battery = new PhoneBattery();
+        Assert.Null(battery.Report(15, false)); // The first one is only the starting point.
+        Assert.Equal("Phone battery low", battery.Report(10, false));
+        Assert.Null(battery.Report(9, false));
+        Assert.Null(battery.Report(50, true));
+        Assert.Equal("Phone charged", battery.Report(100, true));
+        Assert.Null(battery.Report(100, true));
+        Assert.Null(battery.Report(21, false));
+        Assert.Equal("Phone battery low", battery.Report(20, false));
+    }
+
+    /// <summary>phones.json has the pairing keys: nobody else on this computer may read it.</summary>
+    [Fact]
+    public void PhonesFile_IsForTheUserOnly()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"islandx-phones-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}"); // These have the permissions of their folder; none of that may stay.
+            File.WriteAllText(path + ".tmp", "left by a crash");
+            IslandJson.WriteFile(path, new PhonesFile { PcId = "pc-1" }, onlyUser: true);
+
+            Assert.Equal("pc-1", JsonSerializer.Deserialize<PhonesFile>(File.ReadAllText(path), IslandJson.Options)!.PcId);
+            Assert.False(File.Exists(path + ".tmp"));
+            if (OperatingSystem.IsWindows())
+            {
+                using var user = WindowsIdentity.GetCurrent();
+                var rules = new FileInfo(path).GetAccessControl().GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier));
+                var rule = Assert.IsType<FileSystemAccessRule>(Assert.Single(rules));
+                Assert.Equal((user.User, AccessControlType.Allow), (rule.IdentityReference, rule.AccessControlType));
+            }
+            else
+            {
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // The server, with a stand-in for the phone that does what the Android app does. It listens on this computer only:
+    // a program that listens on the network makes Windows ask the user about its firewall.
 
     sealed class TestPhone(int port) : IDisposable
     {
@@ -149,7 +199,7 @@ public sealed class PhoneLinkTests
             r.Answer(true);
         };
         server.PairEnded += (_, p) => ended.TrySetResult(p);
-        server.Start(0);
+        server.Start(0, IPAddress.Loopback);
 
         using (var phone = new TestPhone(server.Port))
         {
@@ -190,7 +240,7 @@ public sealed class PhoneLinkTests
         var ended = new TaskCompletionSource<PairedPhone?>();
         server.PairRequested += r => r.Answer(false);
         server.PairEnded += (_, p) => ended.TrySetResult(p);
-        server.Start(0);
+        server.Start(0, IPAddress.Loopback);
 
         using (var phone = new TestPhone(server.Port))
         {
@@ -214,7 +264,7 @@ public sealed class PhoneLinkTests
         using var server = new PhoneLinkServer("pc-1", "Test PC", id => id == "phone-1" ? paired : null);
         bool connected = false;
         server.PhoneChanged += name => connected |= name is not null;
-        server.Start(0);
+        server.Start(0, IPAddress.Loopback);
 
         using (var stranger = new TestPhone(server.Port))
         {
@@ -242,7 +292,7 @@ public sealed class PhoneLinkTests
             server.FileArrived += a => arrived.TrySetResult(a);
             var connected = new TaskCompletionSource<string?>();
             server.PhoneChanged += name => connected.TrySetResult(name);
-            server.Start(0);
+            server.Start(0, IPAddress.Loopback);
             using var phone = new TestPhone(server.Port);
             await Within(phone.ConnectAsync("phone-1", paired));
             await Within(connected.Task);
@@ -300,7 +350,7 @@ public sealed class PhoneLinkTests
             server.PhoneChanged += name => connected.TrySetResult(name);
             var refused = new TaskCompletionSource<(string Name, string Why)>();
             server.FileRefused += (name, why) => refused.TrySetResult((name, why));
-            server.Start(0);
+            server.Start(0, IPAddress.Loopback);
             using var phone = new TestPhone(server.Port);
             await Within(phone.ConnectAsync("phone-1", paired));
             await Within(connected.Task);

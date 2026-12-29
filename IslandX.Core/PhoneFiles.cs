@@ -73,6 +73,43 @@ public static class PhoneFiles
         return text[..end];
     }
 
+    /// <summary>Photos and videos go where the phone's gallery finds them; the rest to its Downloads.</summary>
+    public static string? MimeOf(string path) => System.IO.Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".png" => "image/png",
+        ".gif" => "image/gif",
+        ".webp" => "image/webp",
+        ".heic" => "image/heic",
+        ".mp4" => "video/mp4",
+        ".mkv" => "video/x-matroska",
+        ".webm" => "video/webm",
+        ".mov" => "video/quicktime",
+        ".mp3" => "audio/mpeg",
+        ".m4a" => "audio/mp4",
+        ".pdf" => "application/pdf",
+        ".txt" => "text/plain",
+        ".zip" => "application/zip",
+        ".apk" => "application/vnd.android.package-archive",
+        _ => null,
+    };
+
+    /// <summary>"3.4 MB"</summary>
+    public static string SizeText(long bytes) => bytes switch
+    {
+        < 1 << 20 => $"{Math.Max(1, bytes >> 10)} KB",
+        < 1 << 30 => $"{bytes / (double)(1 << 20):0.#} MB",
+        _ => $"{bytes / (double)(1 << 30):0.##} GB",
+    };
+
+    /// <summary>A file's name while it arrives.</summary>
+    public static string TempName() => $"{TempStart}{Guid.NewGuid():N}.part";
+
+    /// <summary>Told apart from a browser's download, which the island tells in its own way.</summary>
+    public static bool IsTempName(string name) => name.StartsWith(TempStart, StringComparison.Ordinal);
+
+    const string TempStart = ".islandx-";
+
     /// <summary>"photo.jpg", else "photo (2).jpg", and so on: never over a file that is there.</summary>
     public static string FreePath(string folder, string name)
     {
@@ -135,7 +172,7 @@ public sealed class FileInbox(string folder) : IDisposable
                 try
                 {
                     Directory.CreateDirectory(folder);
-                    string temp = Path.Combine(folder, $".{Guid.NewGuid():N}.part");
+                    string temp = Path.Combine(folder, PhoneFiles.TempName());
                     var file = new FileStream(temp, new FileStreamOptions
                     {
                         Mode = FileMode.CreateNew,

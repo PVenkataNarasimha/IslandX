@@ -148,6 +148,13 @@ public class SearchTests
     }
 
     [Fact]
+    public void WhatTheAppCanDoIsFound()
+    {
+        var pair = Find("pair")[0];
+        Assert.Equal((SearchKind.Action, "Pair a phone", "phone.pair"), (pair.Kind, pair.Title, pair.Value));
+    }
+
+    [Fact]
     public void WhatWasChosenBeforeComesFirst()
     {
         var history = new SearchHistory();

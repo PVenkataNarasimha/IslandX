@@ -1,12 +1,12 @@
 # IslandX for Android
 
-The island on the phone, linked with IslandX on the PC (Ubuntu and macOS for now). What you copy on the PC is on the
+The island on the phone, linked with IslandX on the PC (Windows, Ubuntu and macOS). What you copy on the PC is on the
 phone's clipboard at once; what you copy on the phone goes to the PC with one tap on the island.
 
 ## Use
 
-1. On the PC: IslandX Settings > Phone > **Pair a phone** (this also turns the link on). Or run
-   `islandx phone.pair`.
+1. On the PC: IslandX Settings > Phone > **Pair a phone** (this also turns the link on). Or type *pair* in the
+   dashboard's Search, or run `islandx phone.pair` on Ubuntu.
 2. On the phone: open IslandX, allow it over other apps (and its notification), and pick the PC in the list.
    If the list stays empty, type the address that the PC's Settings > Phone shows (`192.168.1.20:47811`).
 3. Both screens show a six-digit code. Pair on both only if the codes match: a different code means another
@@ -33,9 +33,11 @@ Then:
   AES-256-GCM, the frames numbered, so frames can't be read, changed, replayed or reordered.
 - The same code is in C# (`IslandX.Core/PhoneLink.cs`, `PhoneLinkServer.cs`) and Kotlin (`Link.kt`, `PcLink.kt`).
   Both test suites check the same fixed values, which were also checked against a separate HKDF and AES-GCM.
-- The PC keeps paired phones' keys in `~/.local/share/IslandX/phones.json` (a Mac in
-  `~/Library/Application Support/IslandX`), readable by the user only. The phone keeps the PC's in its private
-  storage, out of backups and phone-to-phone transfers.
+- The PC keeps paired phones' keys in `phones.json`, readable by the user only: in `%LOCALAPPDATA%\IslandX` on
+  Windows, `~/.local/share/IslandX` on Ubuntu and `~/Library/Application Support/IslandX` on a Mac. The phone keeps the
+  PC's in its private storage, out of backups and phone-to-phone transfers.
+- Windows' firewall: the installed IslandX brings a rule that lets phones in on that port (see
+  [Known limitations](../README.md#known-limitations)).
 
 ## Install
 

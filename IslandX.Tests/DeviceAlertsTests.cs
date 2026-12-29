@@ -98,6 +98,7 @@ public class DeviceAlertsTests
     [InlineData("notes.txt", "notes2.txt", false)] // The user renaming a file.
     [InlineData("a.crdownload", "b.crdownload", false)] // Still downloading.
     [InlineData("x.part", "desktop.ini", false)]
+    [InlineData(".islandx-0f8fad5bd9cb469fa165708677289502.part", "photo.jpg", false)] // From the phone: the island tells that itself.
     public void Download_FinishedOnlyWhenATemporaryNameBecomesTheFile(string oldName, string newName, bool finished) =>
         Assert.Equal(finished, Downloads.Finished(oldName, newName));
 

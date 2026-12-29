@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Text.Json;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using IslandX.Core;
@@ -215,24 +214,13 @@ partial class IslandWindow
         Say(Icons.Phone, $"{app} · {ClipboardHistory.Preview(text, 70)}", seconds: 4);
     }
 
-    int? _phoneBattery;
+    readonly PhoneBattery _phoneBattery = new();
 
-    /// <summary>Said once on the way down at 20% and 10%, and once full.</summary>
     void OnPhoneBattery(int level, bool charging)
     {
-        int? before = _phoneBattery;
-        _phoneBattery = level;
-        if (before is not int was)
+        if (_phoneBattery.Report(level, charging) is { } news)
         {
-            return;
-        }
-        if (!charging && ((was > 20 && level <= 20) || (was > 10 && level <= 10)))
-        {
-            Say(Icons.Battery, $"Phone battery low · {level}%", seconds: 5);
-        }
-        else if (charging && was < 100 && level == 100)
-        {
-            Say(Icons.Battery, "Phone charged · 100%", seconds: 4);
+            Say(Icons.Battery, $"{news} · {level}%", seconds: 5);
         }
     }
 
@@ -252,19 +240,7 @@ partial class IslandWindow
     {
         try
         {
-            Directory.CreateDirectory(SettingsStore.DefaultDirectory);
-            string temp = PhonesPath + ".tmp";
-            File.Delete(temp);
-            using (var file = new FileStream(temp, new FileStreamOptions
-            {
-                Mode = FileMode.CreateNew,
-                Access = FileAccess.Write,
-                UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
-            }))
-            {
-                JsonSerializer.Serialize(file, _phones, IslandJson.Options);
-            }
-            File.Move(temp, PhonesPath, overwrite: true);
+            IslandJson.WriteFile(PhonesPath, _phones, onlyUser: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

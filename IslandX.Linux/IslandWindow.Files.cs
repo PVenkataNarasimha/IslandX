@@ -17,7 +17,7 @@ partial class IslandWindow
     /// <summary>Downloads, as xdg-user-dir says, when the link starts.</summary>
     async Task FileLinkAsync(PhoneLinkServer link)
     {
-        link.FileStarted += (name, size) => Say(Icons.Phone, $"Receiving {name} · {Size(size)}", seconds: 4);
+        link.FileStarted += (name, size) => Say(Icons.Phone, $"Receiving {name} · {PhoneFiles.SizeText(size)}", seconds: 4);
         link.FileArrived += a => Say(Icons.Phone, a.Path is { } path ? $"From phone · {a.Name} · Open" : $"{a.Name} didn't arrive: {a.Problem}",
             seconds: 6, click: a.Path is { } p ? () => Command.OpenDefault(p) : null);
         link.FileRefused += (name, why) => Say(Icons.Warning, $"{name} didn't go: {why}", seconds: 6);
@@ -82,7 +82,7 @@ partial class IslandWindow
             });
             try
             {
-                if (!await link.SendFileAsync(files[i], MimeOf(files[i]), progress))
+                if (!await link.SendFileAsync(files[i], PhoneFiles.MimeOf(files[i]), progress))
                 {
                     Say(Icons.Phone, $"{name} didn't go: the phone went", seconds: 4);
                     return;
@@ -131,34 +131,6 @@ partial class IslandWindow
             Console.Error.WriteLine($"IslandX: Files' Send to phone not made ({e.Message}).");
         }
     }
-
-    /// <summary>Photos and videos go where the phone's gallery finds them; the rest to its Downloads.</summary>
-    static string? MimeOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
-    {
-        ".jpg" or ".jpeg" => "image/jpeg",
-        ".png" => "image/png",
-        ".gif" => "image/gif",
-        ".webp" => "image/webp",
-        ".heic" => "image/heic",
-        ".mp4" => "video/mp4",
-        ".mkv" => "video/x-matroska",
-        ".webm" => "video/webm",
-        ".mov" => "video/quicktime",
-        ".mp3" => "audio/mpeg",
-        ".m4a" => "audio/mp4",
-        ".pdf" => "application/pdf",
-        ".txt" => "text/plain",
-        ".zip" => "application/zip",
-        ".apk" => "application/vnd.android.package-archive",
-        _ => null,
-    };
-
-    static string Size(long bytes) => bytes switch
-    {
-        < 1 << 20 => $"{Math.Max(1, bytes >> 10)} KB",
-        < 1 << 30 => $"{bytes / (double)(1 << 20):0.#} MB",
-        _ => $"{bytes / (double)(1 << 30):0.##} GB",
-    };
 
     /// <summary>Progress reported on the UI thread at once, in order.</summary>
     sealed class InOrder(Action<double> report) : IProgress<double>

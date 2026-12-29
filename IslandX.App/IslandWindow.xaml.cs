@@ -71,6 +71,7 @@ public partial class IslandWindow : Window
         InitDashboard();
         InitControls();
         InitCalendar();
+        InitPhoneLink();
 
         _hoverTimer.Tick += (_, _) =>
         {
@@ -202,6 +203,7 @@ public partial class IslandWindow : Window
         ApplyCalendar();
         ApplyWellbeing();
         ApplyControls();
+        ApplyPhoneLink();
         UpdateClock(); // The clock format may have changed.
     }
 
@@ -306,13 +308,14 @@ public partial class IslandWindow : Window
         }
         if (!_isExpanded || !_pinned)
         {
-            if (OpenFileOnClick() || MuteCallOnClick())
+            if (OpenFileOnClick() || OpenPhoneLinkOnClick() || MuteCallOnClick())
             {
                 return;
             }
             var meeting = CountdownShown; // Read before opening: opening pauses the activity.
             bool summary = SummaryOnIsland;
             string? reminder = ReminderOnIsland;
+            bool phoneClip = KindOnIsland == PhoneClipKind;
             Expand(pinned: true, dashboard: true); // Opens it, or turns a hover preview into the dashboard.
             if (meeting is not null)
             {
@@ -325,6 +328,10 @@ public partial class IslandWindow : Window
             else if (summary)
             {
                 View.Dashboard.ShowPage(DashPage.ScreenTime); // The summary's breakdown: apps, hours and the week.
+            }
+            else if (phoneClip && _s.ClipboardHistoryEnabled)
+            {
+                View.Dashboard.ShowPage(DashPage.Clipboard); // The whole text, on top.
             }
         }
         else
@@ -968,6 +975,7 @@ public partial class IslandWindow : Window
         _wheelVolume?.Dispose();
         StopAlerts();
         StopWellbeing();
+        StopPhoneLink();
         StopAnimation();
         foreach (var timer in new[] { _hoverTimer, _collapseTimer, _clockTimer, _idleTimer, _fullscreenRecheck, _fullscreenPoll, _layoutTimer })
         {

@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -20,11 +22,21 @@ public static class IslandJson
         JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, Options), Options)!;
 
     /// <summary>Writes atomically: a crash mid-write never leaves a half-written file.</summary>
-    public static void WriteFile<T>(string path, T value)
+    /// <param name="onlyUser">For keys: no other user of the computer can read the file, at any moment.</param>
+    public static void WriteFile<T>(string path, T value, bool onlyUser = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(value, Options));
+        if (onlyUser)
+        {
+            File.Delete(temp); // One left by a crash would keep its own permissions.
+            using var file = CreateForUser(temp);
+            JsonSerializer.Serialize(file, value, Options);
+        }
+        else
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(value, Options));
+        }
         // A virus scanner or indexer can briefly hold the target open (Windows then says "access denied"); wait it out.
         for (int attempt = 1; ; attempt++)
         {
@@ -38,6 +50,25 @@ public static class IslandJson
                 Thread.Sleep(50 * attempt);
             }
         }
+    }
+
+    /// <summary>A new file that only the user can open, from the start; it keeps that when it is moved.</summary>
+    static FileStream CreateForUser(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return new(path, new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+            });
+        }
+        using var user = WindowsIdentity.GetCurrent();
+        var access = new FileSecurity();
+        access.SetAccessRuleProtection(isProtected: true, preserveInheritance: false); // Not what its folder allows others.
+        access.AddAccessRule(new(user.User!, FileSystemRights.FullControl, AccessControlType.Allow));
+        return new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write, FileShare.None, 4096, FileOptions.None, access);
     }
 }
 

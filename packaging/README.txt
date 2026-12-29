@@ -7,6 +7,10 @@ Install.cmd asks once for administrator permission: IslandX is signed with its
 own certificate (IslandX.cer), and Windows installs a package only when its
 certificate is trusted. Everything else installs for your user only.
 
+The package also brings one firewall rule: it lets IslandX on your phone connect
+(port 47811). IslandX listens there only while you have the phone link on
+(Settings > Phone; it is off at first).
+
 After this one installation, IslandX updates itself from its GitHub Releases
 (Settings > Updates): no need to download or reinstall it again.
 

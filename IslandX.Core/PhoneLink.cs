@@ -220,6 +220,23 @@ public static partial class OneTimeCode
     }
 }
 
+/// <summary>What is worth telling about the phone's battery: once on the way down at 20% and at 10%, and once full.</summary>
+public sealed class PhoneBattery
+{
+    int? _level;
+
+    /// <summary>The phone reported its battery. Null when there is nothing to tell; the first report is the starting point.</summary>
+    public string? Report(int level, bool charging)
+    {
+        int? before = _level;
+        _level = level;
+        return before is not int was ? null
+            : !charging && ((was > 20 && level <= 20) || (was > 10 && level <= 10)) ? "Phone battery low"
+            : charging && was < 100 && level == 100 ? "Phone charged"
+            : null;
+    }
+}
+
 /// <summary>
 /// One direction of a connection: AES-256-GCM with the frame's number as its nonce, so a frame can't be
 /// replayed, dropped or put in another place without the other side noticing.

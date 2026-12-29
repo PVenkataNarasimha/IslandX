@@ -14,7 +14,7 @@ namespace IslandX.App;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    static readonly string[] PageNames = ["PageGeneral", "PageShortcuts", "PageAppearance", "PageFeatures", "PageUpdates", "PageDiagnostics", "PageAbout"];
+    static readonly string[] PageNames = ["PageGeneral", "PageShortcuts", "PageAppearance", "PageFeatures", "PagePhone", "PageUpdates", "PageDiagnostics", "PageAbout"];
 
     // Pages that change how the island looks show the live preview above them.
     static readonly HashSet<string> PreviewPages = ["PageAppearance"];
@@ -57,6 +57,7 @@ public partial class SettingsWindow : Window
         InitDiagnostics(island);
         InitResources();
         InitUpdates(updates);
+        InitPhone(island);
         RenderShortcutList();
         RenderActionShortcuts();
         vm.Changed += _ => RenderShortcutConflicts(); // Any shortcut box, the three main ones included.

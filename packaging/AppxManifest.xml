@@ -4,9 +4,10 @@
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
          xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
          xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-         IgnorableNamespaces="uap uap3 desktop desktop6 rescap">
+         IgnorableNamespaces="uap uap3 desktop desktop2 desktop6 rescap">
   <Identity Name="IslandX" Publisher="$publisher$" Version="$version$" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>IslandX</DisplayName>
@@ -40,6 +41,16 @@
       </Extensions>
     </Application>
   </Applications>
+  <Extensions>
+    <!-- Lets IslandX on the phone connect (Settings > Phone): Windows adds this firewall rule with the package and takes
+         it away with it, and asks the user nothing. Only this port, and only IslandX: it listens there while the link is
+         on, and answers paired phones only. Every kind of network: Windows 11 makes new Wi-Fi networks "public". -->
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="IslandX.exe">
+        <desktop2:Rule Direction="in" IPProtocol="TCP" LocalPortMin="47811" LocalPortMax="47811" Profile="all" />
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
   <Capabilities>
     <uap:Capability Name="appointments" />
     <uap3:Capability Name="userNotificationListener" />
