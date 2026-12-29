@@ -42,7 +42,7 @@ sealed class WeatherPage : UserControl
             }
         };
         _message = ui.Label(12, ui.Secondary);
-        _message.TextWrapping = TextWrapping.Wrap;
+        _message.TextWrapping = TextWrapping.WrapWithOverflow;
         _message.TextAlignment = TextAlignment.Center;
         _message.MaxWidth = 380;
         var title = ui.Label(20, ui.Text, FontWeight.SemiBold);

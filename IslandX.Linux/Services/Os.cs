@@ -26,6 +26,9 @@ static partial class Os
     /// <summary>An app may see other apps' notifications.</summary>
     public static bool ReadsNotifications => true;
 
+    /// <summary>Files, the file manager, runs the user's scripts from its menu.</summary>
+    public static bool HasFilesScripts => true;
+
     /// <summary>The system tells when the brightness changes or a Bluetooth device comes and goes.</summary>
     public static bool TellsDevices => true;
 

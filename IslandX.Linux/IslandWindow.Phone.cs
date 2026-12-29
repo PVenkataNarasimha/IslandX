@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -62,6 +63,8 @@ partial class IslandWindow
         link.PairRequested += OnPairRequested;
         link.PairEnded += OnPairEnded;
         link.ClipReceived += OnPhoneClip;
+        link.NoticeReceived += OnPhoneNotice;
+        link.BatteryChanged += OnPhoneBattery;
         link.PhoneChanged += name =>
         {
             if (name is not null)
@@ -80,6 +83,7 @@ partial class IslandWindow
             return;
         }
         _link = link;
+        _ = FileLinkAsync(link);
         _announcer = new Announcer();
         _ = PublishAsync(_announcer, link.Port);
         _pairingEnds.Tick += (_, _) => EndPairing();
@@ -180,8 +184,56 @@ partial class IslandWindow
         }
         _fromPhone = text;
         await clipboard.SetTextAsync(text);
+        // A link shared from the phone opens here with a click: the page read on the phone, on the big screen.
+        if (Uri.TryCreate(text.Trim(), UriKind.Absolute, out var link) && link.Scheme is "http" or "https")
+        {
+            Say(Icons.Phone, $"Link from {phone} · Open", seconds: 8, click: () => Command.OpenDefault(link.AbsoluteUri));
+            return;
+        }
         Say(Icons.Phone, $"From {phone} · {ClipboardHistory.Preview(text, 60)}", seconds: 4,
             click: _s.ClipboardHistoryEnabled ? () => OpenPage(DashPage.Clipboard) : null);
+    }
+
+    /// <summary>
+    /// A notification on the phone. A one-time code in it is copied here at once, ready to paste, also in quiet
+    /// mode: the user is waiting for it.
+    /// </summary>
+    async void OnPhoneNotice(string app, string text)
+    {
+        if (OneTimeCode.Find(text) is { } code && Clipboard is { } clipboard)
+        {
+            _fromPhone = code;
+            _secret = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(code)); // Not kept in the clipboard history.
+            await clipboard.SetTextAsync(code);
+            Say(Icons.Phone, $"Code {code} from {app} · Copied", seconds: 8);
+            return;
+        }
+        if (IsQuietNow || NotificationHistory.IsMuted(_s.NotificationMutedApps, app))
+        {
+            return;
+        }
+        Say(Icons.Phone, $"{app} · {ClipboardHistory.Preview(text, 70)}", seconds: 4);
+    }
+
+    int? _phoneBattery;
+
+    /// <summary>Said once on the way down at 20% and 10%, and once full.</summary>
+    void OnPhoneBattery(int level, bool charging)
+    {
+        int? before = _phoneBattery;
+        _phoneBattery = level;
+        if (before is not int was)
+        {
+            return;
+        }
+        if (!charging && ((was > 20 && level <= 20) || (was > 10 && level <= 10)))
+        {
+            Say(Icons.Battery, $"Phone battery low · {level}%", seconds: 5);
+        }
+        else if (charging && was < 100 && level == 100)
+        {
+            Say(Icons.Battery, "Phone charged · 100%", seconds: 4);
+        }
     }
 
     /// <summary>A copy on the PC: to the phone, unless it is what the phone just sent.</summary>

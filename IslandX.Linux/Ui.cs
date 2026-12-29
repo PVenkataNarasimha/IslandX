@@ -76,7 +76,7 @@ sealed class Ui(IslandTheme theme)
     {
         var label = Label(14, Secondary);
         label.Text = text;
-        label.TextWrapping = TextWrapping.Wrap;
+        label.TextWrapping = TextWrapping.WrapWithOverflow;
         label.TextAlignment = TextAlignment.Center;
         label.MaxWidth = 460;
         var on = TextButton(button, click, filled: true);

@@ -16,8 +16,8 @@ sealed class WelcomeWindow : Window
 {
     readonly IReadOnlyList<WelcomeCard> _cards;
     readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 18) };
-    readonly TextBlock _title = new() { FontSize = 24, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    readonly TextBlock _text = new() { FontSize = 14, LineHeight = 21, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), MinHeight = 84 };
+    readonly TextBlock _title = new() { FontSize = 24, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.WrapWithOverflow };
+    readonly TextBlock _text = new() { FontSize = 14, LineHeight = 21, Opacity = 0.75, TextWrapping = TextWrapping.WrapWithOverflow, Margin = new Thickness(0, 10, 0, 0), MinHeight = 84 };
     readonly Button _skip = new() { Content = "Skip" };
     readonly Button _back = new() { Content = "Back", MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
     readonly Button _next = new() { MinWidth = 110, HorizontalContentAlignment = HorizontalAlignment.Center, IsDefault = true, Classes = { "accent" } };

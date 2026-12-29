@@ -16,6 +16,18 @@ static class Program
         using var mutex = new Mutex(true, "IslandX.Linux", out bool isFirst);
         // "islandx mic.mute" and so on: what the keyboard shortcuts run. Without one, opening IslandX again opens the island.
         string action = args.FirstOrDefault("open");
+        // "islandx send [files]": to the paired phone, through the running IslandX.
+        if (action == "send")
+        {
+            var files = args.Skip(1).Select(Path.GetFullPath).ToList();
+            // Straight to the pipe, not by the mutex: Files may run this from another session.
+            if (files.Count > 0 && Remote.Send("send\n" + string.Join('\n', files)))
+            {
+                return 0;
+            }
+            Console.Error.WriteLine(files.Count == 0 ? "Which files? islandx send [files]" : "IslandX isn't running.");
+            return 1;
+        }
         if (IslandActions.All.All(a => a.Id != action))
         {
             Console.Error.WriteLine($"IslandX doesn't know \"{action}\". It knows: {string.Join(", ", IslandActions.All.Select(a => a.Id))}");

@@ -48,15 +48,15 @@ sealed class PairWindow : Window
             Spacing = 14,
             Children =
             {
-                new TextBlock { Text = $"Pair with {request.PhoneName}?", FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = "The phone shows a code too. Pair only if it is this one:", TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = $"Pair with {request.PhoneName}?", FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.WrapWithOverflow },
+                new TextBlock { Text = "The phone shows a code too. Pair only if it is this one:", TextWrapping = TextWrapping.WrapWithOverflow },
                 code,
                 new TextBlock
                 {
                     Text = "A different code means another device may be listening in: then don't pair.",
                     FontSize = 12,
                     Opacity = 0.6,
-                    TextWrapping = TextWrapping.Wrap,
+                    TextWrapping = TextWrapping.WrapWithOverflow,
                 },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { no, pair } },
             },

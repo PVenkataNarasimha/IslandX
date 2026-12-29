@@ -26,6 +26,9 @@ static partial class Os
     /// <summary>macOS lets no app see another one's notifications.</summary>
     public static bool ReadsNotifications => false;
 
+    /// <summary>Finder has no menu that IslandX could add to.</summary>
+    public static bool HasFilesScripts => false;
+
     /// <summary>macOS shows its own message for the brightness; devices are read when the Controls page opens.</summary>
     public static bool TellsDevices => false;
 

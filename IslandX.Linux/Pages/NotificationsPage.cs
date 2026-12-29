@@ -86,7 +86,7 @@ sealed class NotificationsPage : UserControl
         {
             var body = _ui.Label(12, _ui.Secondary);
             body.Text = ClipboardHistory.Preview(n.Body, 300);
-            body.TextWrapping = TextWrapping.Wrap;
+            body.TextWrapping = TextWrapping.WrapWithOverflow;
             body.MaxLines = 2;
             text.Children.Add(body);
         }

@@ -229,4 +229,148 @@ public sealed class PhoneLinkTests
             Assert.False(server.SendClip("secret"));
         }
     }
+
+    [Fact]
+    public async Task Server_CarriesFilesBothWays_AndDropsOneThatChangedOnTheWay()
+    {
+        byte[] paired = Run(9, 32);
+        string inbox = Directory.CreateTempSubdirectory("islandx-inbox").FullName;
+        try
+        {
+            using var server = new PhoneLinkServer("pc-1", "Test PC", id => id == "phone-1" ? paired : null) { Inbox = inbox };
+            var arrived = new TaskCompletionSource<FileArrival>();
+            server.FileArrived += a => arrived.TrySetResult(a);
+            var connected = new TaskCompletionSource<string?>();
+            server.PhoneChanged += name => connected.TrySetResult(name);
+            server.Start(0);
+            using var phone = new TestPhone(server.Port);
+            await Within(phone.ConnectAsync("phone-1", paired));
+            await Within(connected.Task);
+
+            // From the phone: more than one part, under a name with a folder in it.
+            byte[] photo = [.. Enumerable.Range(0, PhoneFiles.PartSize * 2 + 100).Select(i => (byte)i)];
+            await foreach (var m in PhoneFiles.Messages(new MemoryStream(photo), "f1", "../photo.jpg", "image/jpeg"))
+            {
+                await phone.SendSealedAsync(m);
+            }
+            var arrival = await Within(arrived.Task);
+            Assert.Equal(Path.Combine(inbox, "photo.jpg"), arrival.Path);
+            Assert.Equal(photo, await File.ReadAllBytesAsync(arrival.Path!));
+
+            // A part changed on the way: nothing is kept, and the phone hears so.
+            arrived = new TaskCompletionSource<FileArrival>();
+            var messages = new List<LinkMessage>();
+            await foreach (var m in PhoneFiles.Messages(new MemoryStream(photo), "f2", "photo.jpg", null))
+            {
+                messages.Add(m);
+            }
+            messages[1] = messages[1] with { Data = [.. messages[1].Data!.Reverse()] };
+            foreach (var m in messages)
+            {
+                await phone.SendSealedAsync(m);
+            }
+            Assert.Null((await Within(arrived.Task)).Path);
+            Assert.Equal("file-stop", (await Within(phone.ReadSealedAsync()))?.Type);
+            Assert.Equal(["photo.jpg"], Directory.GetFiles(inbox).Select(Path.GetFileName));
+
+            // To the phone.
+            string video = Path.Combine(inbox, "video.mp4");
+            await File.WriteAllBytesAsync(video, photo[..1000]);
+            Assert.True(await Within(server.SendFileAsync(video, "video/mp4")));
+            var file = await Within(phone.ReadSealedAsync());
+            Assert.Equal(("file", "video.mp4", 1000L, "video/mp4"), (file?.Type, file?.Name, file?.Size, file?.Mime));
+            Assert.Equal(photo[..1000], (await Within(phone.ReadSealedAsync()))?.Data);
+            Assert.Equal("file-end", (await Within(phone.ReadSealedAsync()))?.Type);
+        }
+        finally
+        {
+            Directory.Delete(inbox, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Server_StopsSending_WhenThePhoneRefuses_AndTellsALateRefusal()
+    {
+        byte[] paired = Run(9, 32);
+        string path = Path.GetTempFileName();
+        try
+        {
+            using var server = new PhoneLinkServer("pc-1", "Test PC", id => paired);
+            var connected = new TaskCompletionSource<string?>();
+            server.PhoneChanged += name => connected.TrySetResult(name);
+            var refused = new TaskCompletionSource<(string Name, string Why)>();
+            server.FileRefused += (name, why) => refused.TrySetResult((name, why));
+            server.Start(0);
+            using var phone = new TestPhone(server.Port);
+            await Within(phone.ConnectAsync("phone-1", paired));
+            await Within(connected.Task);
+
+            // Too much for the connection's buffers, so the refusal comes while it is being sent.
+            const int Parts = 400;
+            await File.WriteAllBytesAsync(path, new byte[PhoneFiles.PartSize * Parts]);
+            var sending = server.SendFileAsync(path, null);
+            var file = await Within(phone.ReadSealedAsync());
+            await phone.SendSealedAsync(new LinkMessage { Type = "file-stop", Id = file!.Id, Text = "no room" });
+            await phone.SendSealedAsync(new LinkMessage { Type = "ping" });
+            int came = 0;
+            while (await Within(phone.ReadSealedAsync()) is { Type: "file-part" })
+            {
+                came++; // Until the pong: by then the server has read the refusal.
+            }
+            Assert.Equal("no room", (await Assert.ThrowsAsync<IOException>(() => Within(sending))).Message);
+            Assert.True(came < Parts, "All of it was sent.");
+
+            // The next one is small: all of it went before the phone answers.
+            await File.WriteAllBytesAsync(path, new byte[10]);
+            Assert.True(await Within(server.SendFileAsync(path, null)));
+            LinkMessage? next;
+            do
+            {
+                next = await Within(phone.ReadSealedAsync());
+            }
+            while (next is { Type: not "file" });
+            await phone.SendSealedAsync(new LinkMessage { Type = "file-stop", Id = next!.Id, Text = "no room" });
+            Assert.Equal((Path.GetFileName(path), "no room"), await Within(refused.Task));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void SafeName_FitsAFileSystem_InAnyScript()
+    {
+        Assert.Equal(new string('క', 78) + ".jpg", PhoneFiles.SafeName(new string('క', 150) + ".jpg"));
+        Assert.Equal(new string('a', 116) + ".jpg", PhoneFiles.SafeName(new string('a', 150) + ".jpg"));
+    }
+
+    [Theory]
+    [InlineData("photo.jpg", "photo.jpg")]
+    [InlineData("../../etc/passwd", "passwd")]
+    [InlineData("C:\\Users\\a\\b.pdf", "b.pdf")]
+    [InlineData(".bashrc", "bashrc")]
+    [InlineData("a:b?.txt", "a_b_.txt")]
+    [InlineData("", "file")]
+    [InlineData(null, "file")]
+    public void SafeName_KeepsOnlyAName(string? name, string expected) => Assert.Equal(expected, PhoneFiles.SafeName(name));
+
+    [Theory]
+    [InlineData("482913 is your OTP for login. Do not share it.", "482913")]
+    [InlineData("Your verification code is 123-456", "123456")]
+    [InlineData("Use code 7781 to sign in", "7781")]
+    [InlineData("G-552901 is your Google verification code.", "552901")]
+    [InlineData("Your OTP is 482913.", "482913")]
+    [InlineData("Your code:482913, valid for 10 minutes", "482913")]
+    [InlineData("OTP for INR 2500 at Amazon is 482913", "482913")]
+    [InlineData("OTP for Rs.2500.00 on card XX1234 is 482913", "482913")]
+    [InlineData("482913 is the OTP for your card ending 1234", "482913")]
+    [InlineData("OTP for the account ending with 1234: 482913.", "482913")]
+    [InlineData("Login on 12/04/2026 at 15:30", null)]
+    [InlineData("Your login code was used to pay Rs. 2500", null)]
+    [InlineData("Paid ₹2500 to Ravi on 12/04", null)]
+    [InlineData("Meeting at 1530 tomorrow", null)]
+    [InlineData("Your OTP will arrive shortly", null)]
+    [InlineData(null, null)]
+    public void OneTimeCode_FindsTheCode_OnlyInAMessageAboutOne(string? text, string? code) => Assert.Equal(code, OneTimeCode.Find(text));
 }
