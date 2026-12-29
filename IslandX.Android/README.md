@@ -39,6 +39,14 @@ Then:
 - Windows' firewall: the installed IslandX brings a rule that lets phones in on that port (see
   [Known limitations](../README.md#known-limitations)).
 
+## Install
+
+Open `IslandX-<version>-android.apk` from the [latest release](../../../releases/latest) on the phone (Android 8 or
+later). Android asks you to allow installs from the browser or file manager you opened it with. For a new
+version, open its `.apk` the same way: the pairing and settings stay.
+
+A test build from a pull request is signed with another key, so uninstall it before you install a release.
+
 ## Build
 
 Needs the Android SDK (platform 35) and JDK 17:

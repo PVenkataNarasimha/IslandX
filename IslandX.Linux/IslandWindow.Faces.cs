@@ -174,6 +174,7 @@ partial class IslandWindow
         d.NotificationsView.AppMuted += app => ChangeSettings(s => s.NotificationMutedApps.Add(app));
         d.SearchView.Typed += text => _search?.Type(text);
         d.SearchView.Chosen += Run;
+        d.SearchView.Entered += () => _search?.Enter(Run);
         d.ClipboardView.Copied += CopyAgain;
         d.ClipboardView.PinToggled += item => ChangeClips(() => _ = item.Pinned ? _clips.Unpin(item) : _clips.Pin(item));
         d.ClipboardView.Removed += item => ChangeClips(() => _clips.Remove(item));

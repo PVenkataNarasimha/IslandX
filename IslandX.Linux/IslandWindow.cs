@@ -87,6 +87,7 @@ sealed partial class IslandWindow : Window
         _focus.SetMode(FocusMode.Pomodoro, FocusLength(FocusMode.Pomodoro));
 
         AddPointer();
+        AddFileDrop();
         _pill.ContextMenu = new ContextMenu { Items = { MenuItem("Open", OpenDashboard), MenuItem("Settings", OpenSettings), new Separator(), MenuItem("Quit IslandX", Close) } };
         // With the keyboard the arrows work in the menu, and a click elsewhere closes it.
         _pill.ContextMenu.Opened += (_, _) => _native.TakeKeyboard();
@@ -330,7 +331,7 @@ sealed partial class IslandWindow : Window
             _native.ToFront(_settingsWindow);
             return;
         }
-        _settingsWindow = new SettingsWindow(_s, ApplySettings, _updates, FlashMessage, EnableFrontApp, ClearScreenTime, StartPairing, ForgetPhone);
+        _settingsWindow = new SettingsWindow(_s, ApplySettings, _updates, FlashMessage, EnableFrontApp, ClearScreenTime, StartPairing, ForgetPhone, PickFilesForPhone);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         GiveBackAfter(_settingsWindow);
         _settingsWindow.ShowPhones(_phones.Phones, _link is null ? [] : Addresses());

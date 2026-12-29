@@ -35,7 +35,7 @@ sealed class ControlsPage : UserControl
             _name = ui.Label(12, ui.Text, FontWeight.Medium);
             _name.Text = name;
             // Four tiles in a row: a longer name ("Night Light") takes a second line rather than losing its end.
-            _name.TextWrapping = TextWrapping.Wrap;
+            _name.TextWrapping = TextWrapping.WrapWithOverflow;
             _name.TextAlignment = TextAlignment.Center;
             _name.MaxLines = 2;
             _state = ui.Label(11, ui.Text);
@@ -122,7 +122,7 @@ sealed class ControlsPage : UserControl
         };
         DockPanel.SetDock(header, Dock.Top);
         _note = ui.Label(12, ui.Secondary);
-        _note.TextWrapping = TextWrapping.Wrap;
+        _note.TextWrapping = TextWrapping.WrapWithOverflow;
         _note.MaxLines = 3;
         _note.Margin = new Thickness(4, 8, 4, 0);
         DockPanel.SetDock(_note, Dock.Bottom);
@@ -325,7 +325,7 @@ sealed class ControlsPage : UserControl
         {
             var text = _ui.Label(13, _ui.Secondary);
             text.Text = empty;
-            text.TextWrapping = TextWrapping.Wrap;
+            text.TextWrapping = TextWrapping.WrapWithOverflow;
             text.Margin = new Thickness(4, 6);
             _list.Children.Add(text);
         }

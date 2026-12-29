@@ -205,6 +205,11 @@ partial class IslandWindow
             }
             return;
         }
+        if (action.StartsWith(SendPrefix, StringComparison.Ordinal))
+        {
+            SendFilesToPhone(action[SendPrefix.Length..].Split('\n', StringSplitOptions.RemoveEmptyEntries));
+            return;
+        }
         switch (action)
         {
             case "open" when _face == Face.Dashboard: Show(Face.Compact); break;

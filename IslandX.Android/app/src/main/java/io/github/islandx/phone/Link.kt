@@ -193,6 +193,14 @@ data class Msg(
     val commit: String? = null,
     val text: String? = null,
     val colors: List<String>? = null,
+    /** A file's length in bytes, its type, a part of it, and the whole one's SHA-256 (see Files). */
+    val size: Long? = null,
+    val mime: String? = null,
+    val data: ByteArray? = null,
+    val hash: String? = null,
+    /** The phone's battery, 0 to 100, and whether it charges ("battery"). */
+    val level: Int? = null,
+    val charging: Boolean? = null,
 ) {
     fun encode(): ByteArray {
         val o = JSONObject().put("t", t)
@@ -203,6 +211,12 @@ data class Msg(
         commit?.let { o.put("commit", it) }
         text?.let { o.put("text", it) }
         colors?.let { o.put("colors", JSONArray(it)) }
+        size?.let { o.put("size", it) }
+        mime?.let { o.put("mime", it) }
+        data?.let { o.put("data", PcLink.base64(it)) }
+        hash?.let { o.put("hash", it) }
+        level?.let { o.put("level", it) }
+        charging?.let { o.put("charging", it) }
         return o.toString().toByteArray(Charsets.UTF_8)
     }
 
@@ -211,9 +225,19 @@ data class Msg(
         fun decode(bytes: ByteArray): Msg? = try {
             val o = JSONObject(String(bytes, Charsets.UTF_8))
             val colors = o.optJSONArray("colors")?.let { a -> List(a.length()) { a.optString(it) } }
-            o.text("t")?.let { Msg(it, o.text("id"), o.text("name"), o.text("key"), o.text("nonce"), o.text("commit"), o.text("text"), colors) }
+            o.text("t")?.let {
+                Msg(
+                    it, o.text("id"), o.text("name"), o.text("key"), o.text("nonce"), o.text("commit"), o.text("text"), colors,
+                    if (o.has("size") && !o.isNull("size")) o.getLong("size") else null, o.text("mime"),
+                    o.text("data")?.let { d -> PcLink.unbase64(d) }, o.text("hash"),
+                    if (o.has("level") && !o.isNull("level")) o.getInt("level") else null,
+                    if (o.has("charging") && !o.isNull("charging")) o.getBoolean("charging") else null,
+                )
+            }
         } catch (e: JSONException) {
             null
+        } catch (e: IllegalArgumentException) {
+            null // Not base64.
         }
 
         private fun JSONObject.text(name: String): String? = if (has(name) && !isNull(name)) optString(name).ifEmpty { null } else null

@@ -216,6 +216,115 @@ public class SearchTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public void TheUsersFoldersThemselvesAreFoundToo()
+    {
+        string root = Directory.CreateTempSubdirectory("islandx-find").FullName;
+        try
+        {
+            string downloads = Directory.CreateDirectory(Path.Combine(root, "Downloads")).FullName, file = Path.Combine(downloads, "downloads.txt");
+            File.WriteAllText(file, "");
+            // Given twice, once with a separator at its end, and inside another one.
+            Assert.Equal([downloads, file], FileFinder.Find([root, downloads + Path.DirectorySeparatorChar, downloads, ""], "downloads", 10, default));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+}
+
+/// <summary>Enter while the apps are still being read: Windows needs a second or more to list them.</summary>
+public sealed class SearchSessionTests : IDisposable
+{
+    static readonly SearchApp Notepad = new("Notepad", "notepad");
+
+    readonly TaskCompletionSource<IReadOnlyList<SearchApp>> _apps = new();
+    readonly TaskCompletionSource<SearchResult> _ran = new();
+    readonly string _folder = Directory.CreateTempSubdirectory("islandx-session").FullName;
+
+    SearchSession Open(string typed, params SearchApp[] known)
+    {
+        var session = new SearchSession(new(known, Shortcuts.All, [], []), () => _apps.Task.GetAwaiter().GetResult(), () => [_folder], new());
+        session.Start();
+        session.Type(typed);
+        return session;
+    }
+
+    Task<SearchResult> Ran => _ran.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+    public void Dispose()
+    {
+        _apps.TrySetResult([]);
+        Directory.Delete(_folder, recursive: true);
+    }
+
+    [Theory]
+    [InlineData("notepad", SearchKind.Web)] // What there is until then.
+    [InlineData("note", SearchKind.Action)]
+    public async Task EnterWaitsForTheApps(string typed, SearchKind before)
+    {
+        using var session = Open(typed);
+        IReadOnlyList<SearchResult> shown = [];
+        session.Found += found => shown = found;
+        session.Type(typed);
+        Assert.Equal(before, shown[0].Kind);
+        session.Enter(r => _ran.TrySetResult(r));
+        Assert.False(_ran.Task.IsCompleted);
+        _apps.SetResult([Notepad]);
+        Assert.Equal((SearchKind.App, "notepad"), ((await Ran).Kind, (await Ran).Value));
+    }
+
+    [Theory]
+    [InlineData("notepad", SearchKind.App)] // Known from the last time.
+    [InlineData("2+3", SearchKind.Answer)]
+    public void EnterWaitsForNothingThatComesLater(string typed, SearchKind expected)
+    {
+        using var session = Open(typed, Notepad);
+        SearchResult? ran = null;
+        session.Enter(r => ran = r);
+        Assert.Equal(expected, ran?.Kind);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ClosingOrAnotherLetterCallsItOff(bool close)
+    {
+        using var session = Open("notepad");
+        session.Enter(r => _ran.TrySetResult(r));
+        if (close)
+        {
+            session.Dispose();
+        }
+        else
+        {
+            session.Type("notepad+");
+        }
+        _apps.SetResult([Notepad]);
+        await Task.Delay(400);
+        Assert.False(_ran.Task.IsCompleted);
+    }
+
+    [Fact]
+    public async Task AFileComesBeforeTheWeb()
+    {
+        File.WriteAllText(Path.Combine(_folder, "annual report.txt"), "");
+        _apps.SetResult([Notepad]);
+        using var session = Open("annual");
+        session.Enter(r => _ran.TrySetResult(r));
+        Assert.Equal((SearchKind.File, "annual report.txt"), ((await Ran).Kind, (await Ran).Title));
+    }
+
+    [Fact]
+    public async Task WithoutAppsTheRestWorks()
+    {
+        _apps.SetException(new IOException("No Start menu."));
+        using var session = Open("notepad");
+        session.Enter(r => _ran.TrySetResult(r));
+        Assert.Equal(SearchKind.Web, (await Ran).Kind);
+    }
 }
 
 public class DesktopEntryTests

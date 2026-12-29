@@ -242,9 +242,9 @@ public partial class IslandWindow
             image.Freeze();
             thumbnail = image;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
+        catch (Exception)
         {
-            // Shown without the picture.
+            // Shown without it: a picture that can't be read, or isn't written to its end yet, is no reason to stop.
         }
         Dispatcher.BeginInvoke(() => ShowScreenshot(path, thumbnail));
     }
@@ -272,12 +272,12 @@ public partial class IslandWindow
 
     /// <summary>
     /// A click on the island while it shows a screenshot opens the picture (in Photos, or the user's viewer);
-    /// while it shows a download, its folder opens with the file selected (a click never runs a downloaded file).
+    /// while it shows a download or a file from the phone, its folder opens with the file selected (a click never runs a downloaded file).
     /// </summary>
     bool OpenFileOnClick()
     {
         string? kind = KindOnIsland;
-        string? path = kind switch { "screenshot" => _screenshotPath, "download" => _downloadPath, _ => null };
+        string? path = kind switch { "screenshot" => _screenshotPath, "download" => _downloadPath, PhoneArrivalKind => _phoneFile, _ => null };
         if (path is null || !File.Exists(path))
         {
             return false;
@@ -286,7 +286,7 @@ public partial class IslandWindow
         {
             NextActivity(); // Done with: it doesn't stay on the island behind the window it opened.
         }
-        if (kind == "download")
+        if (kind is "download" or PhoneArrivalKind)
         {
             Collapse(restoreFocus: false);
             try

@@ -13,11 +13,12 @@ namespace IslandX.Linux;
 /// </summary>
 sealed class PairWindow : Window
 {
-    readonly PairRequest _request;
+    /// <summary>What it asks about.</summary>
+    public PairRequest Request { get; }
 
     public PairWindow(PairRequest request, bool light)
     {
-        _request = request;
+        Request = request;
         Title = "Pair a phone";
         Width = 380;
         SizeToContent = SizeToContent.Height;
@@ -47,15 +48,15 @@ sealed class PairWindow : Window
             Spacing = 14,
             Children =
             {
-                new TextBlock { Text = $"Pair with {request.PhoneName}?", FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = "The phone shows a code too. Pair only if it is this one:", TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = $"Pair with {request.PhoneName}?", FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.WrapWithOverflow },
+                new TextBlock { Text = "The phone shows a code too. Pair only if it is this one:", TextWrapping = TextWrapping.WrapWithOverflow },
                 code,
                 new TextBlock
                 {
                     Text = "A different code means another device may be listening in: then don't pair.",
                     FontSize = 12,
                     Opacity = 0.6,
-                    TextWrapping = TextWrapping.Wrap,
+                    TextWrapping = TextWrapping.WrapWithOverflow,
                 },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { no, pair } },
             },
@@ -64,7 +65,7 @@ sealed class PairWindow : Window
 
     void Answer(bool yes)
     {
-        _request.Answer(yes);
+        Request.Answer(yes);
         Close();
     }
 }

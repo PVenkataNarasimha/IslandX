@@ -6,11 +6,12 @@ Standalone: no Windhawk or other modding tools. First versions for [Ubuntu](#ubu
 - **Island**: a floating pill at the top of the screen; hover or click to open it.
 - **Dashboard**: music, Control Center, calendar, notifications, focus timer, screen time,
   clipboard, notes, system monitor.
-- **Search**: open the dashboard and type. It finds your apps, files (by name, in Desktop, Documents, Downloads,
-  Pictures, Music and Videos), notes and copies, and runs IslandX's own actions. It also answers sums
+- **Search**: open the dashboard and type. It finds your apps, files and folders (by name: Desktop, Documents,
+  Downloads, Pictures, Music, Videos and what is in them), notes and copies, and runs IslandX's own actions. It also answers sums
   (`15% of 240`, `240 + 18%`) and conversions (`10 km in mi`), starts a timer (`timer 10`), sets a reminder
   (`remind 5pm call Ravi`) and writes a note (`note buy milk`). The arrows choose, Enter does it. It keeps no
-  index and nothing runs in the background: it looks when you type. The same on Windows, Ubuntu and macOS.
+  index of your files and nothing runs in the background: it looks when you type. (On Windows it keeps the
+  list of your apps, about 20 KB, so they open at once.) The same on Windows, Ubuntu and macOS.
 - **Motion**: dashboard pages slide in and the dock highlight glides to the next icon; a new song
   slides in, its picture cross-fades, and the bars, progress and glow take the picture's colour
   (Settings > Features > Music turns that off). Pick Calm, Smooth or Bouncy in Settings >
@@ -22,8 +23,12 @@ Standalone: no Windhawk or other modding tools. First versions for [Ubuntu](#ubu
   (1600 px at most) and compressed, and only the last 5 besides pinned ones.
 - **Phone**: opt-in (Settings > Phone). With [IslandX for Android](IslandX.Android/README.md) on the phone, what you
   copy on the PC is on the phone's clipboard at once, and what you copy on the phone comes to the PC with a tap on
-  the phone's island. You pair once on the same Wi-Fi by comparing a code on both screens. Texts only, encrypted, on
-  that network only; copies that a password manager marks as private stay on the PC, and nothing listens while it is off.
+  the phone's island. You pair once on the same Wi-Fi by comparing a code on both screens. Files go both
+  ways too: drop them on the island (or Settings > Phone > *Send files to the phone*), and what the phone shares lands
+  in Downloads. A link from the phone opens in your browser with a click, and if you allow it on the phone, its
+  notifications show on the island and a one-time code in one is copied at once (it stays out of clipboard histories).
+  Everything goes encrypted, on that network only; copies that a password manager marks as private stay on the PC, and
+  nothing listens while it is off.
 - **Control Center**: switches that act directly (Wi-Fi with a network list, Bluetooth,
   IslandX Focus, display mode and refresh rate, power mode: Best power efficiency,
   Balanced or Best performance), sliders for volume, microphone and brightness, and
@@ -63,7 +68,7 @@ app. Later versions install themselves (Settings > Updates).
 | Right-click the island or the tray icon | Menu: open/close, hide/show, Settings, Exit |
 | Scroll over the closed island | Volume up or down (turn it off in Settings > Appearance) |
 | Swipe sideways on the closed island, or Shift and scroll | Next or previous song while music plays |
-| Type in the dashboard | Search: apps, files, notes, copies, actions, sums, conversions, timers, reminders |
+| Type in the dashboard | Search: apps, files, folders, notes, copies, actions, sums, conversions, timers, reminders |
 | Ctrl+1 to Ctrl+9, ← and → in the dashboard | Go to a page of the dock, or the one next to it (the arrows go to text boxes, sliders and lists when they have the keyboard) |
 | Ctrl+Alt+I | Open or close (change it in Settings > Shortcuts) |
 | Ctrl+Alt+Shift+I | Hide or show (configurable) |
@@ -75,7 +80,8 @@ app. Later versions install themselves (Settings > Updates).
 | Click the island while it shows a download | Opens its folder with the file selected |
 | Click the island during a call | Mutes or unmutes the microphone |
 | Click the island during the daily or weekly summary | The Screen time page: apps, hours of the day and the week |
-| Click the island while it shows what the phone sent | The Clipboard page, with the whole text (when clipboard history is on) |
+| Click the island while it shows what the phone sent | A text: the Clipboard page, with all of it (when clipboard history is on). A link: opens it. A file: its folder, with the file selected |
+| Drop files on the island | Sends them to your phone, when it is linked |
 | Start IslandX again | Opens the Settings window of the running instance |
 
 The first start shows a short welcome tour; Settings > About shows it again. In Settings > Appearance the
@@ -83,8 +89,8 @@ theme can follow Windows' light and dark mode, with a theme of your choice for e
 
 Settings: `%LOCALAPPDATA%\IslandX\settings.json`, applied live when saved. Errors go to
 `islandx-app.log` in the same folder. Nothing leaves the PC except the weather (opt-in,
-Open-Meteo), update checks (GitHub) and, with a phone linked (opt-in), the texts you copy: those go to that phone
-only, over your own network. *Search the web* in Search opens your browser with what you typed.
+Open-Meteo), update checks (GitHub) and, with a phone linked (opt-in), the texts you copy and the files you send: those go to that
+phone only, over your own network. *Search the web* in Search opens your browser with what you typed.
 
 ## Ubuntu
 

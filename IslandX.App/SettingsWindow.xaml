@@ -674,7 +674,7 @@
                             <!-- Phone: the phone app sends people here, "Settings > Phone > Pair a phone". -->
                             <StackPanel x:Name="PagePhone" Style="{StaticResource Page}">
                                 <TextBlock Text="Phone" Style="{StaticResource PageTitle}" />
-                                <TextBlock Style="{StaticResource Subtitle}" Text="What you copy on this PC is on your phone at once; what you copy on the phone comes here with a tap." />
+                                <TextBlock Style="{StaticResource Subtitle}" Text="What you copy on this PC is on your phone at once; what you copy on the phone comes here with a tap. Files go both ways too." />
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
                                         <DockPanel Style="{StaticResource Feature}">
@@ -688,7 +688,11 @@
                                         <StackPanel Style="{StaticResource FeatureOptions}">
                                             <TextBlock x:Name="PhoneProblemText" Style="{StaticResource Note}" Margin="0,0,0,10" Foreground="{DynamicResource Ix.Warning}" />
                                             <StackPanel x:Name="PhoneList" />
-                                            <Button x:Name="PairPhoneButton" Content="Pair a phone" HorizontalAlignment="Left" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button x:Name="PairPhoneButton" Content="Pair a phone" Margin="0,0,8,0" />
+                                                <Button x:Name="SendFilesButton" Content="Send files to the phone" />
+                                            </StackPanel>
+                                            <TextBlock Style="{StaticResource Note}" Text="Or drop files on the island. What the phone sends lands in Downloads." />
                                             <TextBlock Style="{StaticResource Note}" Text="Install IslandX on the phone, open it and pick this PC; both screens show a code to compare." />
                                             <TextBlock x:Name="PhoneFirewallNote" Style="{StaticResource Note}"
                                                        Text="This copy of IslandX isn't installed, so Windows asks once whether it may use the network. Without a yes there, the phone can't connect." />
@@ -793,7 +797,7 @@
                                     <StackPanel>
                                         <TextBlock Text="Privacy" Style="{StaticResource CardTitle}" />
                                         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Ix.TextSecondary}" FontSize="13"
-                                                   Text="Everything stays on this PC: settings, notes and screen time are files in your local app data folder. IslandX only goes online to check for updates (GitHub) and, if you turn it on, for the weather (Open-Meteo). If you link your phone, what you copy goes to it, encrypted, over your own network. Music and notifications are only shown, never stored." />
+                                                   Text="Everything stays on this PC: settings, notes and screen time are files in your local app data folder. IslandX only goes online to check for updates (GitHub) and, if you turn it on, for the weather (Open-Meteo). If you link your phone, what you copy and the files you send go to it, encrypted, over your own network. Music and notifications are only shown, never stored." />
                                         <WrapPanel Margin="0,14,0,0">
                                             <Button x:Name="OpenFolderButton" Content="Open data folder" Margin="0,0,8,8" />
                                             <Button x:Name="ClearScreenTimeButton" Content="Delete screen time" Margin="0,0,8,8" />

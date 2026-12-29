@@ -24,7 +24,7 @@ sealed class SettingsWindow : Window
     readonly TextBlock _phoneAddress = Hint("");
     readonly Action<string> _forgetPhone;
     readonly UpdateWatcher _updates;
-    readonly TextBlock _updateStatus = new() { TextWrapping = TextWrapping.Wrap };
+    readonly TextBlock _updateStatus = new() { TextWrapping = TextWrapping.WrapWithOverflow };
     readonly StackPanel _updateButtons = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     bool _takingOver;
     IslandSettings _s;
@@ -36,7 +36,7 @@ sealed class SettingsWindow : Window
     /// <param name="pairPhone">Lets a phone pair for a few minutes.</param>
     /// <param name="forgetPhone">Forgets a paired phone, by its id.</param>
     public SettingsWindow(IslandSettings current, Action<IslandSettings> changed, UpdateWatcher updates, Action flash, Action setUpScreenTime, Action clearScreenTime,
-        Action pairPhone, Action<string> forgetPhone)
+        Action pairPhone, Action<string> forgetPhone, Action sendFiles)
     {
         _forgetPhone = forgetPhone;
         _s = IslandJson.Clone(current);
@@ -60,7 +60,7 @@ sealed class SettingsWindow : Window
         };
         ApplyVariant();
 
-        var note = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false, Foreground = Brushes.IndianRed };
+        var note = new TextBlock { TextWrapping = TextWrapping.WrapWithOverflow, IsVisible = false, Foreground = Brushes.IndianRed };
         var startup = new CheckBox { Content = "Start IslandX when I log in", IsChecked = Autostart.IsEnabled };
         startup.IsCheckedChanged += (_, _) =>
         {
@@ -175,6 +175,8 @@ sealed class SettingsWindow : Window
                     Heading("Phone"),
                     Shared("Link IslandX on my phone: what I copy goes both ways", s => s.PhoneLinkEnabled, v => _s.PhoneLinkEnabled = v),
                     Button("Pair a phone", pairPhone),
+                    Button("Send files to the phone", sendFiles),
+                    Hint($"Or drop files on the island{(Os.HasFilesScripts ? ", or pick Scripts > Send to phone on them in Files" : "")}. What the phone sends lands in Downloads."),
                     _phones,
                     Hint($"Install IslandX on the phone, open it and pick this {Os.Computer}; both screens show a code to compare. Copies go encrypted, on this network only. Off, nothing listens on the network."),
                     _phoneAddress,
@@ -338,7 +340,7 @@ sealed class SettingsWindow : Window
             _shortcuts.Children.Add(Hint("They need the GNOME desktop. On another one, add shortcuts in its own settings that run a command such as \"islandx open\"."));
             return;
         }
-        var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false, Foreground = Brushes.IndianRed };
+        var problem = new TextBlock { TextWrapping = TextWrapping.WrapWithOverflow, IsVisible = false, Foreground = Brushes.IndianRed };
         _shortcuts.Children.AddRange([Hint(DesktopShortcuts.Hint), problem]);
         foreach (var action in DesktopShortcuts.Actions)
         {
@@ -409,7 +411,7 @@ sealed class SettingsWindow : Window
         return control;
     }
 
-    static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap };
+    static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.WrapWithOverflow };
 
     void ApplyVariant() => RequestedThemeVariant = _s.Theme.IsLight() ? ThemeVariant.Light : ThemeVariant.Dark;
 

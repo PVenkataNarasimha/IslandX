@@ -227,6 +227,7 @@ public partial class IslandWindow
             return;
         }
         _dashboard = on;
+        View.DashboardOpen = on;
         if (on)
         {
             // Unread notifications (the dot on the closed island) open their page.

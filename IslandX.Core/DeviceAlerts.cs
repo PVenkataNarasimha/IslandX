@@ -75,7 +75,7 @@ public static class Downloads
 
     /// <summary>True when a rename from <paramref name="oldName"/> to <paramref name="newName"/> finishes a download.</summary>
     public static bool Finished(string oldName, string newName) =>
-        IsPartial(oldName) && !IsPartial(newName) && !newName.StartsWith('.') && !newName.EndsWith(".ini", StringComparison.OrdinalIgnoreCase);
+        IsPartial(oldName) && !PhoneFiles.IsTempName(oldName) && !IsPartial(newName) && !newName.StartsWith('.') && !newName.EndsWith(".ini", StringComparison.OrdinalIgnoreCase);
 
     static bool IsPartial(string name) => Partial.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase));
 }

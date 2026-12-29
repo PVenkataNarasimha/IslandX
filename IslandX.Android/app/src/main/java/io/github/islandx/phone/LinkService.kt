@@ -9,14 +9,19 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.BroadcastReceiver
+import android.os.BatteryManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -33,6 +38,12 @@ class LinkService : Service() {
     private lateinit var island: Island
     private val main = Handler(Looper.getMainLooper())
     private val sender = Executors.newSingleThreadScheduledExecutor()
+
+    /** Files go on their own thread: a long one would hold up the pings, and the PC would seem gone. */
+    private val files = Executors.newSingleThreadExecutor()
+
+    /** Files the PC said "file-stop" to while the phone was sending them. */
+    private val stopped = ConcurrentHashMap.newKeySet<String>()
     private val wake = LinkedBlockingQueue<Unit>()
     private var networks: ConnectivityManager.NetworkCallback? = null
 
@@ -44,12 +55,20 @@ class LinkService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /** The battery as the PC heard it last: sent again only when it changes. */
+    @Volatile private var battery: Pair<Int, Boolean>? = null
+    private var batteryWatch: BroadcastReceiver? = null
+
     override fun onCreate() {
         super.onCreate()
+        current = this
         store = Store(this)
         island = Island(this)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Link with the PC", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
+        )
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(FILES_CHANNEL, "Files from the PC", NotificationManager.IMPORTANCE_DEFAULT),
         )
     }
 
@@ -65,9 +84,16 @@ class LinkService : Service() {
         if (intent?.action == ACTION_SEND) {
             send(intent.getStringExtra(EXTRA_TEXT))
         }
+        if (intent?.action == ACTION_SEND_FILES) {
+            val clip = intent.clipData
+            sendFiles(if (clip == null) emptyList() else List(clip.itemCount) { clip.getItemAt(it).uri }.filterNotNull())
+        }
         if (!running) {
             running = true
             watchNetworks()
+            batteryWatch = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = sendBattery(intent)
+            }.also { registerReceiver(it, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
             thread(name = "IslandX link") { keepLinked() }
         }
         return START_STICKY
@@ -94,6 +120,8 @@ class LinkService : Service() {
                 store.port = port
                 c.colors?.let { store.colors = it }
                 connection = c
+                battery = null
+                onMain { sendBattery(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))) }
                 wait = 2_000L
                 tryLast = true
                 onMain {
@@ -103,13 +131,24 @@ class LinkService : Service() {
                     update("Linked with ${c.pcName}")
                 }
                 val pings = sender.scheduleWithFixedDelay({ quietly { c.send(Msg("ping")) } }, PcLink.PING_MS, PcLink.PING_MS, TimeUnit.MILLISECONDS)
+                val inbox = Files.Inbox(this)
                 try {
                     while (running) {
                         val message = c.read() ?: break
                         val text = message.text
-                        if (message.t == "clip" && !text.isNullOrEmpty()) onMain { fromPc(c.pcName, text) }
+                        when (message.t) {
+                            "clip" -> if (!text.isNullOrEmpty()) onMain { fromPc(c.pcName, text) }
+                            "file", "file-part", "file-end" -> inbox.take(message) { name, size ->
+                                onMain { island.say("From PC · $name · ${size(size)}", 4) }
+                            }?.let { arrived(c, message.id, it) }
+                            "file-stop" -> {
+                                message.id?.let { stopped.add(it) }
+                                inbox.take(message) { _, _ -> }?.let { arrived(c, null, it) }
+                            }
+                        }
                     }
                 } finally {
+                    inbox.close()
                     pings.cancel(false)
                     connection = null
                     c.close()
@@ -165,6 +204,81 @@ class LinkService : Service() {
         }
     }
 
+    /** A file from the PC arrived: a notification that opens it; or it didn't, and the PC hears why. */
+    private fun arrived(c: PcLink.Connection, id: String?, a: Files.Inbox.Arrival) {
+        if (a.uri == null) {
+            if (id != null) quietly { c.send(Msg("file-stop", id = id, text = "Not saved on the phone: ${a.problem}.")) }
+            onMain { island.say("${a.name} didn't arrive: ${a.problem}", 4) }
+            return
+        }
+        onMain {
+            island.say("From PC · ${a.name}", 4)
+            val view = Intent(Intent.ACTION_VIEW).setDataAndType(a.uri, a.mime ?: "*/*")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            val open = PendingIntent.getActivity(this, a.uri.hashCode(), view, PendingIntent.FLAG_IMMUTABLE)
+            getSystemService(NotificationManager::class.java).notify(
+                a.uri.hashCode(),
+                Notification.Builder(this, FILES_CHANNEL)
+                    .setSmallIcon(R.drawable.ic_island)
+                    .setContentTitle("From your PC")
+                    .setContentText(a.name)
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build(),
+            )
+        }
+    }
+
+    /** Sends shared or picked files to the PC, one after another, with how far it got on the island. */
+    private fun sendFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return island.say("Nothing to send")
+        if (connection == null) return island.say("Not linked with your PC")
+        files.execute {
+            var sent = 0
+            for ((i, uri) in uris.withIndex()) {
+                val c = connection ?: break
+                val (name, size) = Files.describe(contentResolver, uri) ?: ("file" to -1L)
+                val count = if (uris.size > 1) " (${i + 1} of ${uris.size})" else ""
+                try {
+                    // A size the app doesn't say is found by reading it once.
+                    val length = if (size >= 0) size else contentResolver.openInputStream(uri)?.let { Files.length(it) } ?: 0L
+                    val input = contentResolver.openInputStream(uri) ?: throw IOException("It can't be read.")
+                    var shown = -1.0
+                    Files.send(c, input, Files.safeName(name), length, contentResolver.getType(uri), { stopped.remove(it) }) { p ->
+                        if (p - shown >= 0.05 || p >= 1.0) {
+                            shown = p
+                            onMain { island.say("To PC · $name$count · ${(p * 100).toInt()}%", 30) }
+                        }
+                    }
+                    sent++
+                } catch (e: Exception) {
+                    onMain { island.say("$name didn't go: ${e.message ?: "the PC went"}", 4) }
+                    if (connection == null) break
+                }
+            }
+            if (sent > 0) onMain { island.say(if (sent == 1) "Sent to PC" else "Sent $sent files to PC") }
+        }
+    }
+
+    /** The battery, when its percent or charging changed; the PC says when it runs low. */
+    private fun sendBattery(intent: Intent?) {
+        intent ?: return
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (level < 0 || scale <= 0) return
+        val now = (level * 100 / scale) to (intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)
+        val c = connection ?: return
+        if (now == battery) return
+        battery = now
+        sender.execute { quietly { c.send(Msg("battery", level = now.first, charging = now.second)) } }
+    }
+
+    /** A notification from another app (NoticeListener), to the PC's island. */
+    fun notice(app: String, text: String) {
+        val c = connection ?: return
+        sender.execute { quietly { c.send(Msg("notice", name = app, text = text.take(Link.MAX_TEXT))) } }
+    }
+
     /** A new network: the PC may be there, so try at once. */
     private fun watchNetworks() {
         val callback = object : ConnectivityManager.NetworkCallback() {
@@ -206,20 +320,44 @@ class LinkService : Service() {
     }
 
     override fun onDestroy() {
+        current = null
+        batteryWatch?.let { unregisterReceiver(it) }
         running = false
         wake.offer(Unit)
         connection?.close()
         networks?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         sender.shutdownNow()
+        files.shutdownNow()
         island.hide()
         super.onDestroy()
     }
 
     companion object {
         const val ACTION_SEND = "io.github.islandx.phone.SEND"
+        /** The running service, for NoticeListener; null when it isn't. */
+        @Volatile var current: LinkService? = null
+            private set
+
+        const val ACTION_SEND_FILES = "io.github.islandx.phone.SEND_FILES"
         const val EXTRA_TEXT = "text"
         private const val CHANNEL = "link"
+        private const val FILES_CHANNEL = "files"
         private const val NOTIFICATION = 1
+
+        fun size(bytes: Long): String = when {
+            bytes < 1 shl 20 -> "${maxOf(1, bytes shr 10)} KB"
+            bytes < 1 shl 30 -> String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1048576.0)
+            else -> String.format(java.util.Locale.ROOT, "%.2f GB", bytes / 1073741824.0)
+        }
+
+        /** Sends files (shared or picked) through the link; the service may read them as long as it runs. */
+        fun sendFiles(context: Context, uris: List<Uri>) {
+            if (uris.isEmpty()) return
+            val clip = ClipData.newRawUri("files", uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+            val intent = Intent(context, LinkService::class.java).setAction(ACTION_SEND_FILES).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            intent.clipData = clip
+            context.startForegroundService(intent)
+        }
 
         fun preview(text: String): String = text.replace(Regex("\\s+"), " ").trim().let { if (it.length > 40) it.take(39) + "…" else it }
 

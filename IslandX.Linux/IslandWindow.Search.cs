@@ -31,7 +31,7 @@ sealed partial class IslandWindow
         _search = new(new([], [.. actions], [.. _notes.All], [.. _clips.Items]), InstalledApps.Read, () => folders.Value, LoadSearchHistory());
         _search.Found += found => _dash.SearchView.Show(found);
         _dash.SearchView.Enter();
-        _ = _search.StartAsync();
+        _search.Start();
     }
 
     /// <summary>Asked for off the UI thread.</summary>

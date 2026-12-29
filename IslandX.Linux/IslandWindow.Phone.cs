@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using Avalonia.Input.Platform;
@@ -61,6 +62,8 @@ partial class IslandWindow
         link.PairRequested += OnPairRequested;
         link.PairEnded += OnPairEnded;
         link.ClipReceived += OnPhoneClip;
+        link.NoticeReceived += OnPhoneNotice;
+        link.BatteryChanged += OnPhoneBattery;
         link.PhoneChanged += name =>
         {
             if (name is not null)
@@ -79,6 +82,7 @@ partial class IslandWindow
             return;
         }
         _link = link;
+        _ = FileLinkAsync(link);
         _announcer = new Announcer();
         _ = PublishAsync(_announcer, link.Port);
         _pairingEnds.Tick += (_, _) => EndPairing();
@@ -139,10 +143,17 @@ partial class IslandWindow
 
     void OnPairEnded(PairRequest request, PairedPhone? phone)
     {
-        _pairWindow?.Close();
+        bool newer = _pairWindow is { } open && open.Request != request; // The phone tried again: that question stays.
+        if (!newer)
+        {
+            _pairWindow?.Close();
+        }
         if (phone is null)
         {
-            Say(Icons.Phone, $"Not paired with {request.PhoneName}", seconds: 3);
+            if (!newer)
+            {
+                Say(Icons.Phone, $"Not paired with {request.PhoneName}", seconds: 3);
+            }
             return;
         }
         EndPairing();
@@ -172,8 +183,45 @@ partial class IslandWindow
         }
         _fromPhone = text;
         await clipboard.SetTextAsync(text);
+        // A link shared from the phone opens here with a click: the page read on the phone, on the big screen.
+        if (Uri.TryCreate(text.Trim(), UriKind.Absolute, out var link) && link.Scheme is "http" or "https")
+        {
+            Say(Icons.Phone, $"Link from {phone} · Open", seconds: 8, click: () => Command.OpenDefault(link.AbsoluteUri));
+            return;
+        }
         Say(Icons.Phone, $"From {phone} · {ClipboardHistory.Preview(text, 60)}", seconds: 4,
             click: _s.ClipboardHistoryEnabled ? () => OpenPage(DashPage.Clipboard) : null);
+    }
+
+    /// <summary>
+    /// A notification on the phone. A one-time code in it is copied here at once, ready to paste, also in quiet
+    /// mode: the user is waiting for it.
+    /// </summary>
+    async void OnPhoneNotice(string app, string text)
+    {
+        if (OneTimeCode.Find(text) is { } code && Clipboard is { } clipboard)
+        {
+            _fromPhone = code;
+            _secret = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(code)); // Not kept in the clipboard history.
+            await clipboard.SetTextAsync(code);
+            Say(Icons.Phone, $"Code {code} from {app} · Copied", seconds: 8);
+            return;
+        }
+        if (IsQuietNow || NotificationHistory.IsMuted(_s.NotificationMutedApps, app))
+        {
+            return;
+        }
+        Say(Icons.Phone, $"{app} · {ClipboardHistory.Preview(text, 70)}", seconds: 4);
+    }
+
+    readonly PhoneBattery _phoneBattery = new();
+
+    void OnPhoneBattery(int level, bool charging)
+    {
+        if (_phoneBattery.Report(level, charging) is { } news)
+        {
+            Say(Icons.Battery, $"{news} · {level}%", seconds: 5);
+        }
     }
 
     /// <summary>A copy on the PC: to the phone, unless it is what the phone just sent.</summary>

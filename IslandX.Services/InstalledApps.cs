@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using IslandX.Core;
 
@@ -57,14 +58,46 @@ public static class InstalledApps
     public static void Start(string id) => Open($@"{Folder}\{id}");
 
     /// <summary>
-    /// Opens a file, folder or app the way File Explorer does. Through Explorer and not directly: what a packaged
-    /// app starts itself would run inside its package and write its own settings there.
+    /// Opens a file, folder, app or web page the way File Explorer does. Through Explorer and not directly: what a
+    /// packaged app starts itself would run inside its package and write its own settings there. Can take a moment.
     /// </summary>
     public static void Open(string path)
     {
-        // Always in quotes, not only around spaces: to Explorer a comma starts something else.
-        using var p = Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\""));
+        if (!OpenInRunningExplorer(path))
+        {
+            // Always in quotes, not only around spaces: to Explorer a comma starts something else.
+            using var p = Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\""));
+        }
     }
+
+    /// <summary>
+    /// Asks the desktop, a window of the Explorer that runs already. Starting explorer.exe does the same, but takes
+    /// half a second longer and leaves another Explorer, 46 MB, in memory for a minute each time.
+    /// </summary>
+    static bool OpenInRunningExplorer(string path)
+    {
+        const int Desktop = 8, WithObject = 1, AnyProcess = -1;
+        try
+        {
+            object windows = Activator.CreateInstance(Type.GetTypeFromCLSID(new("9ba05972-f6a8-11cf-a442-00a0c90a8f39"), throwOnError: true)!)!;
+            if (Ask(windows, "FindWindowSW", 0, null, Desktop, 0, WithObject) is not { } desktop
+                || Ask(desktop, "Document") is not { } view
+                || Ask(view, "Application") is not { } shell)
+            {
+                return false;
+            }
+            AllowSetForegroundWindow(AnyProcess); // The keyboard is here: what opens may take it.
+            Ask(shell, "ShellExecute", path);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false; // No Explorer runs, or it doesn't answer: COM has many kinds of exceptions for that.
+        }
+    }
+
+    static object? Ask(object o, string name, params object?[] with) =>
+        o.GetType().InvokeMember(name, BindingFlags.InvokeMethod | BindingFlags.GetProperty, null, o, with);
 
     static string Name(IShellItem item, int kind)
     {
@@ -76,6 +109,9 @@ public static class InstalledApps
         Marshal.FreeCoTaskMem(text);
         return name;
     }
+
+    [DllImport("user32.dll")]
+    static extern bool AllowSetForegroundWindow(int process);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
     static extern void SHCreateItemFromParsingName(string name, IntPtr context, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out object item);

@@ -19,6 +19,9 @@ public partial class DashboardView
     public event Action<string>? SearchTyped;
     public event Action<SearchResult>? SearchRun;
 
+    /// <summary>Enter, with nothing chosen: the first result.</summary>
+    public event Action? SearchEntered;
+
     void InitSearch()
     {
         SearchBox.MaxLength = Search.MaxLength;
@@ -35,10 +38,17 @@ public partial class DashboardView
                 e.Handled = true;
                 Choose((_chosen + (e.Key == Key.Down ? 1 : _found.Count - 1)) % _found.Count);
             }
-            else if (e.Key == Key.Enter && _chosen < _found.Count)
+            else if (e.Key == Key.Enter)
             {
                 e.Handled = true;
-                SearchRun?.Invoke(_found[_chosen]);
+                if (_chosen > 0)
+                {
+                    SearchRun?.Invoke(_found[_chosen]);
+                }
+                else
+                {
+                    SearchEntered?.Invoke();
+                }
             }
         };
     }
@@ -64,7 +74,7 @@ public partial class DashboardView
         {
             ShowPage(DashPage.Search);
         }
-        SearchBox.Text += text; // After what is there: just opened, the box doesn't have the keyboard yet.
+        SearchBox.Text += text; // After what is there, if the keyboard was only elsewhere on the page.
         SearchBox.CaretIndex = SearchBox.Text.Length;
         SearchBox.Focus();
         return true;
@@ -76,7 +86,7 @@ public partial class DashboardView
         SearchBox.Text = "";
         if (open)
         {
-            Dispatcher.BeginInvoke(() => SearchBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+            FocusNow(SearchBox);
         }
         else
         {

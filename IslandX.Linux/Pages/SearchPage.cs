@@ -25,6 +25,9 @@ sealed class SearchPage : UserControl
     public event Action<string>? Typed;
     public event Action<SearchResult>? Chosen;
 
+    /// <summary>Enter, with nothing chosen: the first result.</summary>
+    public event Action? Entered;
+
     public SearchPage(Ui ui)
     {
         _ui = ui;
@@ -79,10 +82,17 @@ sealed class SearchPage : UserControl
             e.Handled = true;
             Choose((_chosen + (e.Key == Key.Down ? 1 : _found.Count - 1)) % _found.Count);
         }
-        else if (e.Key is Key.Enter && _chosen < _found.Count)
+        else if (e.Key is Key.Enter)
         {
             e.Handled = true;
-            Chosen?.Invoke(_found[_chosen]);
+            if (_chosen > 0)
+            {
+                Chosen?.Invoke(_found[_chosen]);
+            }
+            else
+            {
+                Entered?.Invoke();
+            }
         }
     }
 

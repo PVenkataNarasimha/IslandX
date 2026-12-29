@@ -85,7 +85,8 @@ public static class ClipboardWatcher
     /// Puts a text on the clipboard; false while another app holds it. In one step: WPF's Clipboard takes two, and when
     /// a clipboard manager or Windows' own history reads in between, both wait for each other and the copy can fail.
     /// </summary>
-    public static bool WriteText(IntPtr hwnd, string text)
+    /// <param name="secret">Marked as private, as password managers do: no clipboard history keeps it, and it stays on this PC.</param>
+    public static bool WriteText(IntPtr hwnd, string text, bool secret = false)
     {
         if (!OpenClipboard(hwnd))
         {
@@ -106,6 +107,17 @@ public static class ClipboardWatcher
                 return false;
             }
             data = IntPtr.Zero; // Windows' own now.
+            if (secret)
+            {
+                foreach (uint mark in (uint[])[Exclude, CanIncludeInHistory, CanGoToOtherDevices])
+                {
+                    IntPtr zero = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(uint)); // The last two say no with a 0.
+                    if (SetClipboardData(mark, zero) == IntPtr.Zero)
+                    {
+                        GlobalFree(zero);
+                    }
+                }
+            }
             return true;
         }
         finally

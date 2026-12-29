@@ -41,7 +41,8 @@ jobs:
 
   performance:
     # Starts the built app and measures start time, idle CPU, memory, exit time and size against
-    # tools/perf/budget.json, so a change that makes IslandX slower or heavier fails here.
+    # tools/perf/budget.json, so a change that makes IslandX slower or heavier fails here. Then uses it with real
+    # clicks and keys, and looks who has the keyboard after each step.
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -60,6 +61,41 @@ jobs:
       - name: Measure against the budget
         shell: pwsh
         run: ./tools/perf/perf-check.ps1
+
+      - name: Use it with the mouse and the keyboard
+        shell: pwsh
+        run: |
+          dotnet run tools/windows-check.cs IslandX.App/bin/Release/net10.0-windows10.0.22621.0/IslandX.exe artifacts/windows-pictures
+          if ($LASTEXITCODE) { throw 'IslandX did not do what was expected; see above.' }
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: islandx-windows-pictures
+          path: artifacts/windows-pictures
+          if-no-files-found: ignore
+
+  android:
+    # The phone's side of the link: runs its tests on the computer and builds the app as a release does, but
+    # signed with a throwaway key. The .apk can be downloaded from the run's page and tried on a phone.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Test and build
+        run: packaging/android/build-apk.sh --test-key
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: islandx-android-apk
+          path: artifacts/*.apk
+          if-no-files-found: error
 
   core-tests:
     # IslandX.Core, the logic all three apps share, is plain .NET: testing it on Linux and macOS too
@@ -105,7 +141,7 @@ jobs:
     # Tests IslandX.Core, builds IslandX for macOS and its .dmg files, installs one, opens every page and takes
     # pictures of them. The .dmg files and the pictures can be downloaded from the run's page.
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 

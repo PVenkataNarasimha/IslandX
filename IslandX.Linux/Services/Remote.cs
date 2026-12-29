@@ -48,7 +48,7 @@ static class Remote
             {
                 using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync(stop);
-                var text = new byte[64]; // No action is longer.
+                var text = new byte[256 * 1024]; // No action is longer, files to send included.
                 int length = await pipe.ReadAtLeastAsync(text, text.Length, throwOnEndOfStream: false, stop).AsTask().WaitAsync(TimeSpan.FromSeconds(2), stop);
                 act(System.Text.Encoding.UTF8.GetString(text, 0, length));
             }

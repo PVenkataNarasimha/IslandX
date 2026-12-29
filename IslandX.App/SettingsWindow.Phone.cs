@@ -11,6 +11,14 @@ public partial class SettingsWindow
     void InitPhone(IslandWindow island)
     {
         PairPhoneButton.Click += (_, _) => island.StartPairing();
+        SendFilesButton.Click += (_, _) =>
+        {
+            var pick = new Microsoft.Win32.OpenFileDialog { Title = "Send to your phone", Multiselect = true };
+            if (pick.ShowDialog(this) == true)
+            {
+                island.SendFilesToPhone(pick.FileNames);
+            }
+        };
         PhoneFirewallNote.Visibility = AppPackage.IsPackaged ? Visibility.Collapsed : Visibility.Visible;
         void Render() => RenderPhones(island);
         island.PhonesChanged += Render;

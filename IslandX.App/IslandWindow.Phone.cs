@@ -13,11 +13,15 @@ namespace IslandX.App;
 /// IslandX on the phone (opt-in, Settings > Phone): what is copied on the PC goes to the paired phone at once,
 /// and what the phone sends lands on the PC's clipboard. The phone finds the PC by mDNS and pairs once, with a
 /// code both screens show. phones.json keeps the pairing keys, readable by the user only.
+/// Files go both ways too (IslandWindow.Files.cs); the phone's notifications, one-time codes and battery come here.
 /// </summary>
 public partial class IslandWindow
 {
     /// <summary>The kind of the message that tells what the phone sent.</summary>
     const string PhoneClipKind = "phone clip";
+
+    /// <summary>The kind of the message about a link the phone sent: a click opens it.</summary>
+    const string PhoneLinkKind = "phone link";
 
     readonly DispatcherTimer _pairingEnds = new() { Interval = TimeSpan.FromMinutes(3) };
     PhonesFile? _phones;
@@ -33,6 +37,11 @@ public partial class IslandWindow
 
     /// <summary>The clipboard's sequence number once it held what the phone sent last.</summary>
     uint _phoneClip;
+
+    /// <summary>The web page the phone sent last.</summary>
+    string _phonePage = "";
+
+    readonly PhoneBattery _phoneBattery = new();
 
     static string PhonesPath => Path.Combine(SettingsStore.DefaultDirectory, "phones.json");
 
@@ -65,7 +74,11 @@ public partial class IslandWindow
             .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
             .Select(a => $"{a.Address}:{PhoneLink.Port}")];
 
-    void InitPhoneLink() => _pairingEnds.Tick += (_, _) => EndPairing();
+    void InitPhoneLink()
+    {
+        _pairingEnds.Tick += (_, _) => EndPairing();
+        InitPhoneFiles();
+    }
 
     /// <summary>From <see cref="Apply"/>: while the setting is off, nothing listens and nothing is announced.</summary>
     void ApplyPhoneLink()
@@ -82,6 +95,7 @@ public partial class IslandWindow
         {
             _link.Colors = [_s.Theme.BackgroundColor, _s.Theme.TextColor, _s.Theme.AccentColor];
         }
+        View.Pill.AllowDrop = _link is not null;
     }
 
     void StartPhoneLink()
@@ -96,6 +110,9 @@ public partial class IslandWindow
         link.PairRequested += OnPairRequested;
         link.PairEnded += OnPairEnded;
         link.ClipReceived += OnPhoneClip;
+        link.NoticeReceived += OnPhoneNotice;
+        link.BatteryChanged += OnPhoneBattery;
+        AddPhoneFiles(link);
         link.PhoneChanged += name =>
         {
             if (name is not null && !WakeQuiet)
@@ -184,14 +201,18 @@ public partial class IslandWindow
 
     void OnPairEnded(PairRequest request, PairedPhone? phone)
     {
-        if (_pairWindow?.Request == request) // Not the window of a phone that asked after this one.
+        bool newer = _pairWindow is { } open && open.Request != request; // The phone tried again: that question stays.
+        if (!newer)
         {
-            _pairWindow.Close();
+            _pairWindow?.Close();
             _pairWindow = null;
         }
         if (phone is null)
         {
-            SayPhone(request.PhoneName, "Not paired");
+            if (!newer)
+            {
+                SayPhone(request.PhoneName, "Not paired");
+            }
             return;
         }
         EndPairing();
@@ -223,33 +244,108 @@ public partial class IslandWindow
 
     async void OnPhoneClip(string phone, string text)
     {
+        if (await CopyFromPhone(text) is not { } copied)
+        {
+            return;
+        }
+        // The page read on the phone, on the big screen. Only web pages: any other link could start something here.
+        bool page = Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        if (page)
+        {
+            _phonePage = uri!.AbsoluteUri;
+        }
+        PushActivity(new IslandActivity
+        {
+            Kind = page ? PhoneLinkKind : PhoneClipKind,
+            Priority = 2,
+            Title = page ? $"Link from {phone}" : $"From {phone}",
+            Value = page ? "Open" : copied ? ClipboardHistory.Preview(text, 60) : ClipboardInUse,
+            Glyph = PhoneGlyph,
+            Tone = copied || page ? ActivityTone.Normal : ActivityTone.Bad,
+            Duration = TimeSpan.FromSeconds(page ? 8 : 4),
+            DismissOnOpen = true,
+        });
+    }
+
+    const string ClipboardInUse = "Not copied: the clipboard is in use";
+
+    /// <summary>
+    /// Puts what the phone sent on the clipboard. False when another app keeps holding it; null when something newer
+    /// was copied meanwhile.
+    /// </summary>
+    /// <param name="secret">Kept out of every clipboard history, and off the user's other devices.</param>
+    async Task<bool?> CopyFromPhone(string text, bool secret = false)
+    {
         int copy = ++_copies; // A copy still on its way to the phone is older than this one.
         string lines = text.Replace("\r\n", "\n").Replace("\n", "\r\n");
-        bool copied = ClipboardWatcher.WriteText(_hwnd, lines);
+        bool copied = ClipboardWatcher.WriteText(_hwnd, lines, secret);
         for (int tries = 0; !copied && tries < 10; tries++)
         {
             await Task.Delay(100); // Another app holds the clipboard.
             if (copy != _copies)
             {
-                return; // Something newer.
+                return null;
             }
-            copied = ClipboardWatcher.WriteText(_hwnd, lines);
+            copied = ClipboardWatcher.WriteText(_hwnd, lines, secret);
         }
         if (copied)
         {
             _phoneClip = GetClipboardSequenceNumber();
         }
+        return copied;
+    }
+
+    /// <summary>A click on the island while it shows a link from the phone opens the page in the browser.</summary>
+    bool OpenPhoneLinkOnClick()
+    {
+        if (KindOnIsland != PhoneLinkKind)
+        {
+            return false;
+        }
+        if (!_isExpanded)
+        {
+            NextActivity(); // Done with.
+        }
+        OpenWindowsPage(_phonePage);
+        return true;
+    }
+
+    /// <summary>
+    /// A notification on the phone. A one-time code in it is copied here at once, ready to paste, also in quiet
+    /// mode: the user is waiting for it.
+    /// </summary>
+    async void OnPhoneNotice(string app, string text)
+    {
+        if (OneTimeCode.Find(text) is { } code)
+        {
+            if (await CopyFromPhone(code, secret: true) is { } copied)
+            {
+                SayPhone($"Code {code} from {ClipboardHistory.Preview(app, 24)}", copied ? "Copied" : ClipboardInUse,
+                    copied ? ActivityTone.Good : ActivityTone.Bad, seconds: 8);
+            }
+            return;
+        }
+        if (NotificationsQuietNow || NotificationHistory.IsMuted(_s.NotificationMutedApps, app) || !NotificationWatcher.WindowsAcceptsNotifications())
+        {
+            return;
+        }
         PushActivity(new IslandActivity
         {
-            Kind = PhoneClipKind,
+            Kind = "phone notice",
             Priority = 2,
-            Title = $"From {phone}",
-            Value = copied ? ClipboardHistory.Preview(text, 60) : "Not copied: the clipboard is in use",
+            Title = ClipboardHistory.Preview(text, 120),
+            Value = ClipboardHistory.Preview(app, 18),
             Glyph = PhoneGlyph,
-            Tone = copied ? ActivityTone.Normal : ActivityTone.Bad,
-            Duration = TimeSpan.FromSeconds(4),
-            DismissOnOpen = true,
+            Duration = TimeSpan.FromSeconds(_s.NotificationSeconds),
         });
+    }
+
+    void OnPhoneBattery(int level, bool charging)
+    {
+        if (_phoneBattery.Report(level, charging) is { } news)
+        {
+            SayPhone(news, $"{level}%", charging ? ActivityTone.Good : ActivityTone.Bad, seconds: 5);
+        }
     }
 
     /// <summary>What is on the clipboard came from the phone.</summary>

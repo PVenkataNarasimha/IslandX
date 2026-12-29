@@ -148,7 +148,8 @@ public static class PhoneLink
 
 /// <summary>
 /// One message. "t" says what it is: pair, pair-key, pair-open, pair-ok, pair-no; hello, unknown; then, sealed,
-/// ready, clip, ping, pong.
+/// ready, clip, ping, pong, a file's file, file-part, file-end, file-stop (see <see cref="FileInbox"/>), and from
+/// the phone, notice (a notification: the app's name and its text) and battery.
 /// </summary>
 public sealed record LinkMessage
 {
@@ -172,6 +173,68 @@ public sealed record LinkMessage
 
     /// <summary>The PC's island colours, so the phone's island looks the same: background, text, accent.</summary>
     public string[]? Colors { get; init; }
+
+    /// <summary>A file's length in bytes.</summary>
+    public long? Size { get; init; }
+
+    /// <summary>A file's type ("image/jpeg"), so the phone puts photos and videos where its gallery finds them.</summary>
+    public string? Mime { get; init; }
+
+    /// <summary>A part of a file (base64 in the JSON).</summary>
+    public byte[]? Data { get; init; }
+
+    /// <summary>A whole file's SHA-256, base64: what arrived is what was sent.</summary>
+    public string? Hash { get; init; }
+
+    /// <summary>The phone's battery, 0 to 100 ("battery").</summary>
+    public int? Level { get; init; }
+
+    /// <summary>The phone is charging ("battery").</summary>
+    public bool? Charging { get; init; }
+}
+
+/// <summary>The one-time code in a message ("Your OTP is 482913"), so it can be copied on the PC at once.</summary>
+public static partial class OneTimeCode
+{
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(otp|code|passcode|password|pin|verification|verify|token|one[- ]time|login|sign[- ]in)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex Keyword();
+
+    /// <summary>
+    /// Four to eight digits, or three and three. Not an amount ("INR 2500", "₹2500", "2500.00"), a date or time,
+    /// or the end of a card's or account's number ("XX1234", "ending 1234"). A full stop after it ends the sentence.
+    /// </summary>
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"(?<![\d₹$€£]|\p{L}|\d[-.,:/]|[₹$€£] |\b(rs|inr|usd|eur|gbp)[. ]{1,2}|\bending( in| with)? )(?<code>\d{4,8}|\d{3}[- ]\d{3})(?!\d|\p{L}|%|[-.,:/]\d)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex Digits();
+
+    /// <summary>The code, without a space or dash in it; null when the text has no code word or no code.</summary>
+    public static string? Find(string? text)
+    {
+        if (text is null || !Keyword().IsMatch(text))
+        {
+            return null;
+        }
+        var m = Digits().Match(text);
+        return m.Success ? m.Groups["code"].Value.Replace(" ", "").Replace("-", "") : null;
+    }
+}
+
+/// <summary>What is worth telling about the phone's battery: once on the way down at 20% and at 10%, and once full.</summary>
+public sealed class PhoneBattery
+{
+    int? _level;
+
+    /// <summary>The phone reported its battery. Null when there is nothing to tell; the first report is the starting point.</summary>
+    public string? Report(int level, bool charging)
+    {
+        int? before = _level;
+        _level = level;
+        return before is not int was ? null
+            : !charging && ((was > 20 && level <= 20) || (was > 10 && level <= 10)) ? "Phone battery low"
+            : charging && was < 100 && level == 100 ? "Phone charged"
+            : null;
+    }
 }
 
 /// <summary>

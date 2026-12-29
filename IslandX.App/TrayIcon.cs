@@ -134,8 +134,7 @@ sealed class TrayIcon : IDisposable
             AppendMenu(menu, MF_STRING, Command.Exit, "Exit IslandX");
 
             // Windows closes a popup menu on a click elsewhere only while its owner is in front.
-            // A click on the island can leave no window in front: then the app last used is the one.
-            IntPtr before = NativeMethods.GetForegroundWindow() is var fg && fg != IntPtr.Zero ? fg : _island.LastAppWindow;
+            IntPtr before = NativeMethods.GetForegroundWindow();
             NativeMethods.SetForegroundWindow(_window.Handle);
             chosen = (Command)TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, x, y, _window.Handle, IntPtr.Zero);
             PostMessage(_window.Handle, 0, IntPtr.Zero, IntPtr.Zero); // WM_NULL, as Windows asks after TrackPopupMenu.

@@ -1,6 +1,7 @@
 # Builds, tests, signs and publishes IslandX when a version tag is pushed (v1.2.3).
 # The release gets the update package (.msix + .sha256) that installed copies of IslandX
-# download, the installer zip for new users, the .deb for Ubuntu and the .dmg for macOS. See RELEASING.md.
+# download, the installer zip for new users, the .deb for Ubuntu, the .dmg for macOS and the
+# .apk for Android. See RELEASING.md.
 #
 # Secrets (Settings > Secrets and variables > Actions):
 #   SIGNING_CERT_PFX_BASE64   the "CN=IslandX" signing certificate (.pfx), base64-encoded
@@ -128,7 +129,7 @@ jobs:
     # Adds the macOS apps to the release, on its own like the Ubuntu one.
     needs: release
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
@@ -152,3 +153,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" artifacts/IslandX-"${TAG#v}"-mac-*.dmg --clobber
+
+  android:
+    # Adds the Android app to the release, on its own like the Ubuntu one. Signed with the same certificate
+    # as the Windows package: a phone installs a new version only if its key is the installed one's.
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Test, build and sign the .apk
+        env:
+          SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: packaging/android/build-apk.sh
+
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "artifacts/IslandX-${TAG#v}-android.apk" --clobber
