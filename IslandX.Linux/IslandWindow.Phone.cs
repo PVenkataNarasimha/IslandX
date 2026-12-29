@@ -143,10 +143,17 @@ partial class IslandWindow
 
     void OnPairEnded(PairRequest request, PairedPhone? phone)
     {
-        _pairWindow?.Close();
+        bool newer = _pairWindow is { } open && open.Request != request; // The phone tried again: that question stays.
+        if (!newer)
+        {
+            _pairWindow?.Close();
+        }
         if (phone is null)
         {
-            Say(Icons.Phone, $"Not paired with {request.PhoneName}", seconds: 3);
+            if (!newer)
+            {
+                Say(Icons.Phone, $"Not paired with {request.PhoneName}", seconds: 3);
+            }
             return;
         }
         EndPairing();

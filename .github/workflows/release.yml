@@ -128,7 +128,7 @@ jobs:
     # Adds the macOS apps to the release, on its own like the Ubuntu one.
     needs: release
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:

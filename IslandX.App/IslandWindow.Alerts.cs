@@ -242,9 +242,9 @@ public partial class IslandWindow
             image.Freeze();
             thumbnail = image;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
+        catch (Exception)
         {
-            // Shown without the picture.
+            // Shown without it: a picture that can't be read, or isn't written to its end yet, is no reason to stop.
         }
         Dispatcher.BeginInvoke(() => ShowScreenshot(path, thumbnail));
     }

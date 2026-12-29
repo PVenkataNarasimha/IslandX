@@ -119,7 +119,7 @@ jobs:
     # Tests IslandX.Core, builds IslandX for macOS and its .dmg files, installs one, opens every page and takes
     # pictures of them. The .dmg files and the pictures can be downloaded from the run's page.
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
