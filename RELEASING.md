@@ -36,6 +36,8 @@ Releases are signed with the self-signed certificate **`CN=IslandX`** whose frie
 *IslandX release signing*. `packaging\build.ps1` creates it in your certificate store the first
 time it runs (exportable, valid 10 years). **Keep using the same certificate**: the subject
 `CN=IslandX` is the package publisher. If it changed, installed copies could no longer update.
+The Android app is signed with it too, and phones are stricter: they compare the key itself, not the
+subject, so with a new certificate everyone would have to uninstall the app and pair again.
 
 Export it once for GitHub Actions (PowerShell):
 
@@ -93,7 +95,9 @@ releases) has to be public.
      fails, the Windows release is out and complete: use *Re-run failed jobs* on the run's page.
      Ubuntu copies don't install updates themselves: from 0.21.0 on they say when a new version is
      out, and people install the new `.deb` over the old one;
-   - and does the same for macOS, with `IslandX-0.17.0-mac-arm64.dmg` and `IslandX-0.17.0-mac-x64.dmg`.
+   - and does the same for macOS, with `IslandX-0.17.0-mac-arm64.dmg` and `IslandX-0.17.0-mac-x64.dmg`;
+   - and for Android, with `IslandX-0.17.0-android.apk`, signed with the same certificate. It doesn't
+     update itself or say when a new version is out: people install the new `.apk` over the old one.
 
    Notes are generated from the commits. Edit the release on GitHub to write your own: IslandX
    shows them on its Updates page.
@@ -108,6 +112,8 @@ tag and *prerelease* ticked. Only copies on the Preview channel install it.
 into `artifacts\IslandX-<version>\` with the certificate from your store. Create the release on
 GitHub by hand, with tag `v<version>`, and upload the `.msix`, the `.msix.sha256`, `IslandX.cer`
 and the `.zip`.
+
+`packaging/android/build-apk.sh` builds the `.apk` (its first lines say what it needs).
 
 ## First installation on a new PC
 
