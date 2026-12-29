@@ -199,7 +199,13 @@ public static partial class OneTimeCode
     [System.Text.RegularExpressions.GeneratedRegex(@"\b(otp|code|passcode|password|pin|verification|verify|token|one[- ]time|login|sign[- ]in)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex Keyword();
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"(?<![\d₹$€£.,:/])(\d{4,8}|\d{3}[- ]\d{3})(?![\d.,:/%])")]
+    /// <summary>
+    /// Four to eight digits, or three and three. Not an amount ("INR 2500", "₹2500", "2500.00"), a date or time,
+    /// or the end of a card's or account's number ("XX1234", "ending 1234"). A full stop after it ends the sentence.
+    /// </summary>
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"(?<![\d₹$€£]|\p{L}|\d[-.,:/]|[₹$€£] |\b(rs|inr|usd|eur|gbp)[. ]{1,2}|\bending( in| with)? )(?<code>\d{4,8}|\d{3}[- ]\d{3})(?!\d|\p{L}|%|[-.,:/]\d)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex Digits();
 
     /// <summary>The code, without a space or dash in it; null when the text has no code word or no code.</summary>
@@ -210,7 +216,7 @@ public static partial class OneTimeCode
             return null;
         }
         var m = Digits().Match(text);
-        return m.Success ? m.Value.Replace(" ", "").Replace("-", "") : null;
+        return m.Success ? m.Groups["code"].Value.Replace(" ", "").Replace("-", "") : null;
     }
 }
 

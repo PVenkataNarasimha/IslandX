@@ -25,6 +25,9 @@ object Files {
     const val PART_SIZE = 192 * 1024
     const val MAX_SIZE = 8L shl 30
 
+    /** File systems take 255 bytes, and a letter of many scripts is three: this leaves room for " (2)". */
+    private const val MAX_NAME_BYTES = 240
+
     /** Sends [input] (closed after) as [name]; [stopped] says the PC refused it; [progress] gets 0 to 1. */
     fun send(
         c: PcLink.Connection, input: InputStream, name: String, size: Long, mime: String?,
@@ -77,9 +80,33 @@ object Files {
         val n = (name ?: "").replace('\\', '/').substringAfterLast('/')
             .map { if (it < ' ' || it in "/\\:*?\"<>|") '_' else it }.joinToString("").trim().trimStart('.')
         if (n.isEmpty()) return "file"
-        if (n.length <= 120) return n
         val ext = n.substringAfterLast('.', "").let { if (it.isNotEmpty() && it.length < 10) ".$it" else "" }
-        return n.take(120 - ext.length) + ext
+        return shorten(n.dropLast(ext.length), 120 - ext.length, MAX_NAME_BYTES - ext.toByteArray().size) + ext
+    }
+
+    /** The start of [text] that fits, cut between whole characters. */
+    private fun shorten(text: String, length: Int, bytes: Int): String {
+        var end = 0
+        var left = bytes
+        while (end < text.length) {
+            val next = end + Character.charCount(text.codePointAt(end))
+            left -= text.substring(end, next).toByteArray().size
+            if (left < 0 || next > length) break
+            end = next
+        }
+        return text.substring(0, end)
+    }
+
+    /** How long [input] is, by reading it to its end (closed after): skipping can go past the end of a file. */
+    fun length(input: InputStream): Long = input.use {
+        val buffer = ByteArray(1 shl 16)
+        var total = 0L
+        while (true) {
+            val n = it.read(buffer)
+            if (n < 0) break
+            total += n
+        }
+        total
     }
 
     /** The files arriving on one connection. One thread: the connection's reader. */

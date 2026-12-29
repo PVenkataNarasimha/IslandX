@@ -176,7 +176,7 @@ sealed class SettingsWindow : Window
                     Shared("Link IslandX on my phone: what I copy goes both ways", s => s.PhoneLinkEnabled, v => _s.PhoneLinkEnabled = v),
                     Button("Pair a phone", pairPhone),
                     Button("Send files to the phone", sendFiles),
-                    Hint("Or drop files on the island, or pick Scripts > Send to phone on them in Files. What the phone sends lands in Downloads."),
+                    Hint($"Or drop files on the island{(Os.HasFilesScripts ? ", or pick Scripts > Send to phone on them in Files" : "")}. What the phone sends lands in Downloads."),
                     _phones,
                     Hint($"Install IslandX on the phone, open it and pick this {Os.Computer}; both screens show a code to compare. Copies go encrypted, on this network only. Off, nothing listens on the network."),
                     _phoneAddress,

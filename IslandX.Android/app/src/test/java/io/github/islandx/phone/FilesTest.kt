@@ -24,4 +24,14 @@ class FilesTest {
         assertEquals("a_b_.txt", Files.safeName("a:b?.txt"))
         assertEquals("file", Files.safeName(null))
     }
+
+    @Test
+    fun safeName_FitsAFileSystem_InAnyScript() {
+        val name = Files.safeName("క".repeat(150) + ".jpg")
+        assertEquals("క".repeat(78) + ".jpg", name)
+        assertEquals("a".repeat(116) + ".jpg", Files.safeName("a".repeat(150) + ".jpg"))
+    }
+
+    @Test
+    fun length_CountsToTheEnd() = assertEquals(200_000L, Files.length(java.io.ByteArrayInputStream(ByteArray(200_000))))
 }

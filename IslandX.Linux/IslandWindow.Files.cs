@@ -18,7 +18,8 @@ partial class IslandWindow
     {
         link.FileStarted += (name, size) => Say(Icons.Phone, $"Receiving {name} · {Size(size)}", seconds: 4);
         link.FileArrived += a => Say(Icons.Phone, a.Path is { } path ? $"From phone · {a.Name} · Open" : $"{a.Name} didn't arrive: {a.Problem}",
-            seconds: 6, click: a.Path is { } p ? () => Command.Open("xdg-open", p) : null);
+            seconds: 6, click: a.Path is { } p ? () => Command.OpenDefault(p) : null);
+        link.FileRefused += (name, why) => Say(Icons.Warning, $"{name} didn't go: {why}", seconds: 6);
         if (await UserFolders.DownloadsAsync() is { } downloads)
         {
             link.Inbox = downloads;
@@ -88,7 +89,7 @@ partial class IslandWindow
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Say(Icons.Warning, $"{name} can't be read: {e.Message}", seconds: 4);
+                Say(Icons.Warning, $"{name} didn't go: {e.Message}", seconds: 4);
             }
         }
         if (sent > 0)
@@ -97,28 +98,31 @@ partial class IslandWindow
         }
     }
 
-    /// <summary>Files' right-click Scripts menu: "Send to phone", for this user, once.</summary>
-    static void InstallSendScript()
+    /// <summary>Files' right-click Scripts menu: "Send to phone", for this user, once: deleted, it stays gone.</summary>
+    void InstallSendScript()
     {
+        if (!Os.HasFilesScripts || _phones.SendScriptMade)
+        {
+            return;
+        }
         string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "nautilus", "scripts");
         string script = Path.Combine(folder, "Send to phone");
         try
         {
-            if (File.Exists(script))
-            {
-                return;
-            }
             Directory.CreateDirectory(folder);
-            // Files gives the chosen files one per line; "islandx send" takes them as arguments.
+            // Files gives the chosen files one per line; "islandx send" takes them as arguments. "set -f": a "*" in a name is only that.
             File.WriteAllText(script, """
                 #!/bin/sh
                 # Made by IslandX: sends the chosen files to the paired phone. Delete it to have it gone.
+                set -f
                 IFS='
                 '
                 exec islandx send $NAUTILUS_SCRIPT_SELECTED_FILE_PATHS
 
                 """);
             File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            _phones.SendScriptMade = true;
+            SavePhones();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

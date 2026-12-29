@@ -241,7 +241,7 @@ class LinkService : Service() {
                 val count = if (uris.size > 1) " (${i + 1} of ${uris.size})" else ""
                 try {
                     // A size the app doesn't say is found by reading it once.
-                    val length = if (size >= 0) size else contentResolver.openInputStream(uri)?.use { s -> s.skip(Long.MAX_VALUE) } ?: 0L
+                    val length = if (size >= 0) size else contentResolver.openInputStream(uri)?.let { Files.length(it) } ?: 0L
                     val input = contentResolver.openInputStream(uri) ?: throw IOException("It can't be read.")
                     var shown = -1.0
                     Files.send(c, input, Files.safeName(name), length, contentResolver.getType(uri), { stopped.remove(it) }) { p ->

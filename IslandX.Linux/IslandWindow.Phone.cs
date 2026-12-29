@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -186,21 +187,29 @@ partial class IslandWindow
         // A link shared from the phone opens here with a click: the page read on the phone, on the big screen.
         if (Uri.TryCreate(text.Trim(), UriKind.Absolute, out var link) && link.Scheme is "http" or "https")
         {
-            Say(Icons.Phone, $"Link from {phone} · Open", seconds: 8, click: () => Command.Open("xdg-open", link.AbsoluteUri));
+            Say(Icons.Phone, $"Link from {phone} · Open", seconds: 8, click: () => Command.OpenDefault(link.AbsoluteUri));
             return;
         }
         Say(Icons.Phone, $"From {phone} · {ClipboardHistory.Preview(text, 60)}", seconds: 4,
             click: _s.ClipboardHistoryEnabled ? () => OpenPage(DashPage.Clipboard) : null);
     }
 
-    /// <summary>A notification on the phone. A one-time code in it is copied here at once, ready to paste.</summary>
+    /// <summary>
+    /// A notification on the phone. A one-time code in it is copied here at once, ready to paste, also in quiet
+    /// mode: the user is waiting for it.
+    /// </summary>
     async void OnPhoneNotice(string app, string text)
     {
         if (OneTimeCode.Find(text) is { } code && Clipboard is { } clipboard)
         {
             _fromPhone = code;
+            _secret = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(code)); // Not kept in the clipboard history.
             await clipboard.SetTextAsync(code);
             Say(Icons.Phone, $"Code {code} from {app} · Copied", seconds: 8);
+            return;
+        }
+        if (IsQuietNow || NotificationHistory.IsMuted(_s.NotificationMutedApps, app))
+        {
             return;
         }
         Say(Icons.Phone, $"{app} · {ClipboardHistory.Preview(text, 70)}", seconds: 4);

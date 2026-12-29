@@ -35,6 +35,9 @@ public static class PhoneFiles
         yield return new LinkMessage { Type = "file-end", Id = id, Hash = Convert.ToBase64String(hash.GetHashAndReset()) };
     }
 
+    /// <summary>File systems take 255 bytes, and a letter of many scripts is three: this leaves room for " (2)".</summary>
+    const int MaxNameBytes = 240;
+
     /// <summary>
     /// A name that is safe as a file name here: no folders, no hidden file, nothing a file system refuses,
     /// not too long, and "file" for nothing at all.
@@ -49,12 +52,25 @@ public static class PhoneFiles
         {
             return "file";
         }
-        if (n.Length > 120)
+        string ext = System.IO.Path.GetExtension(n) is { Length: > 0 and <= 10 } e ? e : "";
+        string stem = n[..^ext.Length];
+        return Shorten(stem, 120 - ext.Length, MaxNameBytes - System.Text.Encoding.UTF8.GetByteCount(ext)) + ext;
+    }
+
+    /// <summary>The start of <paramref name="text"/> that fits, cut between whole characters.</summary>
+    static string Shorten(string text, int length, int bytes)
+    {
+        int end = 0;
+        foreach (var rune in text.EnumerateRunes())
         {
-            string ext = System.IO.Path.GetExtension(n);
-            n = ext.Length is > 0 and <= 10 ? n[..(120 - ext.Length)] + ext : n[..120];
+            bytes -= rune.Utf8SequenceLength;
+            if (bytes < 0 || end + rune.Utf16SequenceLength > length)
+            {
+                break;
+            }
+            end += rune.Utf16SequenceLength;
         }
-        return n;
+        return text[..end];
     }
 
     /// <summary>"photo.jpg", else "photo (2).jpg", and so on: never over a file that is there.</summary>
@@ -119,7 +135,7 @@ public sealed class FileInbox(string folder) : IDisposable
                 try
                 {
                     Directory.CreateDirectory(folder);
-                    string temp = Path.Combine(folder, $".{name}.{Guid.NewGuid():N}.part");
+                    string temp = Path.Combine(folder, $".{Guid.NewGuid():N}.part");
                     var file = new FileStream(temp, new FileStreamOptions
                     {
                         Mode = FileMode.CreateNew,
