@@ -76,12 +76,10 @@ jobs:
           if-no-files-found: ignore
 
   android:
-    # The phone's side of the link: builds the app and runs its tests on the computer.
+    # The phone's side of the link: runs its tests on the computer and builds the app as a release does, but
+    # signed with a throwaway key. The .apk can be downloaded from the run's page and tried on a phone.
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: IslandX.Android
     steps:
       - uses: actions/checkout@v5
 
@@ -91,7 +89,13 @@ jobs:
           java-version: '17'
 
       - name: Test and build
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+        run: packaging/android/build-apk.sh --test-key
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: islandx-android-apk
+          path: artifacts/*.apk
+          if-no-files-found: error
 
   core-tests:
     # IslandX.Core, the logic all three apps share, is plain .NET: testing it on Linux and macOS too

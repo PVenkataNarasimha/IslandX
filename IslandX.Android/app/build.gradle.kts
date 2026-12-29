@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// The same version as the other apps. Phones go by the number, which must grow with every release: 1.2.3 is 1002003.
+val version = Regex("<Version>(\\d+)\\.(\\d+)\\.(\\d+)</Version>").find(rootDir.resolve("../Directory.Build.props").readText())
+    ?: error("No <Version> in Directory.Build.props.")
+val (major, minor, patch) = version.destructured
+
 android {
     namespace = "io.github.islandx.phone"
     compileSdk = 35
@@ -12,8 +17,8 @@ android {
         // Android 8: the oldest with overlay windows of this kind and notification channels.
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()
+        versionName = "$major.$minor.$patch"
     }
 
     compileOptions {
