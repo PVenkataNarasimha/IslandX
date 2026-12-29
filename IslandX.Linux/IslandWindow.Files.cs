@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using IslandX.Core;
 using IslandX.Linux.Services;
 
@@ -69,7 +70,8 @@ partial class IslandWindow
             string name = Path.GetFileName(files[i]);
             string count = files.Count > 1 ? $" ({i + 1} of {files.Count})" : "";
             double shown = -1;
-            var progress = new Progress<double>(p =>
+            // Not Progress<T>: it posts, so its last report could land after "Sent" and cover it.
+            var progress = new InOrder(p =>
             {
                 if (p - shown >= 0.02 || p >= 1)
                 {
@@ -153,4 +155,10 @@ partial class IslandWindow
         < 1 << 30 => $"{bytes / (double)(1 << 20):0.#} MB",
         _ => $"{bytes / (double)(1 << 30):0.##} GB",
     };
+
+    /// <summary>Progress reported on the UI thread at once, in order.</summary>
+    sealed class InOrder(Action<double> report) : IProgress<double>
+    {
+        public void Report(double value) => Dispatcher.UIThread.Invoke(() => report(value));
+    }
 }
