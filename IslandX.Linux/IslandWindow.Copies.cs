@@ -43,7 +43,11 @@ partial class IslandWindow
         ShowClips();
     }
 
-    void ShowClips() => _dash.ClipboardView.Show(_s.ClipboardHistoryEnabled, _clips);
+    void ShowClips()
+    {
+        _dash.ClipboardView.Show(_s.ClipboardHistoryEnabled, _clips);
+        _sync?.SendClips();
+    }
 
     async void OnCopied()
     {

@@ -172,6 +172,12 @@ public sealed class IslandSettings
     /// </summary>
     public bool PhoneLinkEnabled { get; set; }
 
+    /// <summary>
+    /// While a phone is linked: the notes, and the texts in the clipboard history, are the same on the phone.
+    /// Off, only what is copied goes over.
+    /// </summary>
+    public bool PhoneSyncEnabled { get; set; } = true;
+
     /// <summary>Opt-in: the city is sent to Open-Meteo (no account, no key) to get the weather.</summary>
     public bool WeatherEnabled { get; set; }
     public string WeatherCity { get; set; } = "";

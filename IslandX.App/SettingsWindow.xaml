@@ -686,6 +686,8 @@
                                             </StackPanel>
                                         </DockPanel>
                                         <StackPanel Style="{StaticResource FeatureOptions}">
+                                            <CheckBox IsChecked="{c:Setting PhoneSyncEnabled}" Content="The same notes and copied texts on the phone" Margin="0,0,0,4" />
+                                            <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10" Text="What you write, change or delete on one is so on the other. Copied texts need the clipboard history (on the Features page); pictures and files don't go with them: send those as files." />
                                             <TextBlock x:Name="PhoneProblemText" Style="{StaticResource Note}" Margin="0,0,0,10" Foreground="{DynamicResource Ix.Warning}" />
                                             <StackPanel x:Name="PhoneList" />
                                             <StackPanel Orientation="Horizontal">

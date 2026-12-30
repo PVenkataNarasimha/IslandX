@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only what Android wants as a resource: the app's icon shortcuts. -->
+    <string name="new_note">New note</string>
+    <string name="copies">Copied texts</string>
+</resources>

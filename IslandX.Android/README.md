@@ -18,6 +18,16 @@ Then:
 - **Phone to PC:** copy on the phone, then tap the island. Share > IslandX and the **Send to PC** tile in
   Quick Settings do the same. Android (10 and later) lets an app read the clipboard only while it is in front,
   so this can't happen by itself: the tap brings a see-through screen forward for an instant to read it.
+- **Notes** (in the app, or hold the app's icon > New note): the same as in IslandX on the PC. They are kept on the phone too,
+  so you can read and write them while the PC is off; the two are made the same when they are linked again. A note that
+  was changed on both meanwhile is kept twice, so nothing you wrote is lost. A line like "remind 3pm call Ravi" reminds
+  you on the PC.
+- **Copied texts**: what the PC's clipboard history has, with what the phone sent. Tap one to copy it; hold it to pin or
+  delete it on both. It needs the clipboard history on the PC, and stays in memory only, as there. Copied pictures and
+  files don't go with it.
+- **Files**, any kind up to 8 GB (photos, videos, PDFs…): Share > IslandX, or *Send photos, videos or files to the PC* in
+  the app, and they land in the PC's Downloads. The other way: drop them on the PC's island, or Settings > Phone > *Send
+  files to the phone*; they land in the phone's Pictures, Movies or Download, in IslandX.
 - The dot on the island is lit while the PC is linked. A long press opens the app.
 - The phone finds the PC again by itself after the network changes, a restart of either side, or the phone
   starting up.
@@ -33,6 +43,10 @@ Then:
   AES-256-GCM, the frames numbered, so frames can't be read, changed, replayed or reordered.
 - The same code is in C# (`IslandX.Core/PhoneLink.cs`, `PhoneLinkServer.cs`) and Kotlin (`Link.kt`, `PcLink.kt`).
   Both test suites check the same fixed values, which were also checked against a separate HKDF and AES-GCM.
+- Notes and copies: after every change the PC sends a list of what it has, each with a fingerprint (SHA-256) of its
+  content; the phone works out what differs, asks for that and sends its own changes, each with the fingerprints it knew
+  the note by. The PC takes a change only when the note is still one of those (`IslandX.Core/PhoneSync.cs`, `Notes.kt`,
+  `Copies.kt`). Settings > Phone > *The same notes and copied texts on the phone* turns it off.
 - The PC keeps paired phones' keys in `phones.json`, readable by the user only: in `%LOCALAPPDATA%\IslandX` on
   Windows, `~/.local/share/IslandX` on Ubuntu and `~/Library/Application Support/IslandX` on a Mac. The phone keeps the
   PC's in its private storage, out of backups and phone-to-phone transfers.

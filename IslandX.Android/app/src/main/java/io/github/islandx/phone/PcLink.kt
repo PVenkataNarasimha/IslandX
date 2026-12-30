@@ -70,6 +70,7 @@ class PcLink(private val phoneId: String, private val phoneName: String) {
             connection.send(Msg("ready", name = phoneName))
             connection.pcName = ready.name ?: pc.name
             connection.colors = ready.colors
+            connection.notes = ready.notes
             socket.soTimeout = IDLE_MS // A ping goes every PING_MS; no pong for this long means the PC is gone.
             return connection
         } catch (e: Exception) {
@@ -86,6 +87,10 @@ class PcLink(private val phoneId: String, private val phoneName: String) {
         var pcName: String = "PC"
             internal set
         var colors: List<String>? = null
+            internal set
+
+        /** The id of the PC's notes; null when it doesn't keep notes and copies the same here (an older IslandX, or turned off). */
+        var notes: String? = null
             internal set
 
         fun send(message: Msg) = synchronized(out) { Link.writeFrame(out, seal.seal(message.encode())) }

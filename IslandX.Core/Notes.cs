@@ -2,6 +2,9 @@ namespace IslandX.Core;
 
 public sealed class Note
 {
+    /// <summary>Made once: the same note on the phone has the same id.</summary>
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
     public string Text { get; set; } = "";
     public DateTimeOffset Updated { get; set; }
 
@@ -391,19 +394,31 @@ public readonly record struct NoteSummary(string Title, int Done, int Total)
     }
 }
 
-/// <summary>Notes on this PC only (notes.json). The file is untrusted: sizes are capped when read.</summary>
+/// <summary>The notes (notes.json); on a linked phone too, see <see cref="PhoneSync"/>. The file is untrusted: sizes are capped when read.</summary>
 public sealed class NotesFile
 {
     public const int MaxNotes = 200;
     public const int MaxLength = 100_000;
 
+    /// <summary>
+    /// Names this set of notes to a phone. When the file is lost there is a new one: the phone then doesn't take the
+    /// missing notes for deleted ones, and puts its own back.
+    /// </summary>
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
     public List<Note> Notes { get; set; } = [];
 
     public NotesFile Normalize()
     {
+        Id = IsId(Id) ? Id : Guid.NewGuid().ToString("N");
         Notes = (Notes ?? []).Where(n => n is not null).Take(MaxNotes).ToList();
+        var ids = new HashSet<string>();
         foreach (var n in Notes)
         {
+            if (!IsId(n.Id) || !ids.Add(n.Id))
+            {
+                ids.Add(n.Id = Guid.NewGuid().ToString("N"));
+            }
             n.Reminders = (n.Reminders ?? []).Where(r => r is not null).Take(100).ToList();
             n.Text ??= "";
             if (n.Text.Length > MaxLength)
@@ -413,6 +428,8 @@ public sealed class NotesFile
         }
         return this;
     }
+
+    static bool IsId(string? id) => id is { Length: > 0 and <= 64 };
 }
 
 /// <summary>

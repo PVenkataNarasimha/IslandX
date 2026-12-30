@@ -32,6 +32,11 @@ sealed class NotesStore
 
     public List<Note> All => _file.Notes;
 
+    public NotesFile File => _file;
+
+    /// <summary>The notes were just saved: a moment after a change.</summary>
+    public event Action? Saved;
+
     /// <summary>A "remind" line was written, changed or snoozed.</summary>
     public event Action? RemindersChanged;
 
@@ -85,13 +90,21 @@ sealed class NotesStore
         }
     }
 
+    /// <summary>The phone changed this note, or deleted it.</summary>
+    public void ChangedOnPhone(Note note)
+    {
+        NoteReminder.Sync(note, DateTime.Now);
+        SaveSoon();
+        RemindersChanged?.Invoke();
+    }
+
     public void Remove(Note note)
     {
         All.Remove(note);
         Flush();
     }
 
-    void SaveSoon()
+    public void SaveSoon()
     {
         _save.Stop();
         _save.Start();
@@ -101,7 +114,8 @@ sealed class NotesStore
     {
         _save.Stop();
         // An empty note isn't worth keeping.
-        SafeFile.Write(_path, new NotesFile { Notes = [.. All.Where(n => n.Text.Trim().Length > 0)] });
+        SafeFile.Write(_path, new NotesFile { Id = _file.Id, Notes = [.. All.Where(n => n.Text.Trim().Length > 0)] });
+        Saved?.Invoke();
     }
 }
 

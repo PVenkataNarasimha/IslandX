@@ -50,6 +50,10 @@ class LinkService : Service() {
     @Volatile private var connection: PcLink.Connection? = null
     @Volatile private var running = false
 
+    /** Whether the PC keeps notes and copies the same here; null while it isn't linked. */
+    val syncs: Boolean?
+        get() = connection?.let { it.notes != null }
+
     /** The text the PC sent last: sending it back from the phone is pointless. */
     private var fromPc: String? = null
 
@@ -124,6 +128,11 @@ class LinkService : Service() {
                 onMain { sendBattery(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))) }
                 wait = 2_000L
                 tryLast = true
+                val notes = Notes.of(this)
+                c.notes?.let {
+                    notes.linked(it)
+                    send(c, listOf(Msg("sync")))
+                }
                 onMain {
                     island.setColors(c.colors)
                     island.setConnected(true)
@@ -138,6 +147,13 @@ class LinkService : Service() {
                         val text = message.text
                         when (message.t) {
                             "clip" -> if (!text.isNullOrEmpty()) onMain { fromPc(c.pcName, text) }
+                            "notes" -> message.items?.let {
+                                send(c, notes.listed(it, message.id))
+                                if (notes.keptBoth()) onMain { island.say("A note changed on both · Both kept", 4) }
+                            }
+                            "note" -> notes.arrived(message)
+                            "copies" -> send(c, Copies.listed(message.items))
+                            "copy" -> Copies.arrived(message)
                             "file", "file-part", "file-end" -> inbox.take(message) { name, size ->
                                 onMain { island.say("From PC · $name · ${size(size)}", 4) }
                             }?.let { arrived(c, message.id, it) }
@@ -151,6 +167,7 @@ class LinkService : Service() {
                     inbox.close()
                     pings.cancel(false)
                     connection = null
+                    notes.unlinked()
                     c.close()
                 }
                 onMain {
@@ -170,6 +187,22 @@ class LinkService : Service() {
             }
             if (running) wake.poll(wait, TimeUnit.MILLISECONDS)
         }
+    }
+
+    /** From the sender's thread: the one that reads must go on reading, or both ends could wait for each other. */
+    private fun send(c: PcLink.Connection, messages: List<Msg>) {
+        if (messages.isNotEmpty()) sender.execute { quietly { messages.forEach { c.send(it) } } }
+    }
+
+    /** Notes were changed on the phone: to the PC now, or when it is linked again. */
+    fun sendNotes() {
+        connection?.let { send(it, Notes.of(this).toSend()) }
+    }
+
+    /** A copy was pinned, unpinned or deleted on the phone. False when the PC isn't linked. */
+    fun changeCopy(message: Msg): Boolean {
+        send(connection ?: return false, listOf(message))
+        return true
     }
 
     /** Where it answered last, or where mDNS finds it now. */

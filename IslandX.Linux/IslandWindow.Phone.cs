@@ -20,6 +20,7 @@ partial class IslandWindow
     readonly PhonesFile _phones = SafeFile.Read<PhonesFile>(PhonesPath) ?? new();
     readonly DispatcherTimer _pairingEnds = new() { Interval = TimeSpan.FromMinutes(3) };
     PhoneLinkServer? _link;
+    PhoneSync? _sync;
     Announcer? _announcer;
     PairWindow? _pairWindow;
 
@@ -47,6 +48,7 @@ partial class IslandWindow
         if (_link is not null)
         {
             _link.Colors = [_s.Theme.BackgroundColor, _s.Theme.TextColor, _s.Theme.AccentColor];
+            _link.NotesId = _s.PhoneSyncEnabled ? _notes.File.Id : null;
         }
         _settingsWindow?.ShowPhones(_phones.Phones, _link is null ? [] : Addresses());
     }
@@ -82,6 +84,9 @@ partial class IslandWindow
             return;
         }
         _link = link;
+        _sync = SyncWithPhone(link);
+        _notes.Saved += _sync.SendNotes;
+        _notes.SaveSoon(); // Notes from before this got their ids just now: the phone has to find the same ones next time.
         _ = FileLinkAsync(link);
         _announcer = new Announcer();
         _ = PublishAsync(_announcer, link.Port);
@@ -102,7 +107,31 @@ partial class IslandWindow
         EndPairing();
         _link?.Dispose();
         _announcer?.Dispose();
-        (_link, _announcer) = (null, null);
+        if (_sync is not null)
+        {
+            _notes.Saved -= _sync.SendNotes;
+        }
+        (_link, _sync, _announcer) = (null, null, null);
+    }
+
+    /// <summary>The same notes and copied texts here and on the phone.</summary>
+    PhoneSync SyncWithPhone(PhoneLinkServer link)
+    {
+        var sync = new PhoneSync(link, () => _notes.File, () => _s.ClipboardHistoryEnabled ? _clips : null);
+        link.SyncReceived += sync.Take;
+        void Changed(Note note)
+        {
+            _notes.ChangedOnPhone(note);
+            _dash.NotesView.Refresh();
+        }
+        sync.NoteChanged += Changed;
+        sync.NoteDeleted += Changed;
+        sync.ClipsChanged += () =>
+        {
+            SavePins();
+            _dash.ClipboardView.Show(true, _clips);
+        };
+        return sync;
     }
 
     /// <summary>Settings > Phone > Pair a phone: for three minutes, a phone may ask to pair.</summary>

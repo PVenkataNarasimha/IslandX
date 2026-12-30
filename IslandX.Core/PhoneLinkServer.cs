@@ -53,6 +53,9 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
 
         public string PhoneId { get; } = phoneId;
 
+        /// <summary>The phone asked for the notes and copies ("sync"): an older app doesn't.</summary>
+        public volatile bool Syncs;
+
         public async Task SendAsync(LinkMessage message, CancellationToken cancel)
         {
             await _sending.WaitAsync(cancel);
@@ -102,6 +105,39 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
     /// <summary>The island's colours, sent to the phone so its island looks the same.</summary>
     public string[]? Colors { get; set; }
 
+    /// <summary>
+    /// The id of the PC's notes (<see cref="NotesFile.Id"/>) while notes and copies are kept the same on the phone;
+    /// null while they aren't. A connected phone connects again, to hear of a change.
+    /// </summary>
+    public string? NotesId
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+            field = value;
+            lock (_gate)
+            {
+                _session?.Close();
+            }
+        }
+    }
+
+    /// <summary>The connected phone takes part in keeping notes and copies the same.</summary>
+    public bool Syncs
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _session is { Syncs: true };
+            }
+        }
+    }
+
     /// <summary>The port it listens on: <see cref="PhoneLink.Port"/>, or the one given.</summary>
     public int Port { get; private set; }
 
@@ -124,6 +160,9 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
 
     /// <summary>The phone's battery: 0 to 100, and whether it is charging.</summary>
     public event Action<int, bool>? BatteryChanged;
+
+    /// <summary>The phone's part in keeping notes and copies the same: for <see cref="PhoneSync.Take"/>.</summary>
+    public event Action<LinkMessage>? SyncReceived;
 
     /// <summary>A file started arriving from the phone: its name and size.</summary>
     public event Action<string, long>? FileStarted;
@@ -162,6 +201,20 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
         }
         _ = SendQuietlyAsync(session, new LinkMessage { Type = "clip", Text = Shorten(text) });
         return true;
+    }
+
+    /// <summary>Sends the phone a message about notes or copies, if it takes part in that.</summary>
+    internal void Send(LinkMessage message)
+    {
+        Session? session;
+        lock (_gate)
+        {
+            session = _session;
+        }
+        if (session is { Syncs: true })
+        {
+            _ = SendQuietlyAsync(session, message);
+        }
     }
 
     /// <summary>
@@ -380,7 +433,7 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
         using var open = new LinkCipher(toPc);
         using var seal = new LinkCipher(toPhone);
         var session = new Session(id, stream, seal);
-        await session.SendAsync(new LinkMessage { Type = "ready", Name = pcName, Colors = Colors }, stop);
+        await session.SendAsync(new LinkMessage { Type = "ready", Name = pcName, Colors = Colors, Notes = NotesId }, stop);
         // Only the paired phone can seal this: anything else ends here.
         if (Open(await ReadAsync(stream, Step, stop), open) is not { Type: "ready" } ready)
         {
@@ -414,6 +467,10 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
                         break;
                     case "battery" when message.Level is int level:
                         Raise(() => BatteryChanged?.Invoke(Math.Clamp(level, 0, 100), message.Charging == true));
+                        break;
+                    case "sync" or "note-get" or "note-put" or "note-del" or "copy-get" or "copy-pin" or "copy-del" when NotesId is not null:
+                        session.Syncs |= message.Type == "sync";
+                        Raise(() => SyncReceived?.Invoke(message));
                         break;
                     case "file-stop" when message.Id is { } sent && _outgoing.TryRemove(sent, out var refused):
                         Refuse(refused, Shorten(message.Text ?? "The phone stopped it."));
