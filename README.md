@@ -53,7 +53,7 @@ Standalone: no Windhawk or other modding tools. First versions for [Ubuntu](#ubu
   - **Brightness:** a level bar when the built-in screen's brightness changes, like the volume one.
   - **Charged:** "Fully charged" (or "Charged · 80%" at a level you pick), so you can unplug.
   - **Caps Lock and Num Lock:** opt-in. "Caps Lock · On" when you press them.
-- **Updates itself** from this repository's GitHub Releases, downloading only what changed (usually a few MB, not the whole 68 MB package; see [RELEASING.md](RELEASING.md)).
+- **Updates itself** from this repository's GitHub Releases, downloading only what changed (usually a few MB, not the whole 57 MB package; see [RELEASING.md](RELEASING.md)).
 
 ## Install
 
