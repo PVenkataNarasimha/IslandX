@@ -1,6 +1,7 @@
 package io.github.islandx.phone
 
 import android.app.Activity
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
@@ -20,14 +21,12 @@ abstract class PageActivity : Activity() {
         private set
     protected val main = Handler(Looper.getMainLooper())
     private var shown: View? = null
+    private var bars = Rect()
 
     override fun onResume() {
         super.onResume()
         makeRoom()
     }
-
-    /** Lays the screen out again: the island may have come or gone. */
-    protected fun makeRoom() = shown?.requestApplyInsets()
 
     /** An empty page, to fill. */
     protected fun showPage() {
@@ -38,25 +37,29 @@ abstract class PageActivity : Activity() {
         show(ScrollView(this).apply { addView(page) })
     }
 
-    /**
-     * Android 15 draws apps under the system bars and the keyboard: the screen keeps clear of them, and of the
-     * island, which would cover a button.
-     */
+    /** Android 15 draws apps under the system bars and the keyboard: the screen keeps clear of them. */
     protected fun show(view: View) {
-        view.setOnApplyWindowInsetsListener { v, insets ->
-            val island = if (Island.isWanted(this)) resources.getDimensionPixelSize(R.dimen.island_room) else 0
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-                v.setPadding(bars.left, bars.top + island, bars.right, bars.bottom)
+        shown = view
+        view.setOnApplyWindowInsetsListener { _, insets ->
+            bars = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                Rect(i.left, i.top, i.right, i.bottom)
             } else {
                 @Suppress("DEPRECATION")
-                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop + island, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                Rect(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             }
+            makeRoom()
             insets
         }
-        shown = view
         setContentView(view)
+        makeRoom() // Before Android 15 the window itself keeps clear of the bars, and the view may never hear of them.
         view.requestApplyInsets()
+    }
+
+    /** Room for the bars, and for the island while it shows: it would cover a button. */
+    protected fun makeRoom() {
+        val island = if (Island.isWanted(this)) resources.getDimensionPixelSize(R.dimen.island_room) else 0
+        shown?.setPadding(bars.left, bars.top + island, bars.right, bars.bottom)
     }
 
     protected fun text(value: String, size: Float, bold: Boolean = false) = page.addView(TextView(this).apply {
