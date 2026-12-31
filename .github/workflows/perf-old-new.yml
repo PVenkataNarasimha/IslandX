@@ -27,11 +27,15 @@ jobs:
           if ($LASTEXITCODE) { throw 'windows-check failed' }
   update:
     runs-on: windows-latest
+    strategy: { fail-fast: false, matrix: { code: [old, new], run: [1, 2] } }
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
       - uses: actions/setup-dotnet@v5
         with: { dotnet-version: '10.0.x' }
+      - if: matrix.code == 'old'
+        run: git rm -rq IslandX.App; git checkout ${{ env.OLD }} -- IslandX.App
       - shell: powershell
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
@@ -49,7 +53,7 @@ jobs:
           $p = Get-AppxPackage IslandX; "installed $($p.Version)"
           Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!IslandX"
           $first = $null
-          foreach ($i in 1..60) {
+          foreach ($i in 1..36) {
             Start-Sleep 5
             $r = Get-Process IslandX -ErrorAction SilentlyContinue | Select-Object -First 1
             if (-not $first -and $r) { $first = $r.Id; "runs: $($r.Path)" }
@@ -60,6 +64,7 @@ jobs:
           "after $($i*5) s: installed $v, running $((Get-Process IslandX -ErrorAction SilentlyContinue).Path)"
           Get-ChildItem $d | Select-Object Name, Length
           Get-Content "$d\updates.json", "$d\islandx-app.log" -ErrorAction SilentlyContinue
+          Get-WinEvent -LogName Microsoft-Windows-AppXDeploymentServer/Operational -MaxEvents 400 -ErrorAction SilentlyContinue | Where-Object Message -Match 'IslandX' | Where-Object Message -Match 'restart|terminat|shut' | Select-Object -First 12 | ForEach-Object { "$($_.TimeCreated.ToString('HH:mm:ss')) $($_.Message)" }
           if ($v -ne '0.28.0.0' -or -not (Get-Process IslandX -ErrorAction SilentlyContinue)) { throw 'It did not update itself.' }
   ubuntu:
     runs-on: ubuntu-latest

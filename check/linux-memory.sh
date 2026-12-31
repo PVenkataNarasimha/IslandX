@@ -9,5 +9,5 @@ sleep 6; m "at rest"
 timeout 5 islandx page.search; sleep 2; xdotool type "islandx settings"; sleep 1.5; xdotool key Return; sleep 4
 w=$(xdotool search --pid $P --name ettings | tail -1); echo "settings window: ${w:-none}"; m "settings open"
 for i in $(seq 25); do xdotool key --window $w Page_Down 2>/dev/null; done; sleep 1
-xdotool windowclose $w; sleep 3; m "closed"; sleep 20; m "20 s later"
+xdotool key ctrl+w; sleep 1; echo "settings window now: $(xdotool search --onlyvisible --pid $P --name ettings | tail -1)"; sleep 3; m "closed"; sleep 20; m "20 s later"
 kill -0 $P && echo "still runs"; cat log.txt; kill $P $W
