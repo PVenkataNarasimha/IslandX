@@ -1,0 +1,23 @@
+using System.Net; using IslandX.Core;
+var keys=new System.Collections.Concurrent.ConcurrentDictionary<string,byte[]>(); var code=args[1];
+var notes=new NotesFile{Notes=[new(){Id="long",Text=new string('ü',NotesFile.MaxLength)},new(){Id="pc",Text="from the PC ✓ 😀\r\nline"}]}; var clips=new ClipboardHistory();
+clips.Add("copied on the PC 😀",DateTimeOffset.Now);
+var q=new System.Collections.Concurrent.BlockingCollection<Action>();
+var srv=new PhoneLinkServer("pc-id","Test PC",id=>keys.GetValueOrDefault(id)){Colors=["#000000","#FFFFFF","#7FE0C8"],Pairing=true,NotesId=notes.Id};
+SynchronizationContext.SetSynchronizationContext(new Q(q));
+var sync=new PhoneSync(srv,()=>notes,()=>clips);
+srv.SyncReceived+=sync.Take;
+srv.PairRequested+=r=>{File.WriteAllText(code,r.Code);r.Answer(true);};
+srv.PairEnded+=(_,p)=>{if(p!=null)keys[p.Id]=Convert.FromBase64String(p.Key);};
+srv.ClipReceived+=(_,t)=>{ if(t.StartsWith("copy ")){clips.Add(t,DateTimeOffset.Now);sync.SendClips();} else srv.SendClip("echo: "+t);};
+sync.NoteChanged+=n=>Console.WriteLine($"changed {n.Text.Replace("\n","|")[..Math.Min(80,n.Text.Length)]} pinned {n.Pinned}");
+srv.Start(int.Parse(args[0]),IPAddress.Loopback); Console.WriteLine("listening");
+new Timer(_=>Environment.Exit(0),null,1500000,-1);
+sync.NoteDeleted+=n=>Console.WriteLine($"deleted {n.Id}");
+sync.ClipsChanged+=()=>Console.WriteLine("copies "+string.Join(",",clips.Items.Select(c=>(c.Pinned?"*":"")+c.Text)));
+srv.ClipReceived+=(_,t)=>Console.WriteLine("clip "+t);
+srv.FileArrived+=f=>Console.WriteLine($"file {f.Path} {f.Problem}");
+srv.Inbox=Path.GetFullPath("inbox");Directory.CreateDirectory(srv.Inbox);
+srv.PhoneChanged+=async n=>{Console.WriteLine($"phone {n}"); if(n is null)return; File.WriteAllBytes("report.pdf",new byte[3_000_000]); await Task.Delay(1500); Console.WriteLine($"sent {await srv.SendFileAsync("report.pdf","application/pdf")}");};
+foreach(var a in q.GetConsumingEnumerable())a();
+class Q(System.Collections.Concurrent.BlockingCollection<Action> q):SynchronizationContext{public override void Post(SendOrPostCallback d,object? s)=>q.Add(()=>d(s));}

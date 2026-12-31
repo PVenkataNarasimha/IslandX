@@ -1,0 +1,69 @@
+import subprocess,re,time,sys,os,html
+bad=0; os.makedirs('shots',exist_ok=True)
+def adb(*a,binary=False):
+    r=subprocess.run(['adb',*a],capture_output=True,timeout=60); return r.stdout if binary else r.stdout.decode(errors='replace')
+def sh(c): return adb('shell',c)
+def ui():
+    for _ in range(4):
+        sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml'); x=sh('cat /sdcard/u.xml')
+        if '<hierarchy' in x: return x
+        time.sleep(1)
+    return ''
+def nodes():
+    for m in re.finditer(r'<node [^>]*>',ui()):
+        n=dict(re.findall(r'([\w-]+)="([^"]*)"',m.group(0))); n['text']=html.unescape(n['text']); yield n
+def find(t,cls=''): return next((n for n in nodes() if t.lower() in n['text'].lower() and cls in n['class']),None)
+def wait(t,s=25,cls=''):
+    e=time.time()+s
+    while time.time()<e:
+        n=find(t,cls)
+        if n: return n
+        time.sleep(.5)
+def centre(n):
+    a=list(map(int,re.findall(r'\d+',n['bounds']))); return (a[0]+a[2])//2,(a[1]+a[3])//2
+def tap(t,cls='',hold=False,s=25):
+    n=wait(t,s,cls)
+    if not n: check('there is "%s" to tap'%t,False); return
+    x,y=centre(n); sh(f'input swipe {x} {y} {x} {y} 900' if hold else f'input tap {x} {y}'); time.sleep(1.2)
+def shot(f): open(f'shots/{f}.png','wb').write(adb('exec-out','screencap','-p',binary=True))
+def host(): return open('host.log',encoding='utf-8').read()
+def check(w,ok,got=''):
+    global bad; bad+=not ok; print('ok  ' if ok else 'BAD ',w,got if not ok else '',flush=True)
+    if not ok: shot('bad-%d'%bad); print([n['text'] for n in nodes() if n['text']][:30])
+def told(t,s=15):
+    e=time.time()+s
+    while time.time()<e:
+        if t in host(): return True
+        time.sleep(.3)
+    return False
+P='io.github.islandx.phone'
+sdk=int(sh('getprop ro.build.version.sdk')); print('Android sdk',sdk)
+sh(f'pm grant {P} android.permission.POST_NOTIFICATIONS'); sh(f'appops set {P} SYSTEM_ALERT_WINDOW allow')
+sh('settings put global window_animation_scale 0; settings put global transition_animation_scale 0')
+sh(f'am start -n {P}/.MainActivity'); check('the app opens',bool(wait('Pair with your PC',40))); shot('1-pair')
+n=next((n for n in nodes() if 'EditText' in n['class']),None)
+if n: x,y=centre(n); sh(f'input tap {x} {y}'); time.sleep(1); sh('input text 10.0.2.2:47999'); time.sleep(1); sh('input keyevent 111'); time.sleep(1)
+b=[n for n in nodes() if n['text'].lower()=='pair' and 'Button' in n['class']]
+if b: x,y=centre(b[-1]); sh(f'input tap {x} {y}')
+check('the code shows',bool(wait('Pair with Test PC?'))); shot('2-code')
+b=[n for n in nodes() if n['text'].lower()=='pair' and 'Button' in n['class']]
+if b: x,y=centre(b[-1]); sh(f'input tap {x} {y}')
+check('linked',bool(wait('Linked with Test PC'))); check('the PC says so too',told('phone ')); time.sleep(3); shot('3-linked')
+check('a file from the PC went',told('sent True',30)); check('it is on the phone','report.pdf' in sh('find /sdcard/Download /sdcard/Android -name "report*" 2>/dev/null'))
+tap('Notes','Button'); check('the PC note is listed',bool(wait('from the PC'))); check('it says they are the same',bool(find('The same on Test PC'))); shot('4-notes')
+tap('New note'); time.sleep(1); sh('input text milk'); sh('input keyevent 66'); sh('input text eggs'); time.sleep(.5); shot('5-editor-keyboard')
+tap('Tick'); check('the new note reached the PC',told('milk|[ ] eggs')); tap('Pin','Button'); check('pinned there',told('pinned True')); shot('6-editor')
+sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3); check('turned: the note stays open',bool(find('[ ] eggs'))); shot('7-turned')
+sh('settings put system user_rotation 0'); time.sleep(3)
+tap('Done'); check('back in the list, with its progress',bool(wait('0/1 done'))); shot('8-list')
+tap('from the PC',hold=True); tap('Delete','Button'); check('deleted on the PC',told('deleted pc'))
+sh('input keyevent 4'); check('back to the first screen',bool(wait('Linked with Test PC')))
+tap('Copied texts','Button'); check('the PC copy is listed',bool(wait('copied on the PC'))); shot('9-copies')
+tap('copied on the PC',hold=True); shot('10-more'); tap('Pin'); check('pinned on the PC',told('*copied on the PC')); check('and here',bool(wait('Pinned')))
+sh('input keyevent 4')
+sh(f'am start -n {P}/.ShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "copy_from_phone"'); check('shared text reached the PC',told('clip copy_from_phone'))
+sh(f'am start -a io.github.islandx.phone.NEW_NOTE -n {P}/.CopiesActivity'); check('its copy is in the list',bool(wait('copy_from_phone')))
+sh(f'am force-stop {P}'); sh(f'am start -n {P}/.MainActivity'); wait('Linked with'); tap('Notes','Button'); check('notes stay after the app was closed',bool(wait('milk')))
+sh('cmd uimode night yes'); time.sleep(3); shot('11-dark')
+c=adb('logcat','-b','crash','-d'); check('no crash',P not in c,c[-1500:])
+print(bad,'bad'); sys.exit(bad>0)
