@@ -38,6 +38,9 @@ public sealed class ClipboardItem
     /// <summary>Pinned items are listed first and never pushed out by new copies.</summary>
     public bool Pinned { get; internal set; }
 
+    /// <summary>The app it was copied in marked it to stay on this PC: it doesn't go to the phone.</summary>
+    public bool OnlyHere { get; internal init; }
+
     /// <summary>One line for a list: the text, "report.pdf + 2 more" or "Picture · 1600 × 900".</summary>
     public string Label => Kind switch
     {
@@ -92,7 +95,8 @@ public sealed class ClipboardHistory
     public bool CanPin => _pinned.Count < MaxPinned;
 
     /// <summary>Adds copied text; the same text again moves to the top. Returns false if it was ignored (empty).</summary>
-    public bool Add(string? text, DateTimeOffset now)
+    /// <param name="onlyHere">See <see cref="ClipboardItem.OnlyHere"/>.</param>
+    public bool Add(string? text, DateTimeOffset now, bool onlyHere = false)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -102,7 +106,7 @@ public sealed class ClipboardHistory
         {
             text = text[..MaxLength];
         }
-        return Add(new ClipboardItem(ClipKind.Text, text, [], null, now));
+        return Add(new ClipboardItem(ClipKind.Text, text, [], null, now) { OnlyHere = onlyHere });
     }
 
     /// <summary>Adds copied files (full paths); the same files again move to the top. Returns false if there were none.</summary>
@@ -200,7 +204,7 @@ public sealed class ClipboardHistory
     public ClipPinsFile SavePins() => new()
     {
         Pins = _pinned.Where(i => i.Kind != ClipKind.Picture)
-            .Select(i => new SavedClip { Text = i.Kind == ClipKind.Text ? i.Text : null, Files = i.Kind == ClipKind.Files ? [.. i.Files] : null, Copied = i.Copied })
+            .Select(i => new SavedClip { Text = i.Kind == ClipKind.Text ? i.Text : null, Files = i.Kind == ClipKind.Files ? [.. i.Files] : null, Copied = i.Copied, OnlyHere = i.OnlyHere })
             .ToList(),
     };
 
@@ -224,7 +228,7 @@ public sealed class ClipboardHistory
             else if (!string.IsNullOrWhiteSpace(saved?.Text))
             {
                 string text = saved.Text.Length > MaxLength ? saved.Text[..MaxLength] : saved.Text;
-                item = new ClipboardItem(ClipKind.Text, text, [], null, saved.Copied);
+                item = new ClipboardItem(ClipKind.Text, text, [], null, saved.Copied) { OnlyHere = saved.OnlyHere };
             }
             if (item is null || _pinned.Any(item.SameAs))
             {
@@ -291,4 +295,5 @@ public sealed class SavedClip
     public string? Text { get; set; }
     public List<string>? Files { get; set; }
     public DateTimeOffset Copied { get; set; }
+    public bool OnlyHere { get; set; }
 }

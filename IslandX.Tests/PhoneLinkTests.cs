@@ -127,7 +127,7 @@ public sealed class PhoneLinkTests
     // The server, with a stand-in for the phone that does what the Android app does. It listens on this computer only:
     // a program that listens on the network makes Windows ask the user about its firewall.
 
-    sealed class TestPhone(int port) : IDisposable
+    internal sealed class TestPhone(int port) : IDisposable
     {
         readonly TcpClient _client = new("127.0.0.1", port);
         LinkCipher? _seal, _open;

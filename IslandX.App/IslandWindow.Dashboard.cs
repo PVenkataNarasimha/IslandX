@@ -139,7 +139,7 @@ public partial class IslandWindow
         d.ClipboardClear += () =>
         {
             _clips.ClearUnpinned(); // Like Windows' own history: pins stay until unpinned.
-            RefreshDashboard();
+            ShowClipboardChange();
         };
         d.ClipboardDelete += item =>
         {
@@ -148,7 +148,7 @@ public partial class IslandWindow
             {
                 SaveClipPins();
             }
-            RefreshDashboard();
+            ShowClipboardChange();
         };
         d.ClipboardPin += item =>
         {
@@ -156,7 +156,7 @@ public partial class IslandWindow
             {
                 SaveClipPins();
             }
-            RefreshDashboard();
+            ShowClipboardChange();
         };
         d.ClipboardCopy += CopyFromHistory;
 
@@ -617,7 +617,7 @@ public partial class IslandWindow
         {
             AddClipPicture(pixels, now);
         }
-        else if (copy.Files is { } files ? _clips.AddFiles(files, now) : _clips.Add(copy.Text, now))
+        else if (copy.Files is { } files ? _clips.AddFiles(files, now) : _clips.Add(copy.Text, now, copy.OnlyHere))
         {
             ShowClipboardChange();
         }
@@ -629,6 +629,7 @@ public partial class IslandWindow
         {
             View.Dashboard.SetClipboard(_clips.Items, _clips.CanPin, true, DateTimeOffset.Now);
         }
+        _sync?.SendClips();
     }
 
     /// <summary>
@@ -711,6 +712,7 @@ public partial class IslandWindow
     {
         ForgetClipboard();
         RefreshDashboard();
+        _sync?.SendClips();
     }
 
     // Notes (notes.json on this PC)
@@ -812,12 +814,13 @@ public partial class IslandWindow
     {
         _notesSaveTimer.Stop();
         Save(NotesPath, _notes);
+        _sync?.SendNotes();
     }
 
     /// <summary>For Settings > Privacy.</summary>
     public void DeleteAllNotes()
     {
-        _notes = new NotesFile();
+        _notes.Notes.Clear();
         SaveNotes();
         RefreshDashboard();
     }

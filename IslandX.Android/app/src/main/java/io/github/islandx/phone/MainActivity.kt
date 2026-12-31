@@ -2,7 +2,6 @@ package io.github.islandx.phone
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Intent
@@ -11,17 +10,12 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
-import android.view.WindowInsets
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -30,36 +24,19 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * The app's one screen, in English as the PC app is: what it needs (showing over other apps, notifications), pairing with the PC (found on
- * the network, or by its address), and once paired, the island's switch, sending now, and forgetting the PC.
+ * The app's first screen, in English as the PC app is: what it needs (showing over other apps, notifications), pairing with the PC (found on
+ * the network, or by its address), and once paired, the notes and copies, the island's switch,
+ * sending now, and forgetting the PC.
  */
 @SuppressLint("SetTextI18n")
-class MainActivity : Activity() {
+class MainActivity : PageActivity() {
     private lateinit var store: Store
-    private lateinit var page: LinearLayout
-    private val main = Handler(Looper.getMainLooper())
     private var waiting: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
-        page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(24))
-        }
-        val scroll = ScrollView(this).apply { addView(page) }
-        // Android 15 draws apps under the system bars: the page keeps clear of them.
-        scroll.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            } else {
-                @Suppress("DEPRECATION")
-                view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            }
-            insets
-        }
-        setContentView(scroll)
+        showPage()
     }
 
     override fun onResume() {
@@ -177,6 +154,8 @@ class MainActivity : Activity() {
 
     private fun showLinked(pc: PairedPc) {
         heading("Linked with ${pc.name}")
+        button("Notes") { startActivity(Intent(this, NotesActivity::class.java)) }
+        button("Copied texts") { startActivity(Intent(this, CopiesActivity::class.java)) }
         note("The dot on the island is lit while the PC is linked. IslandX keeps the link in the background.")
         page.addView(Switch(this).apply {
             text = "Show the island"
@@ -215,9 +194,10 @@ class MainActivity : Activity() {
         button("Forget ${pc.name}") {
             AlertDialog.Builder(this)
                 .setTitle("Forget ${pc.name}?")
-                .setMessage("The link ends. To link again, pair again; forget this phone on the PC too (IslandX Settings > Phone).")
+                .setMessage("The link ends. Your notes stay on both. To link again, pair again; forget this phone on the PC too (IslandX Settings > Phone).")
                 .setPositiveButton("Forget") { _, _ ->
                     store.pc = null
+                    Copies.forget()
                     stopService(Intent(this, LinkService::class.java))
                     render()
                 }
@@ -250,40 +230,6 @@ class MainActivity : Activity() {
         val port = parts.getOrNull(1)?.toIntOrNull() ?: Link.PORT
         return if (parts.size <= 2 && port in 1..65535) host to port else null
     }
-
-    private fun text(value: String, size: Float, bold: Boolean = false) = page.addView(TextView(this).apply {
-        text = value
-        textSize = size
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, dp(8), 0, dp(4))
-    })
-
-    private fun heading(value: String) {
-        text(value, 19f, bold = true)
-        page.getChildAt(page.childCount - 1).setPadding(0, dp(24), 0, dp(4))
-    }
-
-    private fun note(value: String) = page.addView(noteView(value))
-
-    private fun noteView(value: String) = TextView(this).apply {
-        text = value
-        textSize = 14f
-        alpha = 0.75f
-        setPadding(0, dp(4), 0, dp(8))
-    }
-
-    private fun button(label: String, click: () -> Unit) = page.addView(buttonView(label, click))
-
-    private fun buttonView(label: String, click: () -> Unit) = Button(this).apply {
-        text = label
-        isAllCaps = false
-        setOnClickListener { click() }
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
-    }
-
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
-
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
         const val PICK_FILES = 2

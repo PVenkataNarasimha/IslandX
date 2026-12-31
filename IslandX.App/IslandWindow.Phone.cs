@@ -26,6 +26,7 @@ public partial class IslandWindow
     readonly DispatcherTimer _pairingEnds = new() { Interval = TimeSpan.FromMinutes(3) };
     PhonesFile? _phones;
     PhoneLinkServer? _link;
+    PhoneSync? _sync;
     Announcer? _announcer;
     PairWindow? _pairWindow;
 
@@ -94,6 +95,8 @@ public partial class IslandWindow
         if (_link is not null)
         {
             _link.Colors = [_s.Theme.BackgroundColor, _s.Theme.TextColor, _s.Theme.AccentColor];
+            _link.NotesId = _s.PhoneSyncEnabled ? _notes.Id : null;
+            _sync?.SendClips(); // The clipboard history may be on or off now.
         }
         View.Pill.AllowDrop = _link is not null;
     }
@@ -136,6 +139,8 @@ public partial class IslandWindow
             return;
         }
         _link = link;
+        _sync = SyncWithPhone(link);
+        ScheduleNotesSave(); // Notes from before this got their ids just now: the phone has to find the same ones next time.
         _announcer = new Announcer();
         _ = AnnounceAsync(_announcer, link.Port);
         PhoneLinkProblem = null;
@@ -156,8 +161,40 @@ public partial class IslandWindow
         EndPairing();
         _link?.Dispose();
         _announcer?.Dispose();
-        (_link, _announcer, PhoneLinkProblem) = (null, null, null);
+        (_link, _sync, _announcer, PhoneLinkProblem) = (null, null, null, null);
         PhonesChanged?.Invoke();
+    }
+
+    /// <summary>The same notes and copied texts here and on the phone.</summary>
+    PhoneSync SyncWithPhone(PhoneLinkServer link)
+    {
+        var sync = new PhoneSync(link, () => _notes, () => _s.ClipboardHistoryEnabled ? _clips : null);
+        link.SyncReceived += sync.Take;
+        sync.NoteChanged += note =>
+        {
+            NoteReminder.Sync(note, DateTime.Now);
+            ShowPhoneNotes();
+        };
+        sync.NoteDeleted += _ => ShowPhoneNotes();
+        sync.ClipsChanged += () =>
+        {
+            SaveClipPins();
+            if (_dashboard)
+            {
+                View.Dashboard.SetClipboard(_clips.Items, _clips.CanPin, true, DateTimeOffset.Now);
+            }
+        };
+        return sync;
+    }
+
+    void ShowPhoneNotes()
+    {
+        UpdateNoteReminderTimer();
+        ScheduleNotesSave();
+        if (_dashboard)
+        {
+            View.Dashboard.SetNotes(SortedNotes(), null, DateTimeOffset.Now); // The open note stays open.
+        }
     }
 
     /// <summary>"Pair a phone", in Settings > Phone, Search and the shortcuts: for three minutes, a phone may ask to pair.</summary>

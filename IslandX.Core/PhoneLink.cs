@@ -149,7 +149,9 @@ public static class PhoneLink
 /// <summary>
 /// One message. "t" says what it is: pair, pair-key, pair-open, pair-ok, pair-no; hello, unknown; then, sealed,
 /// ready, clip, ping, pong, a file's file, file-part, file-end, file-stop (see <see cref="FileInbox"/>), and from
-/// the phone, notice (a notification: the app's name and its text) and battery.
+/// the phone, notice (a notification: the app's name and its text) and battery. The same notes and copies on both:
+/// from the phone sync, note-get, note-put, note-del, copy-get, copy-pin, copy-del; from the PC notes, note, copies,
+/// copy (see <see cref="PhoneSync"/>).
 /// </summary>
 public sealed record LinkMessage
 {
@@ -191,7 +193,28 @@ public sealed record LinkMessage
 
     /// <summary>The phone is charging ("battery").</summary>
     public bool? Charging { get; init; }
+
+    /// <summary>
+    /// In "ready": the id of the PC's notes, when it keeps notes and copies the same on the phone. Another id than the
+    /// phone knows means other notes (a new PC, or its file was lost): the phone then adds its own to them.
+    /// </summary>
+    public string? Notes { get; init; }
+
+    /// <summary>All notes ("notes") or copied texts ("copies") there are on the PC.</summary>
+    public List<SyncItem>? Items { get; init; }
+
+    /// <summary>What to send ("note-get", "copy-get"), or the fingerprints the phone knew a note by ("note-put", "note-del").</summary>
+    public string[]? Ids { get; init; }
+
+    /// <summary>A note or copy is pinned.</summary>
+    public bool? Pinned { get; init; }
+
+    /// <summary>When a note was changed: milliseconds since 1970.</summary>
+    public long? At { get; init; }
 }
+
+/// <summary>A note or a copied text in the PC's list. A copy's id is the fingerprint of its text.</summary>
+public sealed record SyncItem(string Id, string? Hash = null, bool? Pinned = null, long? At = null);
 
 /// <summary>The one-time code in a message ("Your OTP is 482913"), so it can be copied on the PC at once.</summary>
 public static partial class OneTimeCode

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Holding the app's icon: straight to a new note, or to what was copied. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/ic_launcher"
+        android:shortcutId="new_note"
+        android:shortcutShortLabel="@string/new_note">
+        <intent
+            android:action="io.github.islandx.phone.NEW_NOTE"
+            android:targetClass="io.github.islandx.phone.NotesActivity"
+            android:targetPackage="io.github.islandx.phone" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_launcher"
+        android:shortcutId="copies"
+        android:shortcutShortLabel="@string/copies">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="io.github.islandx.phone.CopiesActivity"
+            android:targetPackage="io.github.islandx.phone" />
+    </shortcut>
+</shortcuts>

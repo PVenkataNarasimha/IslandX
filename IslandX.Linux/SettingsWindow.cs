@@ -174,6 +174,8 @@ sealed class SettingsWindow : Window
 
                     Heading("Phone"),
                     Shared("Link IslandX on my phone: what I copy goes both ways", s => s.PhoneLinkEnabled, v => _s.PhoneLinkEnabled = v),
+                    Check("The same notes and copied texts on the phone", _s.PhoneSyncEnabled, v => _s.PhoneSyncEnabled = v),
+                    Hint("What you write, change or delete on one is so on the other. Copied texts need the clipboard page, above; pictures and files don't go with them: send those as files."),
                     Button("Pair a phone", pairPhone),
                     Button("Send files to the phone", sendFiles),
                     Hint($"Or drop files on the island{(Os.HasFilesScripts ? ", or pick Scripts > Send to phone on them in Files" : "")}. What the phone sends lands in Downloads."),

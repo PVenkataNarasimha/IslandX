@@ -25,7 +25,9 @@ Standalone: no Windhawk or other modding tools. First versions for [Ubuntu](#ubu
   copy on the PC is on the phone's clipboard at once, and what you copy on the phone comes to the PC with a tap on
   the phone's island. You pair once on the same Wi-Fi by comparing a code on both screens. Files go both
   ways too: drop them on the island (or Settings > Phone > *Send files to the phone*), and what the phone shares lands
-  in Downloads. A link from the phone opens in your browser with a click, and if you allow it on the phone, its
+  in Downloads. Your notes and the texts in the clipboard history are the same on both: write, change, pin or
+  delete one on either, and it is so on the other; the phone keeps the notes, so you can write while the PC is off.
+  A link from the phone opens in your browser with a click, and if you allow it on the phone, its
   notifications show on the island and a one-time code in one is copied at once (it stays out of clipboard histories).
   Everything goes encrypted, on that network only; copies that a password manager marks as private stay on the PC, and
   nothing listens while it is off.
@@ -89,8 +91,8 @@ theme can follow Windows' light and dark mode, with a theme of your choice for e
 
 Settings: `%LOCALAPPDATA%\IslandX\settings.json`, applied live when saved. Errors go to
 `islandx-app.log` in the same folder. Nothing leaves the PC except the weather (opt-in,
-Open-Meteo), update checks (GitHub) and, with a phone linked (opt-in), the texts you copy and the files you send: those go to that
-phone only, over your own network. *Search the web* in Search opens your browser with what you typed.
+Open-Meteo), update checks (GitHub) and, with a phone linked (opt-in), the texts you copy, your notes and the files
+you send: those go to that phone only, over your own network. *Search the web* in Search opens your browser with what you typed.
 
 ## Ubuntu
 

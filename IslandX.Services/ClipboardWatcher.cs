@@ -47,7 +47,7 @@ public static class ClipboardWatcher
             }
             if (text && ReadText() is { } s && !string.IsNullOrWhiteSpace(s))
             {
-                return new ClipboardCopy(s, null, null);
+                return new ClipboardCopy(s, null, null, OnlyHere: IsOff(CanGoToOtherDevices));
             }
             return picture && ReadDib() is { } pixels ? new ClipboardCopy(null, null, pixels) : null;
         }
@@ -311,4 +311,5 @@ public static class ClipboardWatcher
 }
 
 /// <summary>A copy read for clipboard history: one of <see cref="Text"/>, <see cref="Files"/> or <see cref="Picture"/>.</summary>
-public sealed record ClipboardCopy(string? Text, IReadOnlyList<string>? Files, BgraPixels? Picture);
+/// <param name="OnlyHere">The app it was copied in keeps it from the user's other devices.</param>
+public sealed record ClipboardCopy(string? Text, IReadOnlyList<string>? Files, BgraPixels? Picture, bool OnlyHere = false);

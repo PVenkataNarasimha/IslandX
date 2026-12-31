@@ -166,6 +166,21 @@ sealed class NotesPage : UserControl
         ShowHint();
     }
 
+    /// <summary>The phone changed the notes: the open one stays open, with the caret where it was.</summary>
+    public void Refresh()
+    {
+        if (_note is not null && _notes.All.Contains(_note) && _note.Text == (_editor.Text ?? ""))
+        {
+            var (start, end, line, bar) = (_editor.SelectionStart, _editor.SelectionEnd, _reminderLine, _reminderBar.IsVisible);
+            Open(_note);
+            (_editor.SelectionStart, _editor.SelectionEnd, _reminderLine, _reminderBar.IsVisible) = (start, end, line, bar);
+            return;
+        }
+        int caret = _editor.CaretIndex;
+        Open(_note is not null && _notes.All.Contains(_note) ? _note : _notes.All.FirstOrDefault());
+        _editor.CaretIndex = Math.Min(caret, _editor.Text?.Length ?? 0);
+    }
+
     static string Title(Note n) => NoteSummary.Of(n.Text) is { Total: > 0 } s ? $"{s.Done}/{s.Total} {s.Title}" : NoteSummary.Of(n.Text).Title;
 
     /// <summary>Opens a new note, or the empty one already there, starting with <paramref name="text"/>.</summary>

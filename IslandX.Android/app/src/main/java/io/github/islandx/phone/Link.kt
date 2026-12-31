@@ -201,6 +201,13 @@ data class Msg(
     /** The phone's battery, 0 to 100, and whether it charges ("battery"). */
     val level: Int? = null,
     val charging: Boolean? = null,
+    /** Notes and copies, the same on both (see Notes and Copies): the PC's notes' id, what it has, what is asked for or known. */
+    val notes: String? = null,
+    val items: List<SyncItem>? = null,
+    val ids: List<String>? = null,
+    val pinned: Boolean? = null,
+    /** When a note was changed: milliseconds since 1970. */
+    val at: Long? = null,
 ) {
     fun encode(): ByteArray {
         val o = JSONObject().put("t", t)
@@ -217,6 +224,11 @@ data class Msg(
         hash?.let { o.put("hash", it) }
         level?.let { o.put("level", it) }
         charging?.let { o.put("charging", it) }
+        notes?.let { o.put("notes", it) }
+        items?.let { o.put("items", JSONArray(it.map { i -> i.json() })) }
+        ids?.let { o.put("ids", JSONArray(it)) }
+        pinned?.let { o.put("pinned", it) }
+        at?.let { o.put("at", it) }
         return o.toString().toByteArray(Charsets.UTF_8)
     }
 
@@ -232,6 +244,11 @@ data class Msg(
                     o.text("data")?.let { d -> PcLink.unbase64(d) }, o.text("hash"),
                     if (o.has("level") && !o.isNull("level")) o.getInt("level") else null,
                     if (o.has("charging") && !o.isNull("charging")) o.getBoolean("charging") else null,
+                    notes = o.text("notes"),
+                    items = o.optJSONArray("items")?.let { a -> List(a.length()) { i -> SyncItem.of(a.getJSONObject(i)) } },
+                    ids = o.optJSONArray("ids")?.let { a -> List(a.length()) { i -> a.optString(i) } },
+                    pinned = if (o.has("pinned") && !o.isNull("pinned")) o.getBoolean("pinned") else null,
+                    at = if (o.has("at") && !o.isNull("at")) o.getLong("at") else null,
                 )
             }
         } catch (e: JSONException) {
@@ -241,5 +258,16 @@ data class Msg(
         }
 
         private fun JSONObject.text(name: String): String? = if (has(name) && !isNull(name)) optString(name).ifEmpty { null } else null
+    }
+}
+
+/** A note or a copied text in the PC's list: a note with its content's fingerprint; a copy's id is its fingerprint. */
+data class SyncItem(val id: String, val hash: String? = null, val pinned: Boolean = false, val at: Long = 0) {
+    fun json(): JSONObject = JSONObject().put("id", id).putOpt("hash", hash).put("pinned", pinned).put("at", at)
+
+    companion object {
+        fun of(o: JSONObject) = SyncItem(
+            o.getString("id"), if (o.isNull("hash")) null else o.optString("hash"), o.optBoolean("pinned"), o.optLong("at"),
+        )
     }
 }
