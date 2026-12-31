@@ -73,6 +73,18 @@ sh(f'am start -n {P}/.MainActivity'); time.sleep(1); tap('Copied texts','Button'
 for _ in range(5): sh(f'am force-stop {P}'); time.sleep(1); sh(f'am start -n {P}/.MainActivity'); time.sleep(4)
 check('linked again after each stop',bool(wait('Linked with')))
 tap('Notes','Button'); check('notes stay after the app was closed',bool(wait('milk')))
+# The PC goes: tries get rare while the screen is off, and come at once when it is on again.
+import socket,threading
+subprocess.run(['pkill','-f','host.dll']); time.sleep(1); tries=[]
+l=socket.socket(); l.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); l.bind(('127.0.0.1',47999)); l.listen(9)
+def take():
+    while True:
+        c,_=l.accept(); tries.append(time.time()); c.close()
+threading.Thread(target=take,daemon=True).start()
+sh('input keyevent 223'); t0=time.time(); time.sleep(100); n=len(tries); print('tries, screen off:',[round(t-t0) for t in tries])
+check('few tries while the screen is off',1<=n<=8,n); t1=time.time(); sh('input keyevent 224'); time.sleep(4)
+check('tried at once with the screen on',any(t>t1 for t in tries))
+sh('input keyevent 82'); time.sleep(1); sh(f'am start -n {P}/.MainActivity'); time.sleep(2); shot('10a-screen-on')
 sh('cmd uimode night yes'); time.sleep(3); shot('11-dark')
 c=adb('logcat','-b','crash','-d'); check('no crash',P not in c,c[-1500:])
 print(bad,'bad'); sys.exit(bad>0)

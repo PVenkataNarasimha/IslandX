@@ -1,0 +1,81 @@
+# Temporary: old against new, and the self-update of a smaller package. Not for main.
+name: Old against new
+on: { push: { branches: [sri-charan-perf-check] } }
+permissions: { contents: read }
+env: { OLD: 0ecad79382f4e5009ee3c84dcca7732a4b2bd668 }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '10.0.x' }
+      - shell: pwsh
+        run: |
+          git worktree add -q ../old $env:OLD
+          foreach ($x in @('../old', 'old'), @('.', 'new')) {
+            dotnet publish "$($x[0])/IslandX.App" -c Release -r win-x64 --self-contained -o "out/$($x[1])" -p:DebugType=none -p:SatelliteResourceLanguages=en -v q
+            if ($LASTEXITCODE) { throw 'publish failed' }
+          }
+          '{"AppFilesMB": 1000}' | Set-Content budget.json
+          foreach ($n in 'old', 'new', 'old', 'new', 'old', 'new') { "=== $n"; ./tools/perf/perf-check.ps1 -Exe "out/$n/IslandX.exe" -Budget budget.json -SettleSeconds 8 -IdleSeconds 20 }
+      - shell: pwsh
+        run: |
+          dotnet run tools/windows-check.cs out/new/IslandX.exe artifacts/windows-pictures
+          if ($LASTEXITCODE) { throw 'windows-check failed' }
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '10.0.x' }
+      - shell: powershell
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          (Get-Content Directory.Build.props -Raw) -replace '<Version>[^<]*</Version>', '<Version>0.27.9</Version>' | Set-Content Directory.Build.props
+          ./packaging/build.ps1
+          gh release download v0.28.0 -p '*.msix' -D real
+          $theirs = (Get-AuthenticodeSignature (Get-Item real/*.msix)).SignerCertificate
+          [IO.File]::WriteAllBytes("$pwd/theirs.cer", $theirs.Export('Cert'))
+          foreach ($c in "$pwd/theirs.cer", "$pwd/artifacts/IslandX-0.27.9/IslandX.cer") { Import-Certificate $c -CertStoreLocation Cert:\LocalMachine\TrustedPeople }
+          "packages: ours $((Get-Item artifacts/IslandX-0.27.9/*.msix).Length/1MB) MB, 0.28.0 $((Get-Item real/*.msix).Length/1MB) MB"
+          Remove-Item real -Recurse
+          $d = "$env:LOCALAPPDATA\IslandX"; New-Item -ItemType Directory -Force $d | Out-Null
+          [IO.File]::WriteAllText("$d\settings.json", '{"SettingsVersion": 5, "UpdatesAutoCheck": true, "UpdatesAutoDownload": true, "UpdatesAutoInstall": true}')
+          Add-AppxPackage (Get-Item artifacts/IslandX-0.27.9/*.msix).FullName
+          $p = Get-AppxPackage IslandX; "installed $($p.Version)"
+          Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!IslandX"
+          $first = $null
+          foreach ($i in 1..60) {
+            Start-Sleep 5
+            $r = Get-Process IslandX -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $first -and $r) { $first = $r.Id; "runs: $($r.Path)" }
+            $v = (Get-AppxPackage IslandX).Version
+            if ($v -eq '0.28.0.0' -and $r -and $r.Id -ne $first) { break }
+          }
+          Start-Sleep 5
+          "after $($i*5) s: installed $v, running $((Get-Process IslandX -ErrorAction SilentlyContinue).Path)"
+          Get-ChildItem $d | Select-Object Name, Length
+          Get-Content "$d\updates.json", "$d\islandx-app.log" -ErrorAction SilentlyContinue
+          if ($v -ne '0.28.0.0' -or -not (Get-Process IslandX -ErrorAction SilentlyContinue)) { throw 'It did not update itself.' }
+  ubuntu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '10.0.x' }
+      - run: |
+          git worktree add -q ../old $OLD
+          (cd ../old && packaging/linux/build-deb.sh > /dev/null); packaging/linux/build-deb.sh > /dev/null
+          ls -l ../old/artifacts/*.deb artifacts/*.deb
+          sudo apt-get update -qq; sudo apt-get install -y -qq xvfb openbox xdotool > /dev/null
+          for n in old new old new; do
+            [ $n = old ] && deb=$(ls $PWD/../old/artifacts/*.deb) || deb=$(ls $PWD/artifacts/*.deb)
+            sudo apt-get install -y -qq --reinstall --allow-downgrades $deb > /dev/null 2>&1; echo "== $n $(du -sm /usr/lib/islandx | cut -f1) MB on disk"
+            n=$n xvfb-run -a -s "-screen 0 1920x1080x24" bash check/linux-memory.sh
+          done

@@ -1,6 +1,6 @@
 # Temporary: tries the phone app on emulated phones. Not for main.
 name: Phone screens check
-on: { push: { branches: [sri-charan-phone-screens-check] } }
+on: { push: { branches: [sri-charan-perf-check] } }
 permissions: { contents: read }
 jobs:
   phone:
