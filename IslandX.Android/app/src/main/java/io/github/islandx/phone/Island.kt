@@ -154,4 +154,12 @@ class Island(private val context: Context) {
     }
 
     private fun dp(value: Int) = (value * density).toInt()
+
+    companion object {
+        /** Whether it shows while the app is used: with a PC, switched on, and allowed over other apps. */
+        fun isWanted(context: Context): Boolean {
+            val store = Store(context)
+            return store.pc != null && store.islandOn && Settings.canDrawOverlays(context)
+        }
+    }
 }

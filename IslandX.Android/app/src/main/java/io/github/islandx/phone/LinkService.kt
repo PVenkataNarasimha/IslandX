@@ -256,6 +256,8 @@ class LinkService : Service() {
                     .setContentTitle("From your PC")
                     .setContentText(a.name)
                     .setContentIntent(open)
+                    // On its own: joined with the link's notification, a tap would open IslandX and not the file.
+                    .setGroup(a.uri.toString())
                     .setAutoCancel(true)
                     .build(),
             )
