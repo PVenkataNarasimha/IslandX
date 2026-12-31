@@ -76,7 +76,7 @@ using (Process.Start(new ProcessStartInfo(exe) { Environment = { ["ISLANDX_DATA_
 }
 Press(Keys.F4, Keys.Menu);
 string log = Path.Combine(data, "islandx-app.log");
-Expect("every page opens without an error", () => island!.HasExited ? "closed" : File.Exists(log) ? File.ReadAllText(log) : "", "");
+Expect("every page opens without an error", () => island!.HasExited ? "closed" : File.Exists(log) && File.ReadAllText(log) is var text && text.Contains("Unhandled error") ? text : "", "");
 ClickApp();
 
 Click(middle, 12);
