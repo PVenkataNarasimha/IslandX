@@ -106,6 +106,13 @@
             </intent-filter>
         </service>
 
+        <!-- Reached only by the app a file from the PC is opened with (Android 8 and 9). -->
+        <provider
+            android:name=".ArrivedFiles"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

@@ -160,7 +160,7 @@ object Files {
                         f.out.close()
                         if (!whole) throw IOException("it changed on the way")
                         publish(f.uri)
-                        Arrival(f.name, f.mime, f.uri, null)
+                        Arrival(f.name, f.mime, address(f.uri), null)
                     } catch (e: IOException) {
                         delete(f.uri)
                         Arrival(f.name, f.mime, null, e.message)
@@ -205,8 +205,8 @@ object Files {
                 val out = context.contentResolver.openOutputStream(uri) ?: throw IOException("can't write")
                 return uri to out.buffered(1 shl 16)
             }
-            // Android 8 and 9: the app's own Downloads folder (Android/data/…), which needs no permission.
-            val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "IslandX").apply { mkdirs() }
+            // Android 8 and 9
+            val dir = ArrivedFiles.folder(context).apply { mkdirs() }
             var file = File(dir, name)
             var i = 2
             while (file.exists()) file = File(dir, "${name.substringBeforeLast('.')} ($i)${name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }}").also { i++ }
@@ -218,6 +218,9 @@ object Files {
                 context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             }
         }
+
+        /** The address other apps can open it by. */
+        private fun address(uri: Uri) = if (uri.scheme == "file") ArrivedFiles.address(context, File(uri.path!!)) else uri
 
         private fun delete(uri: Uri) {
             try {
