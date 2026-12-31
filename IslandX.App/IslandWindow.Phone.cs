@@ -232,6 +232,7 @@ public partial class IslandWindow
     {
         _pairWindow?.Close(); // Only one at a time; the older one is a no.
         _pairWindow = new PairWindow(request, _s.Theme);
+        _pairWindow.Closed += (_, _) => Memory.GiveBackSoon();
         _pairWindow.Show();
         _pairWindow.Activate();
     }
