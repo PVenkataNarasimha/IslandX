@@ -49,7 +49,12 @@ check('the code shows',bool(wait('Pair with Test PC?'))); shot('2-code')
 b=[n for n in nodes() if n['text'].lower()=='pair' and 'Button' in n['class']]
 if b: x,y=centre(b[-1]); sh(f'input tap {x} {y}')
 check('linked',bool(wait('Linked with Test PC'))); check('the PC says so too',told('phone ')); time.sleep(3); shot('3-linked')
-check('a file from the PC went',told('sent True',30)); check('it is on the phone','report.pdf' in sh('find /sdcard/Download /sdcard/Android -name "report*" 2>/dev/null'))
+check('a file from the PC went',told('sent True',30)); check('it is on the phone','report.txt' in sh('find /sdcard/Download /sdcard/Android -name "report*" 2>/dev/null'))
+sh('cmd statusbar expand-notifications'); time.sleep(2); tap('From your PC'); time.sleep(4)
+for t in ('Just once','JUST ONCE'):
+    if find(t): tap(t); time.sleep(3)
+shot('3b-file-open'); check('the file opens from its notification',bool(wait('hello from the file',15)))
+sh('cmd statusbar collapse'); sh(f'am start -n {P}/.MainActivity'); time.sleep(2)
 tap('Notes','Button'); check('the PC note is listed',bool(wait('from the PC'))); check('it says they are the same',bool(find('The same on Test PC'))); shot('4-notes')
 tap('New note'); time.sleep(1); sh('input text milk'); sh('input keyevent 66'); sh('input text eggs'); time.sleep(.5); shot('5-editor-keyboard')
 tap('Tick'); check('the new note reached the PC',told('milk|[ ] eggs')); tap('Pin','Button'); check('pinned there',told('pinned True')); shot('6-editor')

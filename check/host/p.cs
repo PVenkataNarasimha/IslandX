@@ -18,6 +18,6 @@ sync.ClipsChanged+=()=>Console.WriteLine("copies "+string.Join(",",clips.Items.S
 srv.ClipReceived+=(_,t)=>Console.WriteLine("clip "+t);
 srv.FileArrived+=f=>Console.WriteLine($"file {f.Path} {f.Problem}");
 srv.Inbox=Path.GetFullPath("inbox");Directory.CreateDirectory(srv.Inbox);
-srv.PhoneChanged+=async n=>{Console.WriteLine($"phone {n}"); if(n is null)return; File.WriteAllBytes("report.pdf",new byte[3_000_000]); await Task.Delay(1500); Console.WriteLine($"sent {await srv.SendFileAsync("report.pdf","application/pdf")}");};
+srv.PhoneChanged+=async n=>{Console.WriteLine($"phone {n}"); if(n is null)return; File.WriteAllText("report.txt","hello from the file"); await Task.Delay(1500); Console.WriteLine($"sent {await srv.SendFileAsync("report.txt","text/plain")}");};
 foreach(var a in q.GetConsumingEnumerable())a();
 class Q(System.Collections.Concurrent.BlockingCollection<Action> q):SynchronizationContext{public override void Post(SendOrPostCallback d,object? s)=>q.Add(()=>d(s));}
