@@ -11,6 +11,27 @@
     <RootNamespace>IslandX.App</RootNamespace>
     <ApplicationIcon>..\res\islandx.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- One thread for garbage collection and no background copy of the heap: a small app, less memory. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- Running code isn't profiled to compile it once more: that costs processor time after each start. -->
+    <TieredPGO>false</TieredPGO>
+    <!--
+      Published with only the part of Windows' own API that is used: its library is 25 MB, and IslandX needs one.
+      Everything else stays whole (see KeepDotNetWhole): WPF finds much of .NET by name, which cutting can't see,
+      so the SDK refuses to cut anything beside WPF unless told that this is known. What cutting would switch off
+      in .NET stays on, too. IslandX's code comes compiled for the processor: a faster start.
+    -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <_SuppressWpfTrimError>true</_SuppressWpfTrimError>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <CustomResourceTypesSupport>true</CustomResourceTypesSupport>
+    <_DefaultValueAttributeSupport>true</_DefaultValueAttributeSupport>
+    <_ComObjectDescriptorSupport>true</_ComObjectDescriptorSupport>
+    <_DesignerHostSupport>true</_DesignerHostSupport>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>
@@ -26,5 +47,25 @@
     <ProjectReference Include="..\IslandX.Core\IslandX.Core.csproj" />
     <ProjectReference Include="..\IslandX.Services\IslandX.Services.csproj" />
   </ItemGroup>
+
+  <Target Name="KeepDotNetWhole" AfterTargets="PrepareForILLink">
+    <ItemGroup>
+      <ManagedAssemblyToLink Condition="'%(Filename)' != 'Microsoft.Windows.SDK.NET'">
+        <IsTrimmable>false</IsTrimmable>
+        <TrimMode>copy</TrimMode>
+      </ManagedAssemblyToLink>
+    </ItemGroup>
+  </Target>
+
+  <!-- Files of .NET that only a debugger uses. No more than these: WPF loads some libraries by name (its ribbon, for
+       one, although IslandX has none). -->
+  <Target Name="LeaveOutUnused" AfterTargets="ComputeResolvedFilesToPublishList">
+    <PropertyGroup>
+      <Unused>;mscordaccore.dll;mscordbi.dll;Microsoft.DiaSymReader.Native.amd64.dll;createdump.exe;System.Diagnostics.EventLog.Messages.dll;</Unused>
+    </PropertyGroup>
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$(Unused.Contains(';%(Filename)%(Extension);')) Or $([System.String]::Copy('%(Filename)').StartsWith('mscordaccore_'))" />
+    </ItemGroup>
+  </Target>
 
 </Project>

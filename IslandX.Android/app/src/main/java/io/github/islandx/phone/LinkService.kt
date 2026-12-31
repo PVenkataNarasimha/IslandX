@@ -15,11 +15,13 @@ import android.os.BatteryManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -44,7 +46,9 @@ class LinkService : Service() {
 
     /** Files the PC said "file-stop" to while the phone was sending them. */
     private val stopped = ConcurrentHashMap.newKeySet<String>()
-    private val wake = LinkedBlockingQueue<Unit>()
+    private val wake = LinkedBlockingQueue<Unit>(1)
+    @Volatile private var screenOn = true
+    private var screenWatch: BroadcastReceiver? = null
     private var networks: ConnectivityManager.NetworkCallback? = null
 
     @Volatile private var connection: PcLink.Connection? = null
@@ -98,7 +102,10 @@ class LinkService : Service() {
             batteryWatch = object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) = sendBattery(intent)
             }.also { registerReceiver(it, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
+            watchScreen()
             thread(name = "IslandX link") { keepLinked() }
+        } else {
+            tryNow() // The app was opened: its user waits for the link.
         }
         return START_STICKY
     }
@@ -111,9 +118,41 @@ class LinkService : Service() {
         }
     }
 
+    /** Not linked: tries at once, not when the wait is over. */
+    private fun tryNow() {
+        if (connection == null) wake.offer(Unit)
+    }
+
+    /** While the screen is off nobody sees the island's clock, and looking for the PC can wait. */
+    private fun watchScreen() {
+        screenOn = getSystemService(PowerManager::class.java).isInteractive
+        screenWatch = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                screenOn = intent.action == Intent.ACTION_SCREEN_ON
+                island.setAwake(screenOn)
+                if (screenOn) tryNow()
+            }
+        }.also {
+            registerReceiver(it, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
+        }
+        island.setAwake(screenOn)
+    }
+
+    /**
+     * The longest wait between two tries. Each keeps the Wi-Fi busy for seconds, so away from home, or with the
+     * screen off, they are rare; a new network, the screen or the app being opened end the wait.
+     */
+    private fun longestWait(): Long {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        val now = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+        val local = now != null && (now.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || now.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+        return if (local && screenOn) 60_000L else 300_000L
+    }
+
     /** Connects, reads until the PC goes, and tries again: sooner after a network change, slower while it isn't there. */
     private fun keepLinked() {
-        var wait = 2_000L
+        var wait: Long
+        var pause = 2_000L // Doubles with each try that finds nothing.
         var tryLast = true
         while (running) {
             val pc = store.pc ?: break
@@ -126,7 +165,8 @@ class LinkService : Service() {
                 connection = c
                 battery = null
                 onMain { sendBattery(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))) }
-                wait = 2_000L
+                pause = 2_000L
+                wait = pause
                 tryLast = true
                 val notes = Notes.of(this)
                 c.notes?.let {
@@ -183,9 +223,13 @@ class LinkService : Service() {
             } catch (e: Exception) {
                 // Not there, gone, or something else answered: try where it was last and the network in turn.
                 tryLast = !tryLast
-                wait = if (tryLast) minOf(wait * 2, 30_000L) else 500L
+                if (tryLast) pause = minOf(pause * 2, longestWait())
+                wait = if (tryLast) pause else 500L
             }
-            if (running) wake.poll(wait, TimeUnit.MILLISECONDS)
+            if (running && wake.poll(wait, TimeUnit.MILLISECONDS) != null) {
+                pause = 2_000L
+                tryLast = true
+            }
         }
     }
 
@@ -318,7 +362,7 @@ class LinkService : Service() {
     private fun watchNetworks() {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                wake.offer(Unit)
+                tryNow()
             }
         }
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(callback)
@@ -357,6 +401,7 @@ class LinkService : Service() {
     override fun onDestroy() {
         current = null
         batteryWatch?.let { unregisterReceiver(it) }
+        screenWatch?.let { unregisterReceiver(it) }
         running = false
         wake.offer(Unit)
         connection?.close()

@@ -63,6 +63,22 @@ Expect("a quick note and Esc: the same", Front, "app");
 string notes = Path.Combine(data, "notes.json");
 Expect("and the note is saved", () => File.Exists(notes) && File.ReadAllText(notes).Contains("call Ravi") ? "yes" : "no", "yes");
 
+// Every page of the dock is drawn once: a file or a part of .NET missing in what is published shows only here.
+OpenIsland(Keys.I);
+for (var page = Keys.D1; page <= Keys.D9; page++)
+{
+    Press(page, Keys.ControlKey);
+    Thread.Sleep(700);
+}
+using (Process.Start(new ProcessStartInfo(exe) { Environment = { ["ISLANDX_DATA_DIR"] = data } })) // Opens the settings.
+{
+    Expect("a second start opens the settings", Title, "IslandX Settings");
+}
+Press(Keys.F4, Keys.Menu);
+string log = Path.Combine(data, "islandx-app.log");
+Expect("every page opens without an error", () => island!.HasExited ? "closed" : File.Exists(log) && File.ReadAllText(log) is var text && text.Contains("Unhandled error") ? text : "", "");
+ClickApp();
+
 Click(middle, 12);
 Win.SetCursorPos(200, 700); // Off the island, or it opens its preview when it closes.
 Expect("a click opens the island, with the keyboard", Front, "island");
@@ -117,19 +133,23 @@ void OpenIsland(Keys key)
 // "app", "island", or the program and its title.
 string Front()
 {
-    var title = new StringBuilder(200);
-    nint window = Win.GetForegroundWindow();
-    Win.GetWindowTextW(window, title, title.Capacity);
-    Win.GetWindowThreadProcessId(window, out int id);
+    Win.GetWindowThreadProcessId(Win.GetForegroundWindow(), out int id);
     try
     {
         using var program = Process.GetProcessById(id);
-        return id == Environment.ProcessId ? "app" : id == island?.Id ? "island" : $"{program.ProcessName}: {title}";
+        return id == Environment.ProcessId ? "app" : id == island?.Id ? "island" : $"{program.ProcessName}: {Title()}";
     }
     catch (ArgumentException)
     {
         return "nothing";
     }
+}
+
+string Title()
+{
+    var title = new StringBuilder(200);
+    Win.GetWindowTextW(Win.GetForegroundWindow(), title, title.Capacity);
+    return title.ToString();
 }
 
 // Waits for it, as a slow machine can be late. Then it must stay so.

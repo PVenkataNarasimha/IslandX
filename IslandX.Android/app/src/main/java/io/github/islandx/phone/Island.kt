@@ -37,10 +37,11 @@ class Island(private val context: Context) {
     private var accent = Color.parseColor("#7FE0C8")
     private var connected = false
     private var messageUntil = 0L
+    private var awake = true
     private val tick = object : Runnable {
         override fun run() {
             refresh()
-            handler.postDelayed(this, 60_000 - System.currentTimeMillis() % 60_000 + 50) // Right on the minute.
+            if (awake) handler.postDelayed(this, 60_000 - System.currentTimeMillis() % 60_000 + 50) // Right on the minute.
         }
     }
 
@@ -88,6 +89,13 @@ class Island(private val context: Context) {
         handler.removeCallbacksAndMessages(null)
         view?.let { windows.removeView(it) }
         view = null
+    }
+
+    /** Its clock stands still while the screen is off. */
+    fun setAwake(on: Boolean) {
+        awake = on
+        handler.removeCallbacks(tick)
+        if (on && view != null) tick.run()
     }
 
     /** The PC's colours: background, text, accent. */
