@@ -46,6 +46,7 @@ class MainActivity : PageActivity() {
     }
 
     private fun render() {
+        makeRoom()
         page.removeAllViews()
         text("IslandX", 28f, bold = true)
         note("The island on your phone, linked with IslandX on your PC.")
@@ -164,6 +165,7 @@ class MainActivity : PageActivity() {
             setPadding(0, dp(12), 0, dp(12))
             setOnCheckedChangeListener { _, on ->
                 store.islandOn = on
+                makeRoom()
                 LinkService.start(this@MainActivity)
             }
         })

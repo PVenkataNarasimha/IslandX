@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.IslandX" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <style name="Theme.IslandX" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <!-- Dark icons in the status bar, on the page's own light colour. -->
+        <item name="android:statusBarColor">?android:attr/colorBackground</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
 
     <!-- For an instant, over whatever is open: nothing of it shows. -->
     <style name="Theme.IslandX.SeeThrough" parent="@android:style/Theme.Translucent.NoTitleBar">

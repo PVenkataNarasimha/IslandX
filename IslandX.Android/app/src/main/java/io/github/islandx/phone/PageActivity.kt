@@ -19,6 +19,15 @@ abstract class PageActivity : Activity() {
     protected lateinit var page: LinearLayout
         private set
     protected val main = Handler(Looper.getMainLooper())
+    private var shown: View? = null
+
+    override fun onResume() {
+        super.onResume()
+        makeRoom()
+    }
+
+    /** Lays the screen out again: the island may have come or gone. */
+    protected fun makeRoom() = shown?.requestApplyInsets()
 
     /** An empty page, to fill. */
     protected fun showPage() {
@@ -29,18 +38,23 @@ abstract class PageActivity : Activity() {
         show(ScrollView(this).apply { addView(page) })
     }
 
-    /** Android 15 draws apps under the system bars and the keyboard: the screen keeps clear of them. */
+    /**
+     * Android 15 draws apps under the system bars and the keyboard: the screen keeps clear of them, and of the
+     * island, which would cover a button.
+     */
     protected fun show(view: View) {
         view.setOnApplyWindowInsetsListener { v, insets ->
+            val island = if (Island.isWanted(this)) resources.getDimensionPixelSize(R.dimen.island_room) else 0
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                v.setPadding(bars.left, bars.top + island, bars.right, bars.bottom)
             } else {
                 @Suppress("DEPRECATION")
-                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop + island, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             }
             insets
         }
+        shown = view
         setContentView(view)
         view.requestApplyInsets()
     }
