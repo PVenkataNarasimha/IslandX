@@ -46,7 +46,11 @@ partial class IslandWindow
     Border _gloss = null!;
     Dictionary<Face, Layer> _layers = [];
     Face _face;
-    /// <summary>The closed dashboard's memory goes back to the system: what its pages read isn't needed any more.</summary>
+
+    /// <summary>
+    /// The memory of the closed dashboard, or of another window that closed, goes back to the system: what they
+    /// read isn't needed any more.
+    /// </summary>
     readonly DispatcherTimer _tidy = Once(() =>
     {
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);

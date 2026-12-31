@@ -230,6 +230,7 @@ public partial class IslandWindow
         View.DashboardOpen = on;
         if (on)
         {
+            Memory.Keep();
             // Unread notifications (the dot on the closed island) open their page.
             View.Dashboard.ShowPage(_history.Unread > 0 ? DashPage.Notifications : DashPage.Home);
             RefreshDashboard();
@@ -238,6 +239,7 @@ public partial class IslandWindow
         }
         else
         {
+            Memory.GiveBackSoon();
             _dashTimer.Stop();
             View.Dashboard.EndEditing();
             OpenSearch(false);

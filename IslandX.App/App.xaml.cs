@@ -212,16 +212,7 @@ public partial class App : Application
             _settingsVm.Changed -= OnSettingsEdited;
             _settingsWindow = null;
             _settingsVm = null;
-            // Settings is the biggest one-off allocation: give its memory back once it is gone,
-            // instead of holding it until the next natural collection (measured: +25 MB kept).
-            var collect = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            collect.Tick += (_, _) =>
-            {
-                collect.Stop();
-                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
-                GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-            };
-            collect.Start();
+            Memory.GiveBackSoon(); // The biggest one-off allocation (measured: +25 MB kept).
         };
         _settingsWindow.Show();
         _settingsWindow.Activate();

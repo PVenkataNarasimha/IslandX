@@ -348,6 +348,10 @@ sealed partial class IslandWindow : Window
         window.Closing += (_, _) => wasActive = window.IsActive;
         window.Closed += (_, _) =>
         {
+            if (_face != Face.Dashboard)
+            {
+                Start(_tidy, 15_000);
+            }
             if (wasActive && _settingsWindow is null)
             {
                 _native.ReleaseKeyboard();
