@@ -62,10 +62,12 @@ jobs:
         shell: pwsh
         run: ./tools/perf/perf-check.ps1
 
-      - name: Use it with the mouse and the keyboard
+      - name: Use it with the mouse and the keyboard, published as users get it
         shell: pwsh
         run: |
-          dotnet run tools/windows-check.cs IslandX.App/bin/Release/net10.0-windows10.0.22621.0/IslandX.exe artifacts/windows-pictures
+          dotnet publish IslandX.App -c Release -r win-x64 --self-contained -o artifacts/published
+          if ($LASTEXITCODE) { throw 'Publishing failed.' }
+          dotnet run tools/windows-check.cs artifacts/published/IslandX.exe artifacts/windows-pictures
           if ($LASTEXITCODE) { throw 'IslandX did not do what was expected; see above.' }
 
       - uses: actions/upload-artifact@v4
