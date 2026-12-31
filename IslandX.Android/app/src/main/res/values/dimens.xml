@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What the island takes up under the status bar; it grows with the phone's text size. -->
+    <dimen name="island_room">38sp</dimen>
+</resources>
