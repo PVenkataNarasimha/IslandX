@@ -55,5 +55,5 @@ CONTROL
 
 mkdir -p "$root/artifacts"
 out="$root/artifacts/islandx_${version}_amd64.deb"
-dpkg-deb --build --root-owner-group "$pkg" "$out"
+dpkg-deb -Zxz --build --root-owner-group "$pkg" "$out"
 echo "$out"

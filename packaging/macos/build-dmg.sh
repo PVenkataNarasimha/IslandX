@@ -40,5 +40,5 @@ codesign --verify --strict "$work/dmg/IslandX.app"
 ln -s /Applications "$work/dmg/Applications" # Drag the app onto it.
 mkdir -p "$root/artifacts"
 out="$root/artifacts/IslandX-$version-mac-$processor.dmg"
-hdiutil create -quiet -ov -volname IslandX -srcfolder "$work/dmg" -format ULFO "$out"
+hdiutil create -quiet -ov -volname IslandX -srcfolder "$work/dmg" -format ULMO "$out"
 echo "$out"
