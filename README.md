@@ -71,7 +71,7 @@ app. Later versions install themselves (Settings > Updates).
 |---|---|
 | Hover over the island | A small panel (music, clock, system) |
 | Click the island | The dashboard (click outside, press Esc or the X to close) |
-| Right-click the island or the tray icon | Menu: open/close, hide/show, Settings, Exit |
+| Right-click the island or the tray icon | Menu: open/close, hide/show, Reset position (once it was moved), Settings, Exit |
 | Scroll over the closed island | Volume up or down (turn it off in Settings > Appearance) |
 | Swipe sideways on the closed island, or Shift and scroll | Next or previous song while music plays |
 | Type in the dashboard | Search: apps, files, folders, notes, copies, actions, sums, conversions, timers, reminders |

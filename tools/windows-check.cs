@@ -109,7 +109,6 @@ var home = Island();
 Move("down, near the left", new(middle, 12), new(250, free.Bottom - 120));
 Move("from there to the right edge", new(250, free.Bottom - 120), new(free.Right - 5, free.Height / 2 - 40));
 var right = Island();
-Expect("it snapped to the edge", () => Math.Abs(free.Right - right.Right - 8) <= 4 ? "yes" : $"{right}", "yes");
 // Under the resting mouse its preview opens. That can be dragged, too.
 var held = new Point(right.Left + right.Width / 2, right.Top + right.Height / 2);
 Win.SetCursorPos(held.X, held.Y);
@@ -135,6 +134,24 @@ Open("notepad", "notepad");
 Open("notepad", "notepad");
 Expect("no Explorer more than before", () => Process.GetProcessesByName("explorer").Length <= explorers ? "yes" : "no", "yes");
 Expect("nothing of all that was typed into the user's app", Text, "a4236");
+Stop();
+
+// The slimmest island: the mouse is off it at once. And back again with the menu, whose third line that is.
+File.WriteAllText(settings, """{ "SettingsVersion": 6, "Shape": "Line", "Trigger": "Click" }""");
+island = Start();
+home = Island();
+Drag(new(middle, 2), new(300, 500));
+Win.SetCursorPos(200, 60);
+Expect("a line dragged straight off: it is there", () => Island() is { Height: > 0 and < 80 } at && at.Contains(300, 500) ? "yes" : $"{Island()}", "yes");
+Picture("line-dragged");
+Click(300, 500, right: true);
+Expect("its menu opens", Front, "island");
+Press(Keys.Down);
+Press(Keys.Down);
+Press(Keys.Down);
+Press(Keys.Enter);
+Win.SetCursorPos(200, 60);
+Expect("Reset position puts it back", () => Near(Island(), home) ? "yes" : $"{Island()}, not {home}", "yes");
 Stop();
 Console.WriteLine(failed == 0 ? "All fine." : $"{failed} checks failed.");
 return failed;

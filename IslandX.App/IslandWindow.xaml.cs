@@ -607,7 +607,7 @@ public partial class IslandWindow : Window
         TrackForeground(fg);
         CheckDistraction(fg);
         _excludedAppInFront = _s.ExcludedApps.Count > 0 && _s.ExcludedApps.Contains(ForegroundWatcher.ProcessName(fg));
-        if (string.Equals(_s.Monitor, IslandSettings.ActiveMonitor, StringComparison.OrdinalIgnoreCase)
+        if (string.Equals(_s.Screen, IslandSettings.ActiveMonitor, StringComparison.OrdinalIgnoreCase)
             && !ForegroundWatcher.IsShellWindow(fg))
         {
             _activeWindow = fg;
@@ -864,7 +864,7 @@ public partial class IslandWindow : Window
         _positioning = true;
         try
         {
-            DisplayMonitor mon = _monitor = _dragMonitor ?? DisplayMonitors.Resolve(_s.Monitor, _activeWindow);
+            DisplayMonitor mon = _monitor = _dragMonitor ?? DisplayMonitors.Resolve(_s.Screen, _activeWindow);
             var window = Canvas();
             _canvas = (window.X, window.Y);
             PlacePill();

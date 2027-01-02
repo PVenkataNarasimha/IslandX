@@ -75,6 +75,7 @@ public partial class IslandWindow
         {
             (x, y) = PillAt(t.CompactWidth, t.CompactHeight);
             x -= (w - t.CompactWidth) / 2;
+            above += (h - t.CompactHeight) / 2; // The preview it may have been closes upward or downward, all of it in sight.
         }
         else
         {
@@ -175,11 +176,11 @@ public partial class IslandWindow
             (_dragPlace, _dragMonitor) = (null, null);
             Moved?.Invoke(s =>
             {
-                s.MoveTo(place);
-                if (mon is not null && DisplayMonitors.Resolve(s.Monitor, _activeWindow).Handle != mon.Handle)
-                {
-                    s.Monitor = mon.IsPrimary ? IslandSettings.PrimaryMonitor : mon.Device;
-                }
+                bool Means(string screen) => mon is null || DisplayMonitors.Resolve(screen, _activeWindow).Handle == mon.Handle;
+                // On the same screen it goes on following the window in front, if it did. Put on another one, it stays there.
+                s.MoveTo(place, Means(s.Screen) ? s.Screen
+                    : s.Monitor != IslandSettings.ActiveMonitor && Means(s.Monitor) ? s.Monitor
+                    : mon!.IsPrimary ? IslandSettings.PrimaryMonitor : mon.Device);
             });
             Dispatcher.BeginInvoke(() =>
             {
@@ -191,6 +192,6 @@ public partial class IslandWindow
 
     public bool IsMoved => _s.IsMoved;
 
-    /// <summary>Back to the top middle.</summary>
-    public void ResetPlace() => Moved?.Invoke(s => s.MoveTo(null));
+    /// <summary>Back to the top middle of the screen chosen in Settings.</summary>
+    public void ResetPlace() => Moved?.Invoke(s => s.ResetPlace());
 }

@@ -351,7 +351,7 @@
                                             <ComboBox ItemsSource="{Binding Shapes}" DisplayMemberPath="Label" SelectedValuePath="Value" HorizontalAlignment="Left" MinWidth="220"
                                                       SelectedValue="{c:Setting Shape}" AutomationProperties.Name="Shape" />
                                         </c:Row>
-                                        <c:Row Label="Moving" Description="Hold the closed island and drag it to where you want it, also on another screen. Near an edge or the middle it snaps in place. To put it back, right-click it and choose Reset position.">
+                                        <c:Row Label="Moving" Description="Hold the closed island and drag it to where you want it, also on another screen. Near an edge or the middle it snaps in place. Put on another screen, it stays there. To put it back on the display chosen above, right-click it and choose Reset position.">
                                             <CheckBox Content="Drag the island to move it" IsChecked="{c:Setting AllowDrag}" />
                                         </c:Row>
                                         <c:Row Label="Motion" Description="How the island opens, closes and changes. When Windows' Animation effects are off, the island keeps movement to a minimum.">
