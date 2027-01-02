@@ -33,7 +33,7 @@ partial class IslandWindow
     readonly NativeWindow _native = new();
     readonly bool _desktopAnimates = DesktopSettings.AnimationsEnabled();
     readonly Spring _w = new(), _h = new(), _r = new() { Damping = 1 };
-    readonly Border _pill = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true };
+    readonly Border _pill = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true };
     readonly EdgeLightView _edge = new();
 
     Ui _ui = null!;
@@ -106,7 +106,6 @@ partial class IslandWindow
         _pill.Child = content;
         _pill.Background = Gradient(t);
         _pill.BorderBrush = Ui.Brush(t.BorderColor);
-        _pill.BorderThickness = new Thickness(t.BorderWidth(), 0, t.BorderWidth(), t.BorderWidth());
         _pill.BoxShadow = !t.ShadowEnabled ? default : new BoxShadows(new BoxShadow
         {
             OffsetY = 4,
@@ -503,26 +502,13 @@ partial class IslandWindow
         }
         bool all = _mouseOver && NativeWindow.MissesLeaving;
         double w = all ? Width : _w.Target, h = all ? Height : _h.Target;
-        _native.SetInput(new Rect((Width - w) / 2, 0, w, h));
-    }
-
-    /// <summary>Top centre of the main screen (or where it was dragged to), below the desktop's own bar.</summary>
-    void Place()
-    {
-        if ((Screens.Primary ?? Screens.All.FirstOrDefault()) is not { } screen)
+        if (all)
         {
+            _native.SetInput(new Rect(0, 0, w, h));
             return;
         }
-        double k = _placing = Os.PlacingScale(this, screen);
-        int width = (int)Math.Round(Width * k);
-        // Moved along the top by dragging; never so far that the closed island leaves the screen.
-        int room = Math.Max(0, (int)((screen.Bounds.Width - _compact.NeededWidth * k) / 2));
-        int offset = _s.AllowDrag ? Math.Clamp((int)Math.Round(_s.OffsetX * k), -room, room) : 0;
-        var place = new PixelPoint(screen.Bounds.X + (screen.Bounds.Width - width) / 2 + offset, screen.WorkingArea.Y);
-        if (place != Position)
-        {
-            Position = place;
-        }
+        var (x, y) = PillAt(w, h);
+        _native.SetInput(new Rect(x - _canvas.X, y - _canvas.Y, w, h));
     }
 
     // Moving
@@ -596,8 +582,9 @@ partial class IslandWindow
     {
         _pill.Width = Math.Max(1, _w.Value);
         _pill.Height = Math.Max(1, _h.Value);
-        _pill.CornerRadius = new CornerRadius(0, 0, _r.Value, _r.Value); // Grows out of the top edge.
-        _edge.Radius = _r.Value;
+        _pill.CornerRadius = AtTop ? new CornerRadius(0, 0, _r.Value, _r.Value) : new CornerRadius(_r.Value); // Grows out of the top edge.
+        (_edge.Radius, _edge.Floats) = (_r.Value, !AtTop);
+        PlacePill();
         foreach (var layer in _layers.Values)
         {
             // The old one is gone before the new one shows, so two texts never lie on each other.

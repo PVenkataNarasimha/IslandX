@@ -30,8 +30,21 @@ public sealed class IslandSettings
     /// <summary>"primary", "active", or a display device name such as \\.\DISPLAY2.</summary>
     public string Monitor { get; set; } = PrimaryMonitor;
 
-    /// <summary>Drag the compact island to move it; the new offsets are saved.</summary>
-    public bool AllowDrag { get; set; }
+    /// <summary>Drag the closed island to move it anywhere; off, it stays where it is.</summary>
+    public bool AllowDrag { get; set; } = true;
+
+    /// <summary>Where it was dragged to, on <see cref="Monitor"/>; null: where the three settings at the top say.</summary>
+    public IslandPlace? Place { get; set; }
+
+    [JsonIgnore]
+    public bool IsMoved => Place is not null || Anchor != Anchor.Center || OffsetX != 0;
+
+    /// <summary>After a drag. The top middle is where the island is by itself.</summary>
+    public void MoveTo(IslandPlace? place)
+    {
+        (Anchor, OffsetX) = (Anchor.Center, 0);
+        Place = place is { IsHome: false } ? place : null;
+    }
 
     // Fullscreen and games
     public bool HideInFullscreen { get; set; } = true;
@@ -42,7 +55,7 @@ public sealed class IslandSettings
     /// <summary>Format of this file. 0 = written before 0.16 (see <see cref="Migrate"/>).</summary>
     public int SettingsVersion { get; set; }
 
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     // Appearance
     public IslandTheme Theme { get; set; } = ThemePresets.Default();
@@ -407,6 +420,7 @@ public sealed class IslandSettings
         DistractingLimitMinutes = Math.Clamp(DistractingLimitMinutes, 0, 24 * 60);
         OffsetX = Math.Clamp(OffsetX, -4000, 4000);
         OffsetY = Math.Clamp(OffsetY, 0, 400);
+        Place = Place?.Normalize();
         if (string.IsNullOrWhiteSpace(Monitor)) Monitor = PrimaryMonitor;
         ExcludedApps = NormalizeAppNames(ExcludedApps);
         DistractingApps = NormalizeAppNames(DistractingApps);
@@ -491,6 +505,10 @@ public sealed class IslandSettings
             // 0.18.1: Glossy redone (gloss light); 0.18.0's flat version becomes the new one.
             Theme = ThemePresets.Find("Glossy")!;
         }
+        if (SettingsVersion < 6)
+        {
+            AllowDrag = true; // 0.29: anywhere on the screen. Before, Settings on Windows didn't have it and it was off.
+        }
         SettingsVersion = CurrentVersion;
         return true;
     }
@@ -509,6 +527,7 @@ public sealed class IslandSettings
         OffsetX = d.OffsetX;
         OffsetY = d.OffsetY;
         AllowDrag = d.AllowDrag;
+        Place = d.Place;
         Trigger = d.Trigger;
         HoverDelayMs = d.HoverDelayMs;
         CollapseDelayMs = d.CollapseDelayMs;

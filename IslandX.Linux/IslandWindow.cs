@@ -88,8 +88,10 @@ sealed partial class IslandWindow : Window
 
         AddPointer();
         AddFileDrop();
-        _pill.ContextMenu = new ContextMenu { Items = { MenuItem("Open", OpenDashboard), MenuItem("Settings", OpenSettings), new Separator(), MenuItem("Quit IslandX", Close) } };
+        var reset = MenuItem("Reset position", ResetPlace);
+        _pill.ContextMenu = new ContextMenu { Items = { MenuItem("Open", OpenDashboard), MenuItem("Settings", OpenSettings), reset, new Separator(), MenuItem("Quit IslandX", Close) } };
         // With the keyboard the arrows work in the menu, and a click elsewhere closes it.
+        _pill.ContextMenu.Opening += (_, _) => reset.IsVisible = _s.IsMoved;
         _pill.ContextMenu.Opened += (_, _) => _native.TakeKeyboard();
         _pill.ContextMenu.Closed += (_, _) => LeaveKeyboard();
         Build();

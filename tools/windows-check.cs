@@ -102,6 +102,28 @@ Win.SetCursorPos(200, 700);
 Press(Keys.Escape);
 Expect("Esc gives the keyboard back", Front, "app");
 
+// Dragged to where the user wants it: it stays there, and opens toward where there is room.
+var free = Screen.PrimaryScreen.WorkingArea;
+var home = Island();
+Move("down, near the left", new(middle, 12), new(250, free.Bottom - 120));
+Move("from there to the right edge", new(250, free.Bottom - 120), new(free.Right - 5, free.Height / 2 - 40));
+var right = Island();
+Expect("it snapped to the edge", () => Math.Abs(free.Right - right.Right - 8) <= 4 ? "yes" : $"{right}", "yes");
+// Under the resting mouse its preview opens. That can be dragged, too.
+var held = new Point(right.Left + right.Width / 2, right.Top + right.Height / 2);
+Win.SetCursorPos(held.X, held.Y);
+Expect("the preview opens", () => Island().Height > 2 * right.Height ? "yes" : "no", "yes");
+Move("out of the preview, to the bottom", held, new(middle + 150, free.Bottom - 2));
+Picture("at-the-bottom");
+var lowest = Island();
+Stop();
+island = Start();
+Expect("after a restart it is there again", () => Near(Island(), lowest) ? "yes" : $"{Island()}, not {lowest}", "yes");
+Drag(new(lowest.Left + lowest.Width / 2, lowest.Top + lowest.Height / 2), new(middle + 9, 15));
+Win.SetCursorPos(200, 700);
+string settings = Path.Combine(data, "settings.json");
+Expect("back near the top's middle, it is as if never moved", () => File.ReadAllText(settings).Contains("\"Place\": null") && Near(Island(), home) ? "yes" : $"{Island()}", "yes");
+
 // What opens takes the keyboard. Closed again, it goes to the user's app, not to the closed island.
 int explorers = Process.GetProcessesByName("explorer").Length;
 Open("check, this", "check, this file");
@@ -115,6 +137,59 @@ Expect("nothing of all that was typed into the user's app", Text, "a4236");
 Stop();
 Console.WriteLine(failed == 0 ? "All fine." : $"{failed} checks failed.");
 return failed;
+
+// A closed island is dragged by its middle; then it is used there with a click.
+void Move(string what, Point from, Point to)
+{
+    Drag(from, to);
+    Win.SetCursorPos(200, 60); // Off the island, or it opens its preview.
+    Expect($"dragged {what}: it is there", () => Island() is { Height: > 0 and < 80 } at && at.Contains(Math.Clamp(to.X, free.Left + 20, free.Right - 20), Math.Clamp(to.Y, 20, free.Bottom - 20)) ? "yes" : $"{Island()}", "yes");
+    Expect("and the keyboard is the user's app's", Front, "app");
+    var closed = Island();
+    Click(closed.Left + closed.Width / 2, closed.Top + closed.Height / 2);
+    Win.SetCursorPos(200, 60);
+    Expect("a click opens it there, with the keyboard", Front, "island");
+    Expect("all of it on the screen", () => Island() is { Width: >= 700, Height: >= 440 } open && free.Contains(open) ? "yes" : $"{Island()} in {free}", "yes");
+    Picture("open-" + what.Replace(' ', '-').Replace(",", ""));
+    Press(Keys.Escape);
+    Expect("closed again, it is where it was", () => Near(Island(), closed) ? "yes" : $"{Island()}, not {closed}", "yes");
+}
+
+void Drag(Point from, Point to)
+{
+    Win.SetCursorPos(from.X, from.Y);
+    Thread.Sleep(60);
+    Win.Mouse(0x2);
+    for (int i = 1; i <= 20; i++)
+    {
+        Thread.Sleep(15);
+        Win.SetCursorPos(from.X + (to.X - from.X) * i / 20, from.Y + (to.Y - from.Y) * i / 20);
+    }
+    Thread.Sleep(100);
+    Win.Mouse(0x4);
+    Thread.Sleep(60);
+}
+
+// The part of the screen where the island takes the mouse: what is see-through lets it through.
+Rectangle Island()
+{
+    var found = Rectangle.Empty;
+    for (int y = 0; y < Screen.PrimaryScreen!.Bounds.Height; y += 3)
+    {
+        for (int x = 0; x < Screen.PrimaryScreen.Bounds.Width; x += 3)
+        {
+            Win.GetWindowThreadProcessId(Win.WindowFromPoint(new() { X = x, Y = y }), out int id);
+            if (id == island!.Id)
+            {
+                found = found.IsEmpty ? new(x, y, 3, 3) : Rectangle.Union(found, new(x, y, 3, 3));
+            }
+        }
+    }
+    return found;
+}
+
+// Its width goes with what it shows.
+static bool Near(Rectangle a, Rectangle b) => Math.Abs(a.Top - b.Top) <= 4 && Math.Abs(a.Height - b.Height) <= 4 && Math.Abs(a.Left + a.Right - b.Left - b.Right) <= 12;
 
 void Open(string text, string name)
 {
@@ -179,6 +254,12 @@ bool Expect(string what, Func<string> look, string expected)
     }
     failed++;
     Console.WriteLine($"::error::Failed: {what}. It is \"{found}\", not \"{expected}\".");
+    Picture($"failed-{failed}");
+    return false;
+}
+
+void Picture(string name)
+{
     var screen = Screen.PrimaryScreen!.Bounds;
     using var picture = new Bitmap(screen.Width, screen.Height);
     using (var on = Graphics.FromImage(picture))
@@ -186,8 +267,7 @@ bool Expect(string what, Func<string> look, string expected)
         on.CopyFromScreen(screen.Location, default, screen.Size);
     }
     Directory.CreateDirectory(pictures);
-    picture.Save(Path.Combine(pictures, $"failed-{failed}.png"), ImageFormat.Png);
-    return false;
+    picture.Save(Path.Combine(pictures, $"{name}.png"), ImageFormat.Png);
 }
 
 Process Start()
@@ -270,6 +350,9 @@ static class Win
     [StructLayout(LayoutKind.Sequential)]
     struct KeyData { public ushort Key, Scan; public int Flags, Time; public nint Extra; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Place { public int X, Y; }
+
     delegate bool EachWindow(nint window, nint more);
 
     public static void Key(Keys key, bool up) =>
@@ -306,5 +389,6 @@ static class Win
     [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(nint window, out int program);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(nint window, StringBuilder text, int most);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern nint WindowFromPoint(Place at);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern short VkKeyScanW(char c);
 }

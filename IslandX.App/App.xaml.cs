@@ -120,11 +120,10 @@ public partial class App : Application
         _island.HotkeyFailed += text => _tray.ShowMessage("Keyboard shortcut unavailable",
             $"{text} is already used by another app. Choose another in Settings > Shortcuts.",
             TrayIcon.MessageKind.Warning);
-        _island.Moved += (x, y) =>
+        _island.Moved += move =>
         {
             var moved = IslandJson.Clone(_settings);
-            moved.OffsetX = x;
-            moved.OffsetY = y;
+            move(moved);
             OnSettingsEdited(moved);
             _settingsVm?.Reload(moved);
         };
