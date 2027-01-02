@@ -1,6 +1,6 @@
 # Temporary: why reading a selection ends IslandX on an older Windows. Not for main.
 name: Release check 4
-on: { push: { branches: [sri-charan-release-check] } }
+on: { push: { branches: [never-again] } }
 permissions: { contents: read }
 jobs:
   uia:
