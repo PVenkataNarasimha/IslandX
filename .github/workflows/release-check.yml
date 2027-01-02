@@ -1,0 +1,110 @@
+# Temporary: tries the released files. Not for main.
+name: Release check
+on: { push: { branches: [sri-charan-release-check] } }
+permissions: { contents: read }
+env: { GH_TOKEN: '${{ github.token }}', NEW: 0.28.1, OLD: 0.28.0 }
+jobs:
+  windows:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-latest, windows-2022] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '10.0.x' }
+      - name: The .zip with its Install, twice, and Uninstall
+        shell: powershell
+        run: |
+          gh release download v$env:NEW -p "*.zip" -p "*.sha256" -p "*.msix" -D new; gh release download v$env:OLD -p "*.zip" -D old
+          $h = (Get-FileHash new/IslandX-$env:NEW.msix).Hash.ToLower(); if (-not (Get-Content new/*.sha256).StartsWith($h)) { throw 'checksum differs' }; 'ok: checksum'
+          Expand-Archive new/*.zip new/zip; Expand-Archive old/*.zip old/zip
+          $bad = 0
+          function Look($what, $ok) { if ($ok) { "ok: $what" } else { "BAD: $what"; $script:bad++ } }
+          $i = (Get-ChildItem old/zip -Recurse -Filter Install.ps1).FullName; powershell -ExecutionPolicy Bypass -File $i; Start-Sleep 8
+          Look '0.28.0 installed and running' ((Get-AppxPackage IslandX).Version -eq "$env:OLD.0" -and (Get-Process IslandX -ErrorAction SilentlyContinue))
+          $i = (Get-ChildItem new/zip -Recurse -Filter Install.ps1).FullName; powershell -ExecutionPolicy Bypass -File $i; Start-Sleep 8
+          Look '0.28.1 installed over it and running' ((Get-AppxPackage IslandX).Version -eq "$env:NEW.0" -and (Get-Process IslandX -ErrorAction SilentlyContinue))
+          powershell -ExecutionPolicy Bypass -File $i; Start-Sleep 8
+          Look 'the same version installed again, running' ([bool](Get-Process IslandX -ErrorAction SilentlyContinue))
+          $d = "$env:LOCALAPPDATA\IslandX"; Get-Content "$d\islandx-app.log" -ErrorAction SilentlyContinue | Select-Object -First 15
+          Look 'no error in the log' (-not (Select-String -Path "$d\islandx-app.log" -Pattern 'Unhandled' -ErrorAction SilentlyContinue))
+          Get-AppxPackage IslandX | Remove-AppxPackage; Start-Sleep 3
+          Look 'uninstalled, nothing runs' (-not (Get-AppxPackage IslandX) -and -not (Get-Process IslandX -ErrorAction SilentlyContinue))
+          Look 'the settings stay' (Test-Path "$d\settings.json")
+          Remove-Item $d -Recurse
+          New-Item -ItemType Directory -Force $d | Out-Null
+          [IO.File]::WriteAllText("$d\settings.json", '{"SettingsVersion": 5, "UpdatesAutoCheck": true, "UpdatesAutoDownload": true, "UpdatesAutoInstall": true, "ClipboardHistoryEnabled": true}')
+          [IO.File]::WriteAllText("$d\notes.json", '{"Notes":[{"Text":"kept","Updated":"2026-12-28T10:00:00+05:30"}]}')
+          Add-AppxPackage (Get-ChildItem old/zip -Recurse -Filter *.msix).FullName
+          Start-Process "shell:AppsFolder\$((Get-AppxPackage IslandX).PackageFamilyName)!IslandX"
+          foreach ($t in 1..40) { Start-Sleep 5; if ((Get-AppxPackage IslandX).Version -eq "$env:NEW.0") { break } }
+          Look "updated itself to the released version (after $($t*5) s)" ((Get-AppxPackage IslandX).Version -eq "$env:NEW.0")
+          Start-Sleep 20; $back = [bool](Get-Process IslandX -ErrorAction SilentlyContinue)
+          if ((Get-CimInstance Win32_OperatingSystem).ProductType -eq 1) { Look 'and is back' $back } else { "Windows Server, back: $back" }
+          Look 'the note is kept' ((Get-Content "$d\notes.json" -Raw) -match 'kept')
+          Look 'no error in the log after it' (-not (Select-String -Path "$d\islandx-app.log" -Pattern 'Unhandled' -ErrorAction SilentlyContinue))
+          Get-AppxPackage IslandX | Remove-AppxPackage
+          Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime','Application Error'} -ErrorAction SilentlyContinue | Where-Object Message -Match IslandX | ForEach-Object { "BAD: crash $($_.Message)"; $bad++ }
+          if ($bad) { throw "$bad bad" }
+      - name: The released app, with mouse and keyboard
+        if: always() && matrix.os != 'windows-11-arm'
+        shell: pwsh
+        run: |
+          Expand-Archive new/IslandX-0.28.1.msix new/app
+          dotnet run tools/windows-check.cs new/app/IslandX.exe artifacts/pictures
+          if ($LASTEXITCODE) { throw 'windows-check failed' }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: 'pictures-${{ matrix.os }}', path: artifacts/pictures }
+  ubuntu:
+    strategy: { fail-fast: false, matrix: { image: ['ubuntu:22.04', 'ubuntu:24.04', 'ubuntu:26.04', 'debian:13'] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          gh release download v$NEW -p '*.deb' -D debs; gh release download v$OLD -p '*.deb' -D debs
+          docker run --rm -v $PWD:/w -w /w ${{ matrix.image }} bash check/linux-release.sh
+  macos:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-15-intel, macos-14] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '10.0.x' }
+      - run: gh release download v$NEW -p '*.dmg' -D artifacts && packaging/macos/check-app.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'mac-${{ matrix.os }}', path: artifacts/mac-pictures }
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { api: [26, 29, 31, 33, 34, 35, 36] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '10.0.x' }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          echo "$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin" | tr : '\n' >> $GITHUB_PATH
+      - run: |
+          yes | sdkmanager --install emulator platform-tools "system-images;android-${{ matrix.api }};google_apis;x86_64" > /dev/null
+          echo no | avdmanager create avd -n p -k "system-images;android-${{ matrix.api }};google_apis;x86_64" -d pixel_4
+          gh release download v$NEW -p '*.apk' -D artifacts; gh release download v$OLD -p '*.apk' -D old
+          dotnet build check/host -c Release -v q
+      - run: |
+          export ANDROID_AVD_HOME=$(dirname "$(find ~ -name p.ini -path '*avd*' 2>/dev/null | head -1)")
+          nohup emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          nohup dotnet check/host/bin/Release/net10.0/host.dll 47999 code.txt > host.log 2>&1 &
+          timeout 400 adb wait-for-device
+          timeout 400 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 15; adb shell input keyevent 82
+          adb install old/*.apk
+          python3 check/drive.py
+      - if: always()
+        run: cat host.log; tail -5 emulator.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'shots-${{ matrix.api }}', path: shots }
