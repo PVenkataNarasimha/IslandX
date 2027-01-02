@@ -273,8 +273,11 @@ public partial class IslandWindow : Window
 
     // Interaction
 
+    static void Trace(string t) { try { System.IO.File.AppendAllText(System.IO.Path.Combine(Environment.GetEnvironmentVariable("ISLANDX_DATA_DIR")!, "trace.txt"), $"{Environment.TickCount64 % 1000000} {t}\n"); } catch (System.IO.IOException) { } }
+
     void OnHoverEnter()
     {
+        Trace($"enter real {MouseOnPill()} hover {_hover} over {View.Pill.IsMouseOver} menu {_menuOpen} expanded {_isExpanded} pinned {_pinned}");
         _hover = true;
         View.FlashEdge();
         _collapseTimer.Stop();
@@ -288,6 +291,7 @@ public partial class IslandWindow : Window
     /// <summary>The menu keeps the mouse to itself: no preview opens behind it, and the island isn't told when the mouse leaves.</summary>
     void ShowMenu()
     {
+        Trace($"menu real {MouseOnPill()} hover {_hover} over {View.Pill.IsMouseOver} menu {_menuOpen} expanded {_isExpanded} pinned {_pinned}");
         _hoverTimer.Stop();
         _menuOpen = true;
         ContextMenuRequested?.Invoke(); // Until the menu is closed.
@@ -300,6 +304,7 @@ public partial class IslandWindow : Window
 
     void OnHoverLeave()
     {
+        Trace($"leave real {MouseOnPill()} hover {_hover} over {View.Pill.IsMouseOver} menu {_menuOpen} expanded {_isExpanded} pinned {_pinned}");
         _hover = false;
         _hoverTimer.Stop();
         if (_isExpanded && !_pinned)
@@ -363,6 +368,7 @@ public partial class IslandWindow : Window
     /// <summary><paramref name="dashboard"/>: open the dashboard (a click, the shortcut, the tray) rather than the small panel.</summary>
     void Expand(bool pinned, bool dashboard = false)
     {
+        Trace($"expand {pinned} real {MouseOnPill()} hover {_hover} over {View.Pill.IsMouseOver} menu {_menuOpen} expanded {_isExpanded} pinned {_pinned}");
         _hoverTimer.Stop();
         _collapseTimer.Stop();
         _pinned = pinned;
@@ -430,6 +436,7 @@ public partial class IslandWindow : Window
 
     void Collapse(bool restoreFocus)
     {
+        Trace($"collapse real {MouseOnPill()} hover {_hover} over {View.Pill.IsMouseOver} menu {_menuOpen} expanded {_isExpanded} pinned {_pinned}");
         _collapseTimer.Stop();
         bool wasPinned = _pinned;
         _pinned = false;
