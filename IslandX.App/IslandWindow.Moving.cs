@@ -92,11 +92,8 @@ public partial class IslandWindow
 
     // Dragging the closed island, or the preview that opens under the resting pointer: that one closes.
 
-    static void Trace(string t) { try { System.IO.File.AppendAllText(System.IO.Path.Combine(Environment.GetEnvironmentVariable("ISLANDX_DATA_DIR")!, "trace.txt"), $"{Environment.TickCount64 % 1000000} {t}\n"); } catch (System.IO.IOException) { } }
-
     void OnPress()
     {
-        Trace($"press dragging {Dragging} dropping {_dropping} pressed {_pressed} place {CurrentPlace} captured {View.Pill.IsMouseCaptured} expanded {_isExpanded}");
         if (_s.AllowDrag && !_dropping && !_dashboard)
         {
             GetCursorPos(out _pressPoint);
@@ -107,14 +104,12 @@ public partial class IslandWindow
 
     void OnDragMove(MouseEventArgs e)
     {
-        if (_pressed && e.LeftButton != MouseButtonState.Pressed) Trace("not pressed any more");
         if (!_pressed || e.LeftButton != MouseButtonState.Pressed)
         {
             _pressed = false;
             return;
         }
         GetCursorPos(out POINT p);
-        Trace($"move {p.X},{p.Y} dragging {Dragging} dropping {_dropping} pressed {_pressed} place {CurrentPlace} captured {View.Pill.IsMouseCaptured} expanded {_isExpanded}");
         if (!Dragging)
         {
             double scale = _monitor?.Scale ?? 1;
@@ -160,7 +155,6 @@ public partial class IslandWindow
 
     void EndDrag()
     {
-        Trace($"end dragging {Dragging} dropping {_dropping} pressed {_pressed} place {CurrentPlace} captured {View.Pill.IsMouseCaptured} expanded {_isExpanded}");
         _pressed = false;
         if (!Dragging || _dropping)
         {
@@ -181,7 +175,7 @@ public partial class IslandWindow
             (_dragPlace, _dragMonitor) = (null, null);
             Moved?.Invoke(s =>
             {
-                s.MoveTo(place); Trace($"saved {place} {mon?.Device}");
+                s.MoveTo(place);
                 if (mon is not null && DisplayMonitors.Resolve(s.Monitor, _activeWindow).Handle != mon.Handle)
                 {
                     s.Monitor = mon.IsPrimary ? IslandSettings.PrimaryMonitor : mon.Device;

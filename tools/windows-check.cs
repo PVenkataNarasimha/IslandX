@@ -101,16 +101,11 @@ Expect("a right click opens the island's menu", Front, "island");
 Win.SetCursorPos(200, 700);
 Press(Keys.Escape);
 Expect("Esc gives the keyboard back", Front, "app");
+Expect("and no preview stays open behind the menu", () => Island().Height < 80 ? "yes" : $"{Island()}", "yes");
 
 // Dragged to where the user wants it: it stays there, and opens toward where there is room.
 var free = Screen.PrimaryScreen.WorkingArea;
 var home = Island();
-Picture("before-the-drag");
-Console.WriteLine($"home {home}");
-Thread.Sleep(3000);
-home = Island();
-Console.WriteLine($"home later {home}");
-Picture("before-the-drag-later");
 Move("down, near the left", new(middle, 12), new(250, free.Bottom - 120));
 Move("from there to the right edge", new(250, free.Bottom - 120), new(free.Right - 5, free.Height / 2 - 40));
 var right = Island();
@@ -260,8 +255,6 @@ bool Expect(string what, Func<string> look, string expected)
         return true;
     }
     failed++;
-    Console.WriteLine(string.Join("\n", File.ReadAllLines(Path.Combine(data, "settings.json")).Where(l => l.Contains("Place") || l.Contains("Drag") || l.Contains("\"X\"") || l.Contains("\"Y\""))));
-    Console.WriteLine("TRACE\n" + (File.Exists(Path.Combine(data, "trace.txt")) ? string.Join("\n", File.ReadAllLines(Path.Combine(data, "trace.txt")).TakeLast(60)) : "none"));
     Console.WriteLine($"::error::Failed: {what}. It is \"{found}\", not \"{expected}\".");
     Picture($"failed-{failed}");
     return false;
