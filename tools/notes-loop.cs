@@ -1,0 +1,257 @@
+#:property TargetFramework=net10.0-windows
+#:property UseWindowsForms=true
+#:property PublishAot=false
+
+// Uses IslandX for Windows as a user does, with the real mouse and keyboard, and looks who has the keyboard after each
+// step. For the CI workflow only: it types and clicks, so it does nothing on your own PC.
+//
+//   dotnet run tools/windows-check.cs <IslandX.exe> <folder for pictures>
+
+#pragma warning disable CS8321
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows.Forms;
+
+if (Environment.GetEnvironmentVariable("CI") is null)
+{
+    Console.WriteLine("Only for CI: this types and clicks.");
+    return 2;
+}
+string exe = Path.GetFullPath(args[0]), pictures = Path.GetFullPath(args[1]);
+string data = Directory.CreateTempSubdirectory("islandx-check").FullName;
+File.WriteAllText(Path.Combine(data, "settings.json"), "{}"); // Not the first start, which shows the welcome tour.
+string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "check, this file.txt");
+File.WriteAllText(file, "found");
+int failed = 0, middle = Screen.PrimaryScreen!.Bounds.Width / 2;
+Process? island = null;
+
+// The app the user is in: a window with a text box.
+TextBox box = null!;
+Form app = null!;
+var ready = new ManualResetEventSlim();
+var ui = new Thread(() =>
+{
+    box = new TextBox { Multiline = true, Dock = DockStyle.Fill };
+    app = new Form { Text = "The user's app", StartPosition = FormStartPosition.Manual, Bounds = new(250, 400, 500, 250), Controls = { box } };
+    app.Shown += (_, _) => ready.Set();
+    Application.Run(app);
+}) { IsBackground = true };
+ui.SetApartmentState(ApartmentState.STA);
+ui.Start();
+ready.Wait();
+ClickApp();
+Type("a");
+Expect("keys arrive in the user's app", Text, "a");
+
+int died = 0, tries = 0;
+string what = args[2];
+// Each quick note reads the selection of the app in front. Started anew each time, or many times in one run.
+for (int i = 0; i < int.Parse(args[3]); i++)
+{
+    if (island is null || island.HasExited) { island = Start(); }
+    ClickApp();
+    Press(Keys.N, Keys.ControlKey, Keys.Menu);
+    Thread.Sleep(what == "fresh" ? 2500 : 600);
+    tries++;
+    if (island.HasExited) { died++; Console.WriteLine($"try {i}: closed, code {island.ExitCode:x}"); continue; }
+    Press(Keys.Escape);
+    Thread.Sleep(300);
+    if (what == "fresh") { Stop(); }
+}
+Console.WriteLine($"RESULT {what}: closed by itself {died} of {tries} times");
+return 0;
+
+void Open(string text, string name)
+{
+    OpenIsland(Keys.I);
+    Type(text);
+    Press(Keys.Enter); // Right after the last letter.
+    if (Expect($"\"{text}\" and Enter: it opens in front", () => Front() is var front && front.Contains(name, StringComparison.OrdinalIgnoreCase) ? "yes" : front, "yes"))
+    {
+        Press(Keys.F4, Keys.Menu);
+        Expect("closed again, the keyboard is the user's app's", Front, "app");
+    }
+}
+
+// With its shortcut. The typing starts as soon as the island has the keyboard.
+void OpenIsland(Keys key)
+{
+    ClickApp();
+    Press(key, Keys.ControlKey, Keys.Menu);
+    for (int i = 0; i < 500 && Front() != "island"; i++)
+    {
+        Thread.Sleep(10);
+    }
+}
+
+// "app", "island", or the program and its title.
+string Front()
+{
+    Win.GetWindowThreadProcessId(Win.GetForegroundWindow(), out int id);
+    try
+    {
+        using var program = Process.GetProcessById(id);
+        return id == Environment.ProcessId ? "app" : id == island?.Id ? "island" : $"{program.ProcessName}: {Title()}";
+    }
+    catch (ArgumentException)
+    {
+        return "nothing";
+    }
+}
+
+string Title()
+{
+    var title = new StringBuilder(200);
+    Win.GetWindowTextW(Win.GetForegroundWindow(), title, title.Capacity);
+    return title.ToString();
+}
+
+// Waits for it, as a slow machine can be late. Then it must stay so.
+bool Expect(string what, Func<string> look, string expected)
+{
+    var clock = Stopwatch.StartNew();
+    while (look() != expected && clock.ElapsedMilliseconds < 20_000)
+    {
+        Thread.Sleep(20);
+    }
+    long after = clock.ElapsedMilliseconds;
+    Thread.Sleep(700);
+    string found = look();
+    if (found == expected)
+    {
+        Console.WriteLine($"ok: {what} ({after} ms)");
+        return true;
+    }
+    failed++;
+    Console.WriteLine($"::error::Failed: {what}. It is \"{found}\", not \"{expected}\".");
+    var screen = Screen.PrimaryScreen!.Bounds;
+    using var picture = new Bitmap(screen.Width, screen.Height);
+    using (var on = Graphics.FromImage(picture))
+    {
+        on.CopyFromScreen(screen.Location, default, screen.Size);
+    }
+    Directory.CreateDirectory(pictures);
+    picture.Save(Path.Combine(pictures, $"failed-{failed}.png"), ImageFormat.Png);
+    return false;
+}
+
+Process Start()
+{
+    var started = Process.Start(new ProcessStartInfo(exe) { Environment = { ["ISLANDX_DATA_DIR"] = data } })!;
+    for (int i = 0; i < 300 && !Win.ShowsWindow(started.Id); i++)
+    {
+        Thread.Sleep(100);
+    }
+    Thread.Sleep(2500);
+    return started;
+}
+
+void Stop()
+{
+    using var exit = Process.Start(exe, "--exit");
+    Expect("IslandX closes when asked", () => island!.HasExited ? "yes" : "no", "yes");
+}
+
+string Text() => app.Invoke(() => box.Text);
+
+// With a click, as a user does it: Windows lets no program put itself in front. A window of the system's own can lie over it.
+void ClickApp()
+{
+    for (int i = 0; i < 10 && Front() != "app"; i++)
+    {
+        app.Invoke(() => app.TopMost = true);
+        Click(500, 550);
+        Thread.Sleep(300);
+        app.Invoke(() => app.TopMost = false);
+    }
+}
+
+void Type(string text)
+{
+    foreach (char c in text)
+    {
+        short key = Win.VkKeyScanW(c);
+        Press((Keys)(key & 0xFF), (key & 0x100) != 0 ? [Keys.ShiftKey] : []);
+    }
+}
+
+void Press(Keys key, params Keys[] held)
+{
+    foreach (var k in held)
+    {
+        Win.Key(k, up: false);
+    }
+    Win.Key(key, up: false);
+    Thread.Sleep(40);
+    Win.Key(key, up: true);
+    foreach (var k in held.Reverse())
+    {
+        Win.Key(k, up: true);
+    }
+    Thread.Sleep(20);
+}
+
+void Click(int x, int y, bool right = false)
+{
+    Win.SetCursorPos(x, y);
+    Thread.Sleep(60);
+    Win.Mouse(right ? 0x8 : 0x2);
+    Thread.Sleep(40);
+    Win.Mouse(right ? 0x10 : 0x4);
+    Thread.Sleep(60);
+}
+
+static class Win
+{
+    [StructLayout(LayoutKind.Sequential)]
+    struct Input { public int Kind; public Union Data; }
+
+    [StructLayout(LayoutKind.Explicit)]
+    struct Union { [FieldOffset(0)] public MouseData Mouse; [FieldOffset(0)] public KeyData Key; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MouseData { public int X, Y, Wheel, Flags, Time; public nint Extra; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct KeyData { public ushort Key, Scan; public int Flags, Time; public nint Extra; }
+
+    delegate bool EachWindow(nint window, nint more);
+
+    public static void Key(Keys key, bool up) =>
+        Send(new() { Kind = 1, Data = new() { Key = new() { Key = (ushort)key, Scan = (ushort)MapVirtualKeyW((int)key, 0), Flags = up ? 2 : 0 } } });
+
+    public static void Mouse(int flags) => Send(new() { Data = new() { Mouse = new() { Flags = flags } } });
+
+    static void Send(Input input)
+    {
+        if (SendInput(1, [input], Marshal.SizeOf<Input>()) != 1)
+        {
+            throw new InvalidOperationException("Windows doesn't take keys and clicks here.");
+        }
+    }
+
+    public static bool ShowsWindow(int program)
+    {
+        bool found = false;
+        EnumWindows((window, _) =>
+        {
+            GetWindowThreadProcessId(window, out int id);
+            found |= id == program && IsWindowVisible(window);
+            return !found;
+        }, 0);
+        return found;
+    }
+
+    [DllImport("user32.dll")] static extern int SendInput(int count, Input[] inputs, int size);
+    [DllImport("user32.dll")] static extern int MapVirtualKeyW(int key, int to);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, nint more);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(nint window);
+    [DllImport("user32.dll")] public static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(nint window, out int program);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(nint window, StringBuilder text, int most);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern short VkKeyScanW(char c);
+}
