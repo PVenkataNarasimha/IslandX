@@ -62,6 +62,15 @@ Press(Keys.Escape);
 Expect("a quick note and Esc: the same", Front, "app");
 string notes = Path.Combine(data, "notes.json");
 Expect("and the note is saved", () => File.Exists(notes) && File.ReadAllText(notes).Contains("call Ravi") ? "yes" : "no", "yes");
+// Text selected in the app starts the note. It is read without a copy: that is only for apps that don't show it otherwise.
+ClickApp();
+app.Invoke(box.SelectAll);
+int copies = Win.GetClipboardSequenceNumber();
+OpenIsland(Keys.N);
+Press(Keys.Escape);
+Expect("a quick note of what is selected", () => File.ReadAllText(notes).Contains("a42") ? "yes" : "no", "yes");
+Expect("read without a copy", () => Win.GetClipboardSequenceNumber() == copies ? "yes" : "no", "yes");
+app.Invoke(() => box.Select(box.TextLength, 0));
 
 // Every page of the dock is drawn once: a file or a part of .NET missing in what is published shows only here.
 OpenIsland(Keys.I);
@@ -293,6 +302,7 @@ static class Win
     [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, nint more);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll")] public static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern int GetClipboardSequenceNumber();
     [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(nint window, out int program);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(nint window, StringBuilder text, int most);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
