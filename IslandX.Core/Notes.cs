@@ -398,6 +398,10 @@ public readonly record struct NoteSummary(string Title, int Done, int Total)
 public sealed class NotesFile
 {
     public const int MaxNotes = 200;
+
+    /// <summary>Said when there is no room for another.</summary>
+    public static readonly string Full = $"{MaxNotes} notes is the most. Delete one first.";
+
     public const int MaxLength = 100_000;
 
     /// <summary>

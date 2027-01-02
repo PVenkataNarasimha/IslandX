@@ -452,7 +452,7 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
         inbox.Started += (file, size) => Raise(() => FileStarted?.Invoke(file, size));
         try
         {
-            while (Open(await ReadAsync(stream, Idle, stop), open) is { } message)
+            while (Open(await ReadAsync(stream, Idle, stop, PhoneLink.MaxFrame), open) is { } message)
             {
                 switch (message.Type)
                 {
@@ -509,11 +509,11 @@ public sealed class PhoneLinkServer(string pcId, string pcName, Func<string, byt
 
     static LinkMessage? Open(byte[]? frame, LinkCipher cipher) => frame is null || cipher.Open(frame) is not { } plain ? null : PhoneLink.Decode(plain);
 
-    static async Task<byte[]?> ReadAsync(Stream stream, TimeSpan within, CancellationToken stop)
+    static async Task<byte[]?> ReadAsync(Stream stream, TimeSpan within, CancellationToken stop, int max = PhoneLink.MaxFirstFrame)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
         timeout.CancelAfter(within);
-        return await PhoneLink.ReadFrameAsync(stream, timeout.Token);
+        return await PhoneLink.ReadFrameAsync(stream, timeout.Token, max);
     }
 
     static Task SendAsync(Stream stream, LinkMessage message, CancellationToken stop) => PhoneLink.WriteFrameAsync(stream, PhoneLink.Encode(message), stop);

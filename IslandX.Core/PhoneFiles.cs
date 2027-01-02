@@ -52,6 +52,12 @@ public static class PhoneFiles
         {
             return "file";
         }
+        // Windows keeps these names for devices, whatever comes after a dot: a file moved to "NUL" is gone.
+        string first = n.Split('.')[0].TrimEnd().ToUpperInvariant();
+        if (first is "CON" or "PRN" or "AUX" or "NUL" || (first.Length == 4 && first[..3] is "COM" or "LPT" && first[3] is (>= '0' and <= '9') or '¹' or '²' or '³'))
+        {
+            n = "_" + n;
+        }
         string ext = System.IO.Path.GetExtension(n) is { Length: > 0 and <= 10 } e ? e : "";
         string stem = n[..^ext.Length];
         return Shorten(stem, 120 - ext.Length, MaxNameBytes - System.Text.Encoding.UTF8.GetByteCount(ext)) + ext;

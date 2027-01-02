@@ -77,6 +77,33 @@ jobs:
           path: artifacts/windows-pictures
           if-no-files-found: ignore
 
+  older-windows:
+    # The same on the oldest Windows GitHub has (Server 2022, from between Windows 10 and 11): parts of Windows that
+    # IslandX calls are older there. A quick note once ended IslandX on it, and only on it.
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Use it with the mouse and the keyboard, published as users get it
+        shell: pwsh
+        run: |
+          dotnet publish IslandX.App -c Release -r win-x64 --self-contained -o artifacts/published
+          if ($LASTEXITCODE) { throw 'Publishing failed.' }
+          dotnet run tools/windows-check.cs artifacts/published/IslandX.exe artifacts/windows-pictures
+          if ($LASTEXITCODE) { throw 'IslandX did not do what was expected; see above.' }
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: islandx-older-windows-pictures
+          path: artifacts/windows-pictures
+          if-no-files-found: ignore
+
   android:
     # The phone's side of the link: runs its tests on the computer and builds the app as a release does, but
     # signed with a throwaway key. The .apk can be downloaded from the run's page and tried on a phone.

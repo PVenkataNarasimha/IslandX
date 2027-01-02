@@ -178,7 +178,7 @@ public partial class IslandWindow
             ScheduleNotesSave();
         };
         d.NoteReminderSnoozed += SnoozeNoteReminder;
-        d.ReminderAdded += AddReminderLine;
+        d.ReminderAdded += line => AddReminderLine(line);
         d.NotePinToggled += note =>
         {
             note.Pinned = !note.Pinned;
@@ -719,16 +719,31 @@ public partial class IslandWindow
 
     // Notes (notes.json on this PC)
 
-    /// <summary>Adds a note (empty, or starting with <paramref name="text"/>) at the top and opens it in the editor.</summary>
-    Note NewNote(string text = "")
+    /// <summary>
+    /// Adds a note (empty, or starting with <paramref name="text"/>) at the top and opens it in the editor.
+    /// Null when there are as many as there can be: none of them goes for a new one.
+    /// </summary>
+    Note? NewNote(string text = "")
     {
         var d = View.Dashboard;
+        if (_notes.Notes.Count >= NotesFile.MaxNotes)
+        {
+            d.ShowPage(DashPage.Notes);
+            d.ShowNoteHint(NotesFile.Full);
+            PushActivity(new IslandActivity // Seen when the dashboard closes, as after a search.
+            {
+                Kind = "notesfull",
+                Priority = 2,
+                Title = "Not added",
+                Value = NotesFile.Full,
+                Glyph = "\uE70B",
+                Tone = ActivityTone.Bad,
+                Duration = TimeSpan.FromSeconds(5),
+            });
+            return null;
+        }
         var note = new Note { Text = text, Updated = DateTimeOffset.Now };
         _notes.Notes.Insert(0, note);
-        if (_notes.Notes.Count > NotesFile.MaxNotes)
-        {
-            _notes.Notes.RemoveAt(_notes.Notes.Count - 1);
-        }
         if (NoteReminder.Sync(note, DateTime.Now))
         {
             UpdateNoteReminderTimer(); // After the insert: the timer runs only for reminders in the list.

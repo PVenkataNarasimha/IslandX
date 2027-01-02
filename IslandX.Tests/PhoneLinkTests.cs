@@ -388,6 +388,18 @@ public sealed class PhoneLinkTests
         }
     }
 
+    /// <summary>Anything on the network can connect: it must not make the PC set a long frame's memory aside.</summary>
+    [Fact]
+    public async Task AStranger_CannotStartALongFrame()
+    {
+        using var server = new PhoneLinkServer("pc", "PC", _ => null);
+        server.Start(0, IPAddress.Loopback);
+        using var stranger = new TcpClient();
+        await stranger.ConnectAsync(IPAddress.Loopback, server.Port);
+        await stranger.GetStream().WriteAsync(new byte[] { 0, 0x10, 0, 0 }); // "1 MB follows."
+        Assert.Equal(0, await Within(stranger.GetStream().ReadAsync(new byte[1]).AsTask())); // Closed at once, not after 15 s.
+    }
+
     [Fact]
     public void SafeName_FitsAFileSystem_InAnyScript()
     {
@@ -401,6 +413,14 @@ public sealed class PhoneLinkTests
     [InlineData("C:\\Users\\a\\b.pdf", "b.pdf")]
     [InlineData(".bashrc", "bashrc")]
     [InlineData("a:b?.txt", "a_b_.txt")]
+    [InlineData("NUL", "_NUL")]
+    [InlineData("con.tar.gz", "_con.tar.gz")]
+    [InlineData("aux .txt", "_aux .txt")]
+    [InlineData("com1.jpg", "_com1.jpg")]
+    [InlineData("LPT².jpg", "_LPT².jpg")]
+    [InlineData("com10.jpg", "com10.jpg")]
+    [InlineData("nullable.txt", "nullable.txt")]
+    [InlineData("comb.txt", "comb.txt")]
     [InlineData("", "file")]
     [InlineData(null, "file")]
     public void SafeName_KeepsOnlyAName(string? name, string expected) => Assert.Equal(expected, PhoneFiles.SafeName(name));

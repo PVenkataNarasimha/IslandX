@@ -96,12 +96,24 @@ sealed partial class IslandWindow
                 Done(Icons.Timer, $"Timer started · {r.Detail}");
                 break;
             case SearchKind.Reminder:
-                _dash.NotesView.AddReminder(r.Value);
-                Done(Icons.Bell, $"Reminder set · {r.Detail}");
+                if (_dash.NotesView.AddReminder(r.Value))
+                {
+                    Done(Icons.Bell, $"Reminder set · {r.Detail}");
+                }
+                else
+                {
+                    Done(Icons.Warning, NotesFile.Full);
+                }
                 break;
             case SearchKind.NewNote:
-                _dash.NotesView.NewNote(r.Value);
-                Done(Icons.Pencil, "Note saved");
+                if (_dash.NotesView.NewNote(r.Value))
+                {
+                    Done(Icons.Pencil, "Note saved");
+                }
+                else
+                {
+                    Done(Icons.Warning, NotesFile.Full);
+                }
                 break;
         }
     }
