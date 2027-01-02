@@ -1,6 +1,6 @@
 # Temporary: harder tries of the released phone app. Not for main.
 name: Release check 3
-on: { push: { branches: [sri-charan-release-check] } }
+on: { push: { branches: [never-again] } }
 permissions: { contents: read }
 env: { GH_TOKEN: '${{ github.token }}', NEW: 0.28.1, OLD: 0.28.0 }
 jobs:

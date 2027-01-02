@@ -1,0 +1,18 @@
+# Temporary: why reading a selection ends IslandX on an older Windows. Not for main.
+name: Release check 4
+on: { push: { branches: [sri-charan-release-check] } }
+permissions: { contents: read }
+jobs:
+  uia:
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x\n8.0.x" }
+      - shell: pwsh
+        run: |
+          [Environment]::OSVersion.Version; (Get-Item C:\Windows\System32\UIAutomationCore.dll).VersionInfo.FileVersion
+          dotnet build check/uia -c Release -v q -p:EnableWindowsTargeting=true
+          check/uia/bin/Release/net10.0-windows/uia.exe all; check/uia/bin/Release/net8.0-windows/uia.exe all
