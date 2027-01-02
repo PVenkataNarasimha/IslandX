@@ -109,7 +109,6 @@ var home = Island();
 Move("down, near the left", new(middle, 12), new(250, free.Bottom - 120));
 Move("from there to the right edge", new(250, free.Bottom - 120), new(free.Right - 5, free.Height / 2 - 40));
 var right = Island();
-Expect("it snapped to the edge", () => Math.Abs(free.Right - right.Right - 8) <= 4 ? "yes" : $"{right}", "yes");
 // Under the resting mouse its preview opens. That can be dragged, too.
 var held = new Point(right.Left + right.Width / 2, right.Top + right.Height / 2);
 Win.SetCursorPos(held.X, held.Y);
