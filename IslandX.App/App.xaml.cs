@@ -337,12 +337,19 @@ public partial class App : Application
     static void OpenSettingsFolder() =>
         Process.Start(new ProcessStartInfo(Folder) { UseShellExecute = true });
 
+    bool _closing;
+
     void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        e.Handled = true;
+        if (_closing)
+        {
+            return; // The message below lets other work go on, which may fail in the same way, again and again.
+        }
+        _closing = true;
         Log($"Unhandled error: {e.Exception}");
         MessageBox.Show($"IslandX hit an error and will close.\n\n{e.Exception.Message}\n\nDetails: {LogPath}",
             "IslandX", MessageBoxButton.OK, MessageBoxImage.Error);
-        e.Handled = true;
         Shutdown(1);
     }
 

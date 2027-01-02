@@ -119,13 +119,13 @@ public partial class IslandWindow
     /// A reminder from the New reminder form: its line goes at the end of the Reminders note (made the first
     /// time), which then opens, so the reminder can be read, changed or deleted like any other line.
     /// </summary>
-    void AddReminderLine(string line)
+    /// <returns>False when there was no room for that note.</returns>
+    bool AddReminderLine(string line)
     {
         var note = _notes.Notes.FirstOrDefault(n => n.Text.TrimStart().Split('\n')[0].Trim() == RemindersNoteTitle);
         if (note is null || note.Text.Length + line.Length + 1 > NotesFile.MaxLength)
         {
-            NewNote($"{RemindersNoteTitle}\n{line}"); // None yet (or that one is full): syncs, saves and opens a new one.
-            return;
+            return NewNote($"{RemindersNoteTitle}\n{line}") is not null; // None yet (or that one is full): syncs, saves and opens a new one.
         }
         note.Text = $"{note.Text.TrimEnd()}\n{line}";
         note.Updated = DateTimeOffset.Now;
@@ -135,6 +135,7 @@ public partial class IslandWindow
         }
         View.Dashboard.SetNotes(SortedNotes(), note, DateTimeOffset.Now);
         ScheduleNotesSave();
+        return true;
     }
 
     /// <summary>The line of the note reminder on the island (or that was, when a hover preview opened), if any.</summary>

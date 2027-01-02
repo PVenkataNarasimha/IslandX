@@ -53,7 +53,7 @@ public sealed class RadioSwitches : IDisposable
     public async Task<bool> SetAsync(RadioKind kind, bool on)
     {
         bool ok = false;
-        foreach (var radio in _radios.Where(r => r.Kind == kind))
+        foreach (var radio in _radios.Where(r => r.Kind == kind).ToList()) // A copy: closing the page meanwhile empties the list.
         {
             try
             {

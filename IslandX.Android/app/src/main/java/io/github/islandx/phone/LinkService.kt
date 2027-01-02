@@ -22,6 +22,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.widget.Toast
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -316,7 +317,12 @@ class LinkService : Service() {
             var sent = 0
             for ((i, uri) in uris.withIndex()) {
                 val c = connection ?: break
-                val (name, size) = Files.describe(contentResolver, uri) ?: ("file" to -1L)
+                // The app that has the file answers this, and may fail in any way.
+                val (name, size) = try {
+                    Files.describe(contentResolver, uri)
+                } catch (e: Exception) {
+                    null
+                } ?: ("file" to -1L)
                 val count = if (uris.size > 1) " (${i + 1} of ${uris.size})" else ""
                 try {
                     // A size the app doesn't say is found by reading it once.
@@ -430,13 +436,20 @@ class LinkService : Service() {
             else -> String.format(java.util.Locale.ROOT, "%.2f GB", bytes / 1073741824.0)
         }
 
-        /** Sends files (shared or picked) through the link; the service may read them as long as it runs. */
+        /**
+         * Sends files (shared or picked) through the link; the service may read them as long as it runs. An app can
+         * share a file without letting this one read it: Android then refuses to pass it on, and the user hears so.
+         */
         fun sendFiles(context: Context, uris: List<Uri>) {
             if (uris.isEmpty()) return
             val clip = ClipData.newRawUri("files", uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
             val intent = Intent(context, LinkService::class.java).setAction(ACTION_SEND_FILES).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             intent.clipData = clip
-            context.startForegroundService(intent)
+            try {
+                context.startForegroundService(intent)
+            } catch (e: SecurityException) {
+                Toast.makeText(context, "That app doesn't let IslandX read the file", Toast.LENGTH_LONG).show()
+            }
         }
 
         fun preview(text: String): String = text.replace(Regex("\\s+"), " ").trim().let { if (it.length > 40) it.take(39) + "…" else it }
@@ -444,7 +457,7 @@ class LinkService : Service() {
         /** Starts the link (or sends [text] through it) when a PC is paired. */
         fun start(context: Context, text: String? = null) {
             val intent = Intent(context, LinkService::class.java)
-            if (text != null) intent.setAction(ACTION_SEND).putExtra(EXTRA_TEXT, text)
+            if (text != null) intent.setAction(ACTION_SEND).putExtra(EXTRA_TEXT, text.take(Link.MAX_TEXT))
             context.startForegroundService(intent)
         }
     }

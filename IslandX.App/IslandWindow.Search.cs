@@ -92,13 +92,14 @@ public partial class IslandWindow
                 NewNote();
                 return;
         }
+        bool kept = true;
         if (r.Kind == SearchKind.Reminder)
         {
-            AddReminderLine(r.Value);
+            kept = AddReminderLine(r.Value);
         }
         else if (r.Kind == SearchKind.NewNote)
         {
-            NewNote(r.Value);
+            kept = NewNote(r.Value) is not null;
         }
         Collapse(restoreFocus: true); // Back to the app in front, ready to paste an answer or a copy.
         switch (r.Kind)
@@ -112,8 +113,8 @@ public partial class IslandWindow
                 ArmFocus();
                 SaySearch("Timer started", r.Detail, "\uE916");
                 break;
-            case SearchKind.Reminder: SaySearch("Reminder set", r.Detail, "\uE823"); break;
-            case SearchKind.NewNote: SaySearch("Note saved", "", "\uE70B"); break;
+            case SearchKind.Reminder when kept: SaySearch("Reminder set", r.Detail, "\uE823"); break;
+            case SearchKind.NewNote when kept: SaySearch("Note saved", "", "\uE70B"); break;
         }
     }
 
