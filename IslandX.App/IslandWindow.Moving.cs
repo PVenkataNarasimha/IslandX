@@ -99,7 +99,7 @@ public partial class IslandWindow
         }
         GetCursorPos(out POINT p);
         var (x, y) = PillAt(_w.Value, _h.Value);
-        return new Rect(x, y, Math.Max(0, _w.Value), Math.Max(0, _h.Value)).Contains((p.X - mon.Bounds.Left) / mon.Scale, (p.Y - mon.Bounds.Top) / mon.Scale);
+        return new Rect(x - 2, y - 2, Math.Max(0, _w.Value) + 4, Math.Max(0, _h.Value) + 4).Contains((p.X - mon.Bounds.Left) / mon.Scale, (p.Y - mon.Bounds.Top) / mon.Scale);
     }
 
     // Dragging the closed island, or the preview that opens under the resting pointer: that one closes.

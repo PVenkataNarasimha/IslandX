@@ -71,9 +71,17 @@ public partial class IslandWindow : Window
         _hoverTimer.Tick += (_, _) =>
         {
             _hoverTimer.Stop();
-            if (_hover && !_isExpanded && !Dragging)
+            if (!_hover || _isExpanded || Dragging)
+            {
+                return;
+            }
+            if (MouseOnPill()) // WPF may still have it there when it left during a menu, and each change of size says so again.
             {
                 Expand(pinned: false);
+            }
+            else
+            {
+                OnHoverLeave();
             }
         };
         _collapseTimer.Tick += (_, _) =>
