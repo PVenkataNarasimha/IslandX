@@ -105,6 +105,12 @@ Expect("Esc gives the keyboard back", Front, "app");
 // Dragged to where the user wants it: it stays there, and opens toward where there is room.
 var free = Screen.PrimaryScreen.WorkingArea;
 var home = Island();
+Picture("before-the-drag");
+Console.WriteLine($"home {home}");
+Thread.Sleep(3000);
+home = Island();
+Console.WriteLine($"home later {home}");
+Picture("before-the-drag-later");
 Move("down, near the left", new(middle, 12), new(250, free.Bottom - 120));
 Move("from there to the right edge", new(250, free.Bottom - 120), new(free.Right - 5, free.Height / 2 - 40));
 var right = Island();
