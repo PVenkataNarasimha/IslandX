@@ -4,6 +4,10 @@ A Dynamic Island for Windows 11 (and Windows 10 2004+), in C# / WPF on .NET 10.
 Standalone: no Windhawk or other modding tools. First versions for [Ubuntu](#ubuntu) and [macOS](#macos) are included.
 
 - **Island**: a floating pill at the top of the screen; hover or click to open it.
+- **Anywhere you like**: hold the closed island and drag it to where you want it, also on another screen. Near an
+  edge or the middle it snaps in place, and it opens toward where there is room. It stays there after a restart.
+  Right-click it > Reset position puts it back; a switch in Settings > Appearance locks it. The same on Windows,
+  Ubuntu and macOS.
 - **Dashboard**: music, Control Center, calendar, notifications, focus timer, screen time,
   clipboard, notes, system monitor.
 - **Search**: open the dashboard and type. It finds your apps, files and folders (by name: Desktop, Documents,
@@ -77,6 +81,7 @@ app. Later versions install themselves (Settings > Updates).
 | Ctrl+Alt+N | A new note, ready to type, starting with the text selected in the app in front; Esc closes it, and an empty one isn't kept (configurable) |
 | Your own keys (Settings > Shortcuts) | Open any dashboard page (press again to close it), play/pause, next or previous track, start or pause focus, add a glass of water, mute the microphone, show your message, pair a phone. None are set until you pick keys, so IslandX never takes a shortcut another app uses; Settings warns when two actions share keys |
 | Ctrl+Enter in a note | Ticks the checklist line under the cursor (`[ ]` / `[x]`), or makes the line one |
+| Hold the closed island and drag | Moves it, also to another screen |
 | Click the island during a meeting countdown | That meeting's details, with a Join button |
 | Click the island while it shows a screenshot | Opens the screenshot |
 | Click the island while it shows a download | Opens its folder with the file selected |
@@ -148,7 +153,7 @@ lets every click through; opening IslandX from the app list or a shortcut (`isla
 Opt-in, in Settings: break reminders (rest your eyes, stretch), the edge light (a light runs along the
 island's outline when something happens), the morning briefing (the first time you
 use the PC in the morning: today's meetings and the weather), fading the closed island when nothing is on
-it, dragging it along the top of the screen, hiding it while apps you list are in front (a game, say), and
+it, hiding it while apps you list are in front (a game, say), and
 your own message, shown from Settings, the top bar's icon or a shortcut (`islandx message.flash`).
 
 Scrolling over the island changes the volume, and a sideways swipe (a touchpad or a tilt wheel) skips the song.
