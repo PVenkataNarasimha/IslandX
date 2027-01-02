@@ -4,7 +4,7 @@ on: { push: { branches: [sri-charan-release-check] } }
 permissions: { contents: read }
 jobs:
   windows:
-    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [windows-latest] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -18,16 +18,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'pictures-${{ matrix.os }}', path: artifacts/pictures, if-no-files-found: ignore }
-  mac:
-    strategy: { fail-fast: false, matrix: { n: [1, 2] } }
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with: { dotnet-version: '10.0.x' }
-      - run: packaging/macos/build-dmg.sh arm64
-      - run: packaging/macos/check-app.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "pictures-mac-${{ matrix.n }}", path: artifacts, if-no-files-found: ignore }

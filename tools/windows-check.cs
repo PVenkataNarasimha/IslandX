@@ -254,6 +254,8 @@ bool Expect(string what, Func<string> look, string expected)
         return true;
     }
     failed++;
+    Console.WriteLine(string.Join("\n", File.ReadAllLines(Path.Combine(data, "settings.json")).Where(l => l.Contains("Place") || l.Contains("Drag") || l.Contains("\"X\"") || l.Contains("\"Y\""))));
+    Console.WriteLine("TRACE\n" + (File.Exists(Path.Combine(data, "trace.txt")) ? string.Join("\n", File.ReadAllLines(Path.Combine(data, "trace.txt")).TakeLast(60)) : "none"));
     Console.WriteLine($"::error::Failed: {what}. It is \"{found}\", not \"{expected}\".");
     Picture($"failed-{failed}");
     return false;
