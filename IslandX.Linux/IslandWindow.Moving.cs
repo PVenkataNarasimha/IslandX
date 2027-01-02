@@ -98,18 +98,19 @@ partial class IslandWindow
         {
             return false;
         }
-        _pressedAt = this.PointToScreen(e.GetPosition(this));
+        _pressedAt = _native.Mouse();
         e.Pointer.Capture(_pill);
         return true;
     }
 
-    void OnDragMove(PointerEventArgs e)
+    void OnDragMove()
     {
         if (_pressedAt is not { } start || _dropping)
         {
             return;
         }
-        var now = this.PointToScreen(e.GetPosition(this));
+        // Not from the event: its place counts from the window, which has moved on since.
+        var now = _native.Mouse();
         double w = _compact.NeededWidth, h = ClosedHeight;
         bool first = !Dragging;
         if (first)

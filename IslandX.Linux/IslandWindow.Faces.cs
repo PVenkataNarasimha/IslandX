@@ -322,13 +322,14 @@ partial class IslandWindow
             Click();
             LeaveKeyboard();
         };
-        _pill.PointerMoved += (_, e) => OnDragMove(e);
+        _pill.PointerMoved += (_, _) => OnDragMove();
         _pill.PointerReleased += (_, _) =>
         {
             if (_pressedAt is null)
             {
                 return;
             }
+            OnDragMove();
             if (!EndDrag())
             {
                 Click();

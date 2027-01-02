@@ -59,6 +59,17 @@ sealed partial class NativeWindow : IDisposable
         XFlush(_display);
     }
 
+    /// <summary>Where the mouse is now, in pixels of the whole desktop.</summary>
+    public PixelPoint Mouse()
+    {
+        if (_display == 0)
+        {
+            return default;
+        }
+        XQueryPointer(_display, XDefaultRootWindow(_display), out _, out _, out int x, out int y, out _, out _, out _);
+        return new(x, y);
+    }
+
     /// <summary>
     /// Lets go of the keyboard. Given to the root window, GNOME passes it on to the window the user was in
     /// before, so closing the island with Esc lets them type on there. (Given to no window, it stays with none.)
@@ -156,6 +167,9 @@ sealed partial class NativeWindow : IDisposable
 
     [LibraryImport("libX11.so.6")]
     private static partial int XFlush(nint display);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial int XQueryPointer(nint display, nint window, out nint root, out nint child, out int x, out int y, out int windowX, out int windowY, out uint buttons);
 
     [LibraryImport("libX11.so.6")]
     private static partial nint XDefaultRootWindow(nint display);

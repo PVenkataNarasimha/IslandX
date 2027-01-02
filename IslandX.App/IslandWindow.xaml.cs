@@ -292,7 +292,7 @@ public partial class IslandWindow : Window
             EndDrag();
             return; // A drag, not a click.
         }
-        _pressed = false;
+        View.Pill.ReleaseMouseCapture();
         if (_dashboard)
         {
             return; // Clicks inside the dashboard never close it: use its close button, Esc or a click outside.
