@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Automation;
 using IslandX.Services;
 
 namespace IslandX.App;
@@ -56,9 +55,9 @@ static class SelectedText
         {
             try
             {
-                _ = AutomationElement.RootElement.Current.ClassName;
+                _ = UiAutomation.Start().GetRootElement()?.GetCurrentPropertyValue(UiAutomation.ClassName);
             }
-            catch (Exception e) when (e is ElementNotAvailableException or InvalidOperationException or COMException)
+            catch (Exception e) when (e is InvalidOperationException or InvalidCastException or COMException)
             {
                 // It loads again on first use.
             }
@@ -95,20 +94,19 @@ static class SelectedText
     {
         try
         {
-            var element = AutomationElement.FocusedElement;
-            if (element is null)
+            if (UiAutomation.Start().GetFocusedElement() is not { } element)
             {
                 return ("", false);
             }
-            if (element.Current.IsPassword)
+            if (element.GetCurrentPropertyValue(UiAutomation.IsPassword) is true)
             {
                 return ("", true);
             }
-            string cls = element.Current.ClassName ?? "";
+            string cls = element.GetCurrentPropertyValue(UiAutomation.ClassName) as string ?? "";
             bool terminal = cls.Contains("xterm", StringComparison.OrdinalIgnoreCase) || cls.Contains("Terminal", StringComparison.OrdinalIgnoreCase);
-            if (element.TryGetCurrentPattern(TextPattern.Pattern, out object pattern) && pattern is TextPattern text)
+            if (element.GetCurrentPattern(UiAutomation.TextPattern) is UiAutomation.ITextPattern text && text.GetSelection() is { } ranges)
             {
-                var parts = text.GetSelection().Select(r => r.GetText(MaxLength)).Where(t => t.Length > 0);
+                var parts = Enumerable.Range(0, ranges.GetLength()).Select(i => ranges.GetElement(i).GetText(MaxLength) ?? "").Where(t => t.Length > 0);
                 return (string.Join("\n", parts), terminal);
             }
             return ("", terminal);

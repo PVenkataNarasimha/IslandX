@@ -27,6 +27,12 @@ public static class PhoneLink
     /// <summary>A long text fits; more is refused, so a peer can't make the other side allocate without end.</summary>
     public const int MaxFrame = 1 << 20;
 
+    /// <summary>
+    /// Enough for every message before a phone has shown that it is paired. Until then anything on the network can
+    /// connect: many connections must not each make the PC set a long frame's memory aside.
+    /// </summary>
+    public const int MaxFirstFrame = 1 << 14;
+
     public const int MaxText = ClipboardHistory.MaxLength;
 
     static readonly JsonSerializerOptions Json = new()
@@ -47,7 +53,7 @@ public static class PhoneLink
     }
 
     /// <summary>Null when the other side closed the connection between frames.</summary>
-    public static async Task<byte[]?> ReadFrameAsync(Stream stream, CancellationToken cancel)
+    public static async Task<byte[]?> ReadFrameAsync(Stream stream, CancellationToken cancel, int max = MaxFrame)
     {
         var length = new byte[4];
         int read = await stream.ReadAtLeastAsync(length, 4, throwOnEndOfStream: false, cancel);
@@ -60,7 +66,7 @@ public static class PhoneLink
             throw new EndOfStreamException();
         }
         int size = BinaryPrimitives.ReadInt32BigEndian(length);
-        if (size is < 0 or > MaxFrame)
+        if (size < 0 || size > max)
         {
             throw new InvalidDataException("The frame is too long.");
         }

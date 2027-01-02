@@ -203,6 +203,9 @@ public partial class DashboardView
         return $"{day} at {at.ToString("t", CultureInfo.CurrentCulture)}";
     }
 
+    /// <summary>Says something below the note, until the next change.</summary>
+    public void ShowNoteHint(string text) => NoteHint.Text = text;
+
     void UpdateNoteFooter()
     {
         int words = NoteFormat.Words(NoteEditor.Text);

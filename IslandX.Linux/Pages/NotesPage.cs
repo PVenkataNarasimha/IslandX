@@ -183,9 +183,10 @@ sealed class NotesPage : UserControl
 
     static string Title(Note n) => NoteSummary.Of(n.Text) is { Total: > 0 } s ? $"{s.Done}/{s.Total} {s.Title}" : NoteSummary.Of(n.Text).Title;
 
-    /// <summary>Opens a new note, or the empty one already there, starting with <paramref name="text"/>.</summary>
-    public void NewNote(string text = "")
+    /// <summary>Opens a new note, or the empty one already there, starting with <paramref name="text"/>. False when there are as many as there can be.</summary>
+    public bool NewNote(string text = "")
     {
+        bool added = false;
         if ((_note is { Text: "" } ? _note : _notes.Add()) is { } note)
         {
             if (text.Length > 0)
@@ -194,8 +195,14 @@ sealed class NotesPage : UserControl
             }
             Open(note);
             _editor.CaretIndex = text.Length;
+            added = true;
+        }
+        else
+        {
+            _hint.Text = NotesFile.Full;
         }
         _editor.Focus(); // Also when the list is full.
+        return added;
     }
 
     void Edited()
@@ -209,6 +216,7 @@ sealed class NotesPage : UserControl
         _note ??= _notes.Add(); // Typed without pressing New note first.
         if (_note is null)
         {
+            _hint.Text = NotesFile.Full;
             return;
         }
         _notes.Edit(_note, text);
@@ -273,7 +281,7 @@ sealed class NotesPage : UserControl
         }
         else
         {
-            _hint.Text = "";
+            _hint.Text = _note is null && text.Length > 0 ? NotesFile.Full : ""; // Written, but there was no room for it.
         }
     }
 
@@ -297,18 +305,20 @@ sealed class NotesPage : UserControl
         Content = form;
     }
 
-    /// <summary>To the end of the Reminders note, made the first time, where it can be read, changed or deleted like any line.</summary>
-    public void AddReminder(string line)
+    /// <summary>To the end of the Reminders note, made the first time, where it can be read, changed or deleted like any line. False when there is no room for that note.</summary>
+    public bool AddReminder(string line)
     {
         if ((_notes.All.FirstOrDefault(n => n.Text.TrimStart().Split('\n')[0].Trim() == RemindersTitle && n.Text.Length + line.Length < NotesFile.MaxLength)
             ?? _notes.Add()) is not { } note)
         {
-            return; // As many notes as it keeps.
+            _hint.Text = NotesFile.Full;
+            return false;
         }
         _notes.Edit(note, note.Text.Length == 0 ? $"{RemindersTitle}\n{line}" : $"{note.Text.TrimEnd()}\n{line}");
         Open(note);
         _editor.CaretIndex = note.Text.Length;
         Ui.FocusSoon(_editor);
+        return true;
     }
 
     // Delete asks once: the first press turns it into "Really delete?".
