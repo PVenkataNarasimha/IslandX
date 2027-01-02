@@ -18,7 +18,7 @@ public partial class IslandWindow
 
     // Dragging: where it was pressed (physical pixels), from there to the island's middle, and where it is now.
     POINT _pressPoint;
-    bool _pressed, _dropping;
+    bool _pressed, _dropping, _menuOpen;
     (double X, double Y) _grab;
     IslandPlace? _dragPlace;
     DisplayMonitor? _dragMonitor;
@@ -89,6 +89,17 @@ public partial class IslandWindow
     {
         var (x, y) = PillAt(_w.Value, _h.Value);
         View.Margin = new Thickness(x - _canvas.X, y - _canvas.Y, 0, 0);
+    }
+
+    bool MouseOnPill()
+    {
+        if (_monitor is not { } mon)
+        {
+            return false;
+        }
+        GetCursorPos(out POINT p);
+        var (x, y) = PillAt(_w.Value, _h.Value);
+        return new Rect(x, y, Math.Max(0, _w.Value), Math.Max(0, _h.Value)).Contains((p.X - mon.Bounds.Left) / mon.Scale, (p.Y - mon.Bounds.Top) / mon.Scale);
     }
 
     // Dragging the closed island, or the preview that opens under the resting pointer: that one closes.

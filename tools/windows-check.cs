@@ -101,7 +101,15 @@ Expect("a right click opens the island's menu", Front, "island");
 Win.SetCursorPos(200, 700);
 Press(Keys.Escape);
 Expect("Esc gives the keyboard back", Front, "app");
-Expect("and no preview stays open behind the menu", () => Island().Height < 80 ? "yes" : $"{Island()}", "yes");
+for (int i = 0; i < 5; i++)
+{
+    Click(middle, 12, right: true); // The mouse leaves at once or after the preview's time, and the menu closes.
+    Thread.Sleep(i * 200);
+    Win.SetCursorPos(200, 700);
+    Thread.Sleep(i * 100);
+    Press(Keys.Escape);
+    Expect($"no preview stays open behind the menu ({i + 1})", () => Island().Height < 80 ? "yes" : $"{Island()}", "yes");
+}
 
 // Dragged to where the user wants it: it stays there, and opens toward where there is room.
 var free = Screen.PrimaryScreen.WorkingArea;
@@ -139,6 +147,7 @@ Stop();
 // The slimmest island: the mouse is off it at once. And back again with the menu, whose third line that is.
 File.WriteAllText(settings, """{ "SettingsVersion": 6, "Shape": "Line", "Trigger": "Click" }""");
 island = Start();
+Expect("the line is there, without a message", () => Island().Height < 40 ? "yes" : $"{Island()}", "yes");
 home = Island();
 Drag(new(middle, 2), new(300, 500));
 Win.SetCursorPos(200, 60);

@@ -114,6 +114,10 @@ public partial class IslandWindow : Window
         pill.MouseLeftButtonDown += (_, _) => OnPress(); // Buttons and the progress bar keep their own presses.
         pill.MouseMove += (_, e) =>
         {
+            if (!_hover)
+            {
+                OnHoverEnter(); // Back after it left unnoticed, during the menu.
+            }
             OnDragMove(e);
             ReleasePreview();
         };
@@ -122,9 +126,7 @@ public partial class IslandWindow : Window
         pill.MouseRightButtonUp += (_, e) =>
         {
             e.Handled = true;
-            _hoverTimer.Stop(); // No preview behind the menu.
-            ContextMenuRequested?.Invoke(); // Until the menu is closed.
-            Mouse.Synchronize(); // The menu kept it to itself that the mouse left.
+            ShowMenu();
         };
         PreviewKeyDown += (_, e) =>
         {
@@ -269,9 +271,22 @@ public partial class IslandWindow : Window
         View.FlashEdge();
         _collapseTimer.Stop();
         ResetIdle();
-        if (!_isExpanded && _s.Trigger != ExpandTrigger.Click)
+        if (!_isExpanded && _s.Trigger != ExpandTrigger.Click && !_menuOpen)
         {
             _hoverTimer.Start();
+        }
+    }
+
+    /// <summary>The menu keeps the mouse to itself: no preview opens behind it, and the island isn't told when the mouse leaves.</summary>
+    void ShowMenu()
+    {
+        _hoverTimer.Stop();
+        _menuOpen = true;
+        ContextMenuRequested?.Invoke(); // Until the menu is closed.
+        _menuOpen = false;
+        if (!MouseOnPill())
+        {
+            OnHoverLeave();
         }
     }
 
