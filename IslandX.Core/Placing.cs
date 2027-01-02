@@ -3,6 +3,12 @@ using System.Text.Json.Serialization;
 namespace IslandX.Core;
 
 /// <summary>
+/// The screen the user dragged the island to, in place of the one chosen in Settings (<paramref name="From"/>).
+/// Another choice there ends it.
+/// </summary>
+public sealed record DraggedScreen(string From, string To);
+
+/// <summary>
 /// Where the user dragged the island to: its middle while closed, as parts of the screen's free area (0 to 1), so it
 /// fits every size and scale. 0 and 1 mean at that edge; Y = 0 is the top, where a notch grows out of the edge.
 /// </summary>

@@ -61,12 +61,12 @@ partial class IslandWindow
     /// <summary>Puts the window on the screen, large enough for the open island. While it is dragged, the closed one keeps its place in it.</summary>
     void Place()
     {
-        if ((_dragScreen ?? Screens.All.FirstOrDefault(s => s.DisplayName is { } name && name == _s.Monitor) ?? Screens.Primary ?? Screens.All.FirstOrDefault()) is not { } screen)
+        if ((_dragScreen ?? Screens.All.FirstOrDefault(s => s.DisplayName is { } name && name == _s.Screen) ?? Screens.Primary ?? Screens.All.FirstOrDefault()) is not { } screen)
         {
             return;
         }
         _onScreen = screen;
-        double k = _placing = Os.PlacingScale(this, screen), above = AtTop && !Dragging ? 0 : CatchMargin / 2;
+        double k = _placing = Os.PlacingScale(this, screen), above = Dragging ? (Height - ClosedHeight) / 2 : AtTop ? 0 : CatchMargin / 2;
         double w = Dragging ? _compact.NeededWidth : Dashboard.DashWidth, h = Dragging ? ClosedHeight : Dashboard.DashHeight;
         var (x, y) = PillAt(w, h);
         // Whole pixels, or what is in the window would be off by a part of one.
@@ -162,20 +162,13 @@ partial class IslandWindow
         {
             var (place, screen) = (_dragPlace, _dragScreen);
             (_dragPlace, _dragScreen) = (null, null);
-            ChangeSettings(s =>
-            {
-                s.MoveTo(place);
-                if (screen is not null)
-                {
-                    s.Monitor = screen.IsPrimary ? IslandSettings.PrimaryMonitor : screen.DisplayName ?? IslandSettings.PrimaryMonitor;
-                }
-            });
+            ChangeSettings(s => s.MoveTo(place, screen is { IsPrimary: false, DisplayName: { } name } ? name : IslandSettings.PrimaryMonitor));
             UpdatePresence();
             RequestAnimationFrame(_ => (content.Opacity, _dropping) = (1, false));
         }));
         return true;
     }
 
-    /// <summary>Back to the top middle.</summary>
-    void ResetPlace() => ChangeSettings(s => s.MoveTo(null));
+    /// <summary>Back to the top middle of the main screen.</summary>
+    void ResetPlace() => ChangeSettings(s => s.ResetPlace());
 }

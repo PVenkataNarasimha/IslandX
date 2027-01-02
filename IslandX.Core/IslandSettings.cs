@@ -33,18 +33,29 @@ public sealed class IslandSettings
     /// <summary>Drag the closed island to move it anywhere; off, it stays where it is.</summary>
     public bool AllowDrag { get; set; } = true;
 
-    /// <summary>Where it was dragged to, on <see cref="Monitor"/>; null: where the three settings at the top say.</summary>
+    /// <summary>Where it was dragged to, on <see cref="Screen"/>; null: where the three settings at the top say.</summary>
     public IslandPlace? Place { get; set; }
 
-    [JsonIgnore]
-    public bool IsMoved => Place is not null || Anchor != Anchor.Center || OffsetX != 0;
+    /// <summary>Set by a drag to another screen. <see cref="Monitor"/> stays what the user chose, for the way back.</summary>
+    public DraggedScreen? DraggedTo { get; set; }
 
-    /// <summary>After a drag. The top middle is where the island is by itself.</summary>
-    public void MoveTo(IslandPlace? place)
+    /// <summary>The screen the island is on: where it was dragged to, or <see cref="Monitor"/>.</summary>
+    [JsonIgnore]
+    public string Screen => DraggedTo is { } d && d.From == Monitor ? d.To : Monitor;
+
+    [JsonIgnore]
+    public bool IsMoved => Place is not null || Anchor != Anchor.Center || OffsetX != 0 || Screen != Monitor;
+
+    /// <summary>After a drag, on <paramref name="screen"/>. The top middle is where the island is by itself.</summary>
+    public void MoveTo(IslandPlace? place, string screen)
     {
+        DraggedTo = screen == Monitor ? null : new(Monitor, screen);
         (Anchor, OffsetX) = (Anchor.Center, 0);
         Place = place is { IsHome: false } ? place : null;
     }
+
+    /// <summary>Back to the top middle of the screen chosen in Settings.</summary>
+    public void ResetPlace() => MoveTo(null, Monitor);
 
     // Fullscreen and games
     public bool HideInFullscreen { get; set; } = true;
@@ -422,6 +433,7 @@ public sealed class IslandSettings
         OffsetY = Math.Clamp(OffsetY, 0, 400);
         Place = Place?.Normalize();
         if (string.IsNullOrWhiteSpace(Monitor)) Monitor = PrimaryMonitor;
+        if (Screen == Monitor || string.IsNullOrWhiteSpace(DraggedTo?.To)) DraggedTo = null;
         ExcludedApps = NormalizeAppNames(ExcludedApps);
         DistractingApps = NormalizeAppNames(DistractingApps);
         DistractingSites = SiteMatch.Normalize(DistractingSites);
@@ -528,6 +540,7 @@ public sealed class IslandSettings
         OffsetY = d.OffsetY;
         AllowDrag = d.AllowDrag;
         Place = d.Place;
+        DraggedTo = d.DraggedTo;
         Trigger = d.Trigger;
         HoverDelayMs = d.HoverDelayMs;
         CollapseDelayMs = d.CollapseDelayMs;

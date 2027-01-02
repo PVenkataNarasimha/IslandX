@@ -87,16 +87,42 @@ public class PlacingTests
     {
         var s = new IslandSettings { Anchor = Anchor.Left, OffsetX = 30 };
         Assert.True(s.IsMoved);
-        s.MoveTo(new(0.25, 0.75));
+        s.MoveTo(new(0.25, 0.75), s.Monitor);
         var read = IslandJson.Clone(s);
         Assert.Equal(new IslandPlace(0.25, 0.75), read.Place);
         Assert.Equal((Anchor.Center, 0), (read.Anchor, read.OffsetX));
-        read.MoveTo(new(0.5, 0));
+        read.MoveTo(new(0.5, 0), read.Monitor);
         Assert.False(read.IsMoved);
         Assert.Null(read.Place);
 
         Assert.Equal(new IslandPlace(1, 0), new IslandSettings { Place = new(7, -2) }.Normalize().Place);
         Assert.Equal(new IslandPlace(0.5, 0), new IslandSettings { Place = new(double.NaN, double.NaN) }.Normalize().Place);
+    }
+
+    [Theory]
+    [InlineData(IslandSettings.PrimaryMonitor)]
+    [InlineData(IslandSettings.ActiveMonitor)]
+    [InlineData("second")]
+    public void DraggedToAnotherScreen_ResetGoesBackToTheChosenOne(string chosen)
+    {
+        var s = new IslandSettings { Monitor = chosen };
+        s.MoveTo(new(0.5, 0), "third"); // To the top middle there: moved all the same.
+        s = IslandJson.Clone(s).Normalize();
+        Assert.Equal((chosen, "third", true), (s.Monitor, s.Screen, s.IsMoved));
+        s.MoveTo(new(0.2, 0.9), "fourth");
+        Assert.Equal((chosen, "fourth"), (s.Monitor, s.Screen));
+        s.ResetPlace();
+        Assert.Equal((chosen, chosen, false), (s.Monitor, s.Screen, s.IsMoved));
+    }
+
+    [Fact]
+    public void AnotherDisplayChosenInSettings_EndsTheDraggedOne()
+    {
+        var s = new IslandSettings();
+        s.MoveTo(new(0.2, 0.9), "second");
+        s.Monitor = "third";
+        Assert.Equal("third", s.Screen);
+        Assert.Null(s.Normalize().DraggedTo);
     }
 
     [Fact]
