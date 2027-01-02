@@ -101,6 +101,7 @@ Expect("a right click opens the island's menu", Front, "island");
 Win.SetCursorPos(200, 700);
 Press(Keys.Escape);
 Expect("Esc gives the keyboard back", Front, "app");
+Expect("and no preview stays open behind the menu", () => Island().Height < 80 ? "yes" : $"{Island()}", "yes");
 
 // Dragged to where the user wants it: it stays there, and opens toward where there is room.
 var free = Screen.PrimaryScreen.WorkingArea;

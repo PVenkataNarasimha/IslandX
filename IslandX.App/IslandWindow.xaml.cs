@@ -122,7 +122,9 @@ public partial class IslandWindow : Window
         pill.MouseRightButtonUp += (_, e) =>
         {
             e.Handled = true;
-            ContextMenuRequested?.Invoke();
+            _hoverTimer.Stop(); // No preview behind the menu.
+            ContextMenuRequested?.Invoke(); // Until the menu is closed.
+            Mouse.Synchronize(); // The menu kept it to itself that the mouse left.
         };
         PreviewKeyDown += (_, e) =>
         {
