@@ -149,7 +149,8 @@ void Move(string what, Point from, Point to)
     Click(closed.Left + closed.Width / 2, closed.Top + closed.Height / 2);
     Win.SetCursorPos(200, 60);
     Expect("a click opens it there, with the keyboard", Front, "island");
-    Expect("all of it on the screen", () => Island() is { Width: >= 700, Height: >= 440 } open && free.Contains(open) ? "yes" : $"{Island()} in {free}", "yes");
+    // The mouse also finds its shadow, 12 wide.
+    Expect("all of it on the screen", () => Island() is { Width: >= 700, Height: >= 440 } open && Rectangle.Inflate(free, 13, 13).Contains(open) ? "yes" : $"{Island()} in {free}", "yes");
     Picture("open-" + what.Replace(' ', '-').Replace(",", ""));
     Press(Keys.Escape);
     Expect("closed again, it is where it was", () => Near(Island(), closed) ? "yes" : $"{Island()}, not {closed}", "yes");

@@ -98,6 +98,7 @@ public partial class IslandWindow
         {
             GetCursorPos(out _pressPoint);
             _pressed = true;
+            View.Pill.CaptureMouse(); // Already now: a quick pull is off the small island before its first step is seen.
         }
     }
 
@@ -122,7 +123,6 @@ public partial class IslandWindow
             _grab = (Math.Clamp(x + _w.Value / 2 - (_pressPoint.X - from.Bounds.Left) / scale, -w / 2, w / 2),
                 Math.Clamp(y + _h.Value / 2 - (_pressPoint.Y - from.Bounds.Top) / scale, -h / 2, h / 2));
             _hoverTimer.Stop();
-            View.Pill.CaptureMouse();
         }
         if (DisplayMonitors.At(p.X, p.Y, _dragMonitor) is not { } mon)
         {

@@ -97,6 +97,13 @@ sealed class NativeWindow : IDisposable
         }
     }
 
+    /// <summary>Where the mouse is now, on the whole desktop. macOS counts up from the bottom of the main screen.</summary>
+    public PixelPoint Mouse()
+    {
+        var mouse = ObjC.Point(ObjC.Class("NSEvent"), "mouseLocation");
+        return new((int)Math.Round(mouse.X), (int)Math.Round((_island?.Screens.Primary?.Bounds.Height ?? 0) - mouse.Y));
+    }
+
     /// <summary>For typing in the dashboard.</summary>
     public void TakeKeyboard() => ToFront(_island);
 
