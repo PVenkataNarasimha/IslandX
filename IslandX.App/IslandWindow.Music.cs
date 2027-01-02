@@ -185,7 +185,7 @@ public partial class IslandWindow
     /// <summary>Opens the island briefly for a new track, unless the user is busy with it.</summary>
     void Peek()
     {
-        if (!_s.MusicShowOnTrackChange || !_s.MusicEnabled || !IsVisible || _isExpanded || _hover || _dragOffset is not null)
+        if (!_s.MusicShowOnTrackChange || !_s.MusicEnabled || !IsVisible || _isExpanded || _hover || Dragging)
         {
             return;
         }

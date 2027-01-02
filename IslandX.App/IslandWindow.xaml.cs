@@ -40,11 +40,6 @@ public partial class IslandWindow : Window
     int _skipped;
     string? _registeredToggle, _registeredVisibility, _registeredCapture;
 
-    // Dragging: the press position (physical pixels), the offsets it started from, and the live offsets.
-    POINT _pressPoint;
-    bool _pressed;
-    (int X, int Y) _dragStart;
-    (int X, int Y)? _dragOffset;
 
     // Where the pointer was when a hover preview opened (physical pixels); see GuardPageDots.
     POINT _previewPoint;
@@ -52,8 +47,8 @@ public partial class IslandWindow : Window
     /// <summary>Raised on a right-click on the island.</summary>
     public event Action? ContextMenuRequested;
 
-    /// <summary>Raised when a drag ends, with the new OffsetX and OffsetY to save.</summary>
-    public event Action<int, int>? Moved;
+    /// <summary>Raised when a drag ends, with the change to the settings.</summary>
+    public event Action<Action<IslandSettings>>? Moved;
 
     /// <summary>Raised with the shortcut's text when Windows refuses it (another app uses it).</summary>
     public event Action<string>? HotkeyFailed;
@@ -76,7 +71,7 @@ public partial class IslandWindow : Window
         _hoverTimer.Tick += (_, _) =>
         {
             _hoverTimer.Stop();
-            if (_hover && !_isExpanded && _dragOffset is null)
+            if (_hover && !_isExpanded && !Dragging)
             {
                 Expand(pinned: false);
             }
@@ -116,11 +111,11 @@ public partial class IslandWindow : Window
         pill.Cursor = Cursors.Hand;
         pill.MouseEnter += (_, _) => OnHoverEnter();
         pill.MouseLeave += (_, _) => OnHoverLeave();
-        pill.PreviewMouseLeftButtonDown += (_, _) => OnPress();
+        pill.MouseLeftButtonDown += (_, _) => OnPress(); // Buttons and the progress bar keep their own presses.
         pill.MouseMove += (_, e) =>
         {
             OnDragMove(e);
-            ReleasePageDots();
+            ReleasePreview();
         };
         pill.LostMouseCapture += (_, _) => EndDrag();
         pill.MouseLeftButtonUp += OnPillClick;
@@ -168,7 +163,7 @@ public partial class IslandWindow : Window
     {
         _s = settings;
         View.Dashboard.SetOutlines(settings.Outlines);
-        View.SetShape(settings.Shape, settings.IdleLayout);
+        View.SetShape(Shape, settings.IdleLayout);
         View.SetMinimal(settings.Presence == IslandPresence.Minimal);
         View.ApplyTheme(settings.Theme);
         View.SetMusicBarColor(settings.MusicBarColor);
@@ -292,7 +287,7 @@ public partial class IslandWindow : Window
     void OnPillClick(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        if (_dragOffset is not null)
+        if (Dragging)
         {
             EndDrag();
             return; // A drag, not a click.
@@ -368,7 +363,7 @@ public partial class IslandWindow : Window
         {
             SetDashboard(true);
         }
-        GuardPageDots();
+        GuardPreview();
         SetExpanded(true);
         ResetIdle();
     }
@@ -379,9 +374,10 @@ public partial class IslandWindow : Window
     /// (a hover, or a new track), a click aimed at the island would land on a dot and
     /// switch the page. When a click can open the island, the preview's dots therefore
     /// let clicks through to the island until the pointer moves away from where the
-    /// preview opened; after that, a click on a dot is meant for it.
+    /// preview opened; after that, a click on a dot is meant for it. An island moved down
+    /// the screen may open upwards, with any of its buttons under the pointer: there it is all of them.
     /// </summary>
-    void GuardPageDots()
+    void GuardPreview()
     {
         bool guard = !_pinned && _s.Trigger != ExpandTrigger.Hover;
         if (guard)
@@ -389,9 +385,10 @@ public partial class IslandWindow : Window
             GetCursorPos(out _previewPoint);
         }
         View.PageDots.IsHitTestVisible = !guard;
+        View.PreviewTakesMouse = !guard || AtTop;
     }
 
-    void ReleasePageDots()
+    void ReleasePreview()
     {
         if (View.PageDots.IsHitTestVisible)
         {
@@ -402,6 +399,7 @@ public partial class IslandWindow : Window
         if (Math.Abs(p.X - _previewPoint.X) / scale + Math.Abs(p.Y - _previewPoint.Y) / scale >= 6)
         {
             View.PageDots.IsHitTestVisible = true;
+            View.PreviewTakesMouse = true;
         }
     }
 
@@ -499,55 +497,6 @@ public partial class IslandWindow : Window
         Animate();
     }
 
-    // Dragging the compact island moves it; the new position is saved.
-
-    void OnPress()
-    {
-        if (_s.AllowDrag && !_isExpanded)
-        {
-            GetCursorPos(out _pressPoint);
-            _pressed = true;
-            _dragStart = (_s.OffsetX, _s.OffsetY);
-        }
-    }
-
-    void OnDragMove(MouseEventArgs e)
-    {
-        if (!_pressed || e.LeftButton != MouseButtonState.Pressed)
-        {
-            _pressed = false;
-            return;
-        }
-        GetCursorPos(out POINT p);
-        double scale = _monitor?.Scale ?? 1;
-        double dx = (p.X - _pressPoint.X) / scale, dy = (p.Y - _pressPoint.Y) / scale;
-        if (_dragOffset is null)
-        {
-            if (Math.Abs(dx) + Math.Abs(dy) < 6)
-            {
-                return; // Still a click.
-            }
-            _hoverTimer.Stop();
-            View.Pill.CaptureMouse();
-        }
-        int x = Math.Clamp((int)Math.Round(_dragStart.X + (_s.Anchor == Anchor.Right ? -dx : dx)), -4000, 4000);
-        int y = Math.Clamp((int)Math.Round(_dragStart.Y + dy), 0, 400);
-        _dragOffset = (x, y);
-        Reposition();
-    }
-
-    void EndDrag()
-    {
-        _pressed = false;
-        if (_dragOffset is not { } offset)
-        {
-            return;
-        }
-        _dragOffset = null;
-        View.Pill.ReleaseMouseCapture();
-        Moved?.Invoke(offset.X, offset.Y);
-    }
-
     // Windows events
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -595,6 +544,9 @@ public partial class IslandWindow : Window
                 break;
             case PowerStatus.WM_POWERBROADCAST when wParam.ToInt32() is PowerStatus.PBT_APMPOWERSTATUSCHANGE or PowerStatus.PBT_POWERSETTINGCHANGE:
                 OnPowerChanged();
+                break;
+            case WM_SETTINGCHANGE when wParam.ToInt32() == SPI_SETWORKAREA && _s.Place is not null:
+                OnDisplayOrPowerChanged(null, EventArgs.Empty); // The taskbar moved, came or went.
                 break;
             case WM_SETTINGCHANGE when wParam.ToInt32() == SPI_SETCLIENTAREAANIMATION:
                 TuneSprings(); // Windows' "Animation effects" was switched.
@@ -770,7 +722,7 @@ public partial class IslandWindow : Window
             : MusicShown || FocusShown || _s.IdleStyle == IdleStyle.Clock ? IslandView.MusicCompactWidth(t)
             : t.CompactWidth;
         double compactH = activity ? IslandView.ActivityHeight(t) : t.CompactHeight;
-        if (_s.Shape == IslandShape.Line && !activity && !MusicShown && !FocusShown)
+        if (Shape == IslandShape.Line && !activity && !MusicShown && !FocusShown)
         {
             compactH = IslandView.LineHeight; // A slim bar; hover or click still opens it.
         }
@@ -811,7 +763,8 @@ public partial class IslandWindow : Window
     void DrawFrame()
     {
         View.SetFrame(_w.Value, _h.Value, _r.Value, _fade.Value, _zoom, _act.Value, _charge.Value, _dash.Value);
-        View.Opacity = Math.Clamp(_presence.Value, 0, 1);
+        View.Opacity = _dropping ? 0 : Math.Clamp(_presence.Value, 0, 1);
+        PlacePill();
     }
 
     void StartAnimation()
@@ -863,7 +816,7 @@ public partial class IslandWindow : Window
     {
         DateTime now = DateTime.Now;
         View.UpdateClock(now, _s.ClockFormat);
-        bool idleClock = _s.IdleStyle == IdleStyle.Clock && _s.Shape != IslandShape.Line;
+        bool idleClock = _s.IdleStyle == IdleStyle.Clock && Shape != IslandShape.Line;
         // Weather only if fetched within 2 hours (it is read when the dashboard opens; no extra requests).
         var w = _s.WeatherEnabled && _weather is { } fresh && DateTimeOffset.Now - fresh.Updated < TimeSpan.FromHours(2) ? fresh : null;
         View.SetCompactClock(idleClock ? Clock.Time(now, _s.ClockFormat, System.Globalization.CultureInfo.CurrentCulture) : null, now,
@@ -909,50 +862,18 @@ public partial class IslandWindow : Window
         _positioning = true;
         try
         {
-            var t = _s.Theme;
-            var (offsetX, offsetY) = _dragOffset ?? (_s.OffsetX, _s.OffsetY);
-            if (_s.Shape != IslandShape.Island)
-            {
-                offsetY = 0; // Notch and Line grow out of the top edge.
-            }
-            double marginDip = t.EffectMargin(); // At least 24: room for the shoulders too.
-            DisplayMonitor mon = DisplayMonitors.Resolve(_s.Monitor, _activeWindow);
-            _monitor = mon;
-            // One size for every state: resizing (and so moving) the window mid-animation
-            // showed its last frame at the new position for a moment, a 100 px jump.
-            double contentW = MaxContentWidth(), contentH = Math.Max(IslandView.ActivityHeight(t), t.ExpandedHeight);
-            if (_s.DashboardEnabled)
-            {
-                contentH = Math.Max(contentH, DashboardView.DashHeight);
-            }
-            double canvasW = contentW + 2 * marginDip;
-            double canvasH = offsetY + contentH + marginDip;
-            int w = (int)Math.Ceiling(canvasW * mon.Scale);
-            int h = (int)Math.Ceiling(canvasH * mon.Scale);
-            int offset = (int)Math.Round(offsetX * mon.Scale);
-            int margin = (int)Math.Round(marginDip * mon.Scale);
-            PixelRect b = mon.Bounds;
-
-            // The anchored edge stays put while the island grows.
-            int x = _s.Anchor switch
-            {
-                Anchor.Left => b.Left + offset - margin,
-                Anchor.Right => b.Right - offset + margin - w,
-                _ => b.Left + (b.Width - w) / 2 + offset,
-            };
-            View.HorizontalAlignment = _s.Anchor switch
-            {
-                Anchor.Left => HorizontalAlignment.Left,
-                Anchor.Right => HorizontalAlignment.Right,
-                _ => HorizontalAlignment.Center,
-            };
-            View.Margin = new Thickness(marginDip, offsetY, marginDip, 0);
+            DisplayMonitor mon = _monitor = _dragMonitor ?? DisplayMonitors.Resolve(_s.Monitor, _activeWindow);
+            var window = Canvas();
+            _canvas = (window.X, window.Y);
+            PlacePill();
+            int x = mon.Bounds.Left + (int)Math.Round(window.X * mon.Scale), y = mon.Bounds.Top + (int)Math.Round(window.Y * mon.Scale);
+            int w = (int)Math.Ceiling(window.Width * mon.Scale), h = (int)Math.Ceiling(window.Height * mon.Scale);
 
             // Twice: when the window moves to a display with another scale,
             // WPF handles WM_DPICHANGED inside the first call and resizes the
             // window to its own suggestion.
-            SetWindowPos(_hwnd, HWND_TOPMOST, x, b.Top, w, h, SWP_NOACTIVATE);
-            SetWindowPos(_hwnd, HWND_TOPMOST, x, b.Top, w, h, SWP_NOACTIVATE);
+            SetWindowPos(_hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
+            SetWindowPos(_hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
         }
         finally
         {

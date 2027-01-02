@@ -49,7 +49,7 @@ close
 
 echo "== Every page"
 mkdir -p "$data"
-echo '{ "SettingsVersion": 5, "ScreenTimeEnabled": true, "ClipboardHistoryEnabled": true, "LockKeysActivity": true, "AllowDrag": true }' > "$data/settings.json"
+echo '{ "SettingsVersion": 5, "ScreenTimeEnabled": true, "ClipboardHistoryEnabled": true, "LockKeysActivity": true }' > "$data/settings.json"
 start
 sleep 4
 memory "at the start"
@@ -101,7 +101,6 @@ if a.count == 3 {
 SWIFT
     swiftc "$tools/mouse.swift" -o "$tools/mouse"
     mouse() { "$tools/mouse" "$@"; }
-    offset() { sed -n 's/.*"OffsetX": *\(-*[0-9]*\).*/\1/p' "$data/settings.json"; }
     middle=$(($(sed -n 's/.*screen [-0-9]*, [-0-9]*, \([0-9]*\),.*/\1/p' "$log" | head -1) / 2))
     top=$(sed -n 's/.*window at [-0-9]*, \([-0-9]*\).*/\1/p' "$log" | head -1)
     echo "The island is at $middle, $top."
@@ -135,19 +134,30 @@ SWIFT
     sleep 1
     expect "a click beside the island goes to the window below" "$(front)" TextEdit
 
-    mouse "$middle" $((top + 14)) $((middle - 200)) $((top + 14))
-    sleep 1.5
+    # Moves the island by its middle, and uses it there. Where it is, as parts of the screen: x and y.
+    place() { tr -d ' \n' < "$data/settings.json" | sed -n 's/.*"Place":{"X":\([0-9.]*\),"Y":\([0-9.]*\)}.*/\1 \2/p'; }
+    bottom=$(sed -n 's/.*work area [-0-9]*, \([-0-9]*\), [0-9]*, \([0-9]*\),.*/\1 \2/p' "$log" | head -1 | awk '{ print $1 + $2 }')
+    near() { [ -n "$3" ] && awk -v a="$1 $2" -v b="$3 $4" 'BEGIN { split(a, p); split(b, q); dx = p[1] - q[1]; dy = p[2] - q[2]; exit !(dx * dx + dy * dy < 0.0016) }' && echo yes || echo no; }
+    mouse "$middle" $((top + 14)) $((middle - 200)) $((bottom - 150))
+    sleep 1
     picture dragged
-    mouse 60 $((top + 500))
-    sleep 2 # The preview closes; only the closed island can be dragged.
-    echo "Dragged by 200 to the left: $(offset)"
-    expect "the island was dragged there" "$([ "$(offset)" -le -190 ] && [ "$(offset)" -ge -210 ] && echo yes || echo no)" yes
+    mouse 60 $((top + 200))
+    sleep 2
+    want="$(awk -v x=$((middle - 200)) -v w=$((middle * 2)) -v y=$((bottom - 150 - top)) -v h=$((bottom - top)) 'BEGIN { print x / w, y / h }')"
+    echo "Dragged to: $(place), wanted: $want"
+    expect "the island was dragged there" "$(near $want $(place))" yes
     expect "after dragging, the keyboard is the other app's again" "$(front)" TextEdit
-    mouse $((middle - 200)) $((top + 14)) "$middle" $((top + 14))
+    mouse $((middle - 200)) $((bottom - 150)) click
+    sleep 1.5
+    picture opened-there
+    expect "a click opens it there, with the keyboard" "$(front)" IslandX
+    events 'key code 53'
+    mouse 60 $((top + 200))
+    sleep 1.5
+    mouse $((middle - 200)) $((bottom - 150)) "$middle" $((top + 14))
     mouse 60 $((top + 500))
     sleep 2
-    echo "Dragged back: $(offset)"
-    expect "the island was dragged back" "$([ "$(offset)" -le 10 ] && [ "$(offset)" -ge -10 ] && echo yes || echo no)" yes
+    expect "dragged back to the top's middle, it is as if never moved" "$(place)" ""
 
     mouse "$middle" $((top + 14)) menu
     sleep 1

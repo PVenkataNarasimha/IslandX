@@ -105,7 +105,8 @@ sealed class SettingsWindow : Window
                     Check("Fade the closed island when nothing is on it", _s.AutoHide, v => _s.AutoHide = v),
                     Row("Fade after (seconds)", Number(_s.AutoHideDelaySeconds, 1, 600, v => _s.AutoHideDelaySeconds = v, step: 1)),
                     Row("Faded to (%)", Number(_s.AutoHideOpacity, 5, 100, v => _s.AutoHideOpacity = v)),
-                    Check("Drag the closed island to move it along the top of the screen", _s.AllowDrag, v => _s.AllowDrag = v),
+                    Check("Hold the closed island and drag it to move it anywhere, also to another screen", _s.AllowDrag, v => _s.AllowDrag = v),
+                    Hint("Near an edge or the middle it snaps in place. To put it back, right-click it and choose Reset position."),
                     Row("Hide it while in front", List(_s.ExcludedApps, "steam, vlc", v => _s.ExcludedApps = v)),
                     Hint("Apps (a game, a video player) that hide the island while they are in front. Full-screen apps cover it anyway." + (Os.TellsFrontApp ? "" : " Needs the GNOME extension (Screen time, below).")),
 

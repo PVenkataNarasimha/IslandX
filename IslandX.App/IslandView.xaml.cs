@@ -384,6 +384,18 @@ public partial class IslandView : UserControl
         }
     }
 
+    bool _contentOpen, _previewTakesMouse = true;
+
+    /// <summary>Off, every click on the open panel is one on the island itself, also on its buttons.</summary>
+    public bool PreviewTakesMouse
+    {
+        set
+        {
+            _previewTakesMouse = value;
+            ExpandedContent.IsHitTestVisible = _contentOpen && value;
+        }
+    }
+
     bool _dashboardOpen;
 
     /// <summary>
@@ -423,7 +435,8 @@ public partial class IslandView : UserControl
         // On the dashboard's Music page the small player shows through, inside the dashboard.
         bool player = DashboardMusic && d > 0;
         ExpandedContent.Opacity = f * f * (player ? 1 : (1 - d) * (1 - d)); // Text appears once the island has mostly opened.
-        ExpandedContent.IsHitTestVisible = f > 0.9 && (d < 0.1 || player); // Media buttons work once it is open.
+        _contentOpen = f > 0.9 && (d < 0.1 || player); // Media buttons work once it is open.
+        ExpandedContent.IsHitTestVisible = _contentOpen && _previewTakesMouse;
         Dashboard.Opacity = d * d;
         Dashboard.IsHitTestVisible = d > 0.9;
         Dashboard.Visibility = _dashboardOpen || d > 0.002 ? Visibility.Visible : Visibility.Collapsed;

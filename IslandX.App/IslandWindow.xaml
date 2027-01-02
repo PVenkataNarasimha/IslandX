@@ -16,6 +16,6 @@
          plus its effects; only the island inside it animates. Fully transparent
          pixels let clicks through to the apps below. -->
     <Grid>
-        <local:IslandView x:Name="View" VerticalAlignment="Top" HorizontalAlignment="Center" />
+        <local:IslandView x:Name="View" VerticalAlignment="Top" HorizontalAlignment="Left" />
     </Grid>
 </Window>

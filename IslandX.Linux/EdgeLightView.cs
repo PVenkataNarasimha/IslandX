@@ -38,8 +38,11 @@ sealed class EdgeLightView : Control
         };
     }
 
-    /// <summary>The island's bottom corners, as they are drawn now.</summary>
+    /// <summary>The island's corners, as they are drawn now.</summary>
     public double Radius { get; set; }
+
+    /// <summary>Away from the top of the screen: the light runs along the top, too.</summary>
+    public bool Floats { get; set; }
 
     bool Running => _frame.IsEnabled;
 
@@ -103,7 +106,7 @@ sealed class EdgeLightView : Control
         {
             return;
         }
-        double length = EdgeLightTrack.Length(w, h, Radius, inset), seconds = _since.Elapsed.TotalSeconds;
+        double length = EdgeLightTrack.Length(w, h, Radius, inset, Floats), seconds = _since.Elapsed.TotalSeconds;
         var (lit, brightness) = EdgeLightTrack.Frame(_style, _speed, seconds, length);
         if (!_always)
         {
@@ -135,7 +138,7 @@ sealed class EdgeLightView : Control
         using var c = g.Open();
         Point At(double s)
         {
-            var (x, y) = EdgeLightTrack.At(s, w, h, Radius, inset);
+            var (x, y) = EdgeLightTrack.At(s, w, h, Radius, inset, Floats);
             return new Point(x, y);
         }
         c.BeginFigure(At(from), false);

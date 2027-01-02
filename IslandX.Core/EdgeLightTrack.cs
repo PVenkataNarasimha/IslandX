@@ -3,7 +3,8 @@ namespace IslandX.Core;
 /// <summary>
 /// Where the edge light is at a moment, on an island that hangs from the top of the screen. Its outline runs down
 /// the left side, along the bottom and up the right side, a line <c>inset</c> inside the edge; there is no light
-/// along the screen's edge. Distances are measured along that line, from its top left end.
+/// along the screen's edge. Distances are measured along that line, from its top left end. An island that floats
+/// has its light all around: from the middle of its top to the left, and back there.
 /// </summary>
 public static class EdgeLightTrack
 {
@@ -20,15 +21,34 @@ public static class EdgeLightTrack
     public static double Fade(double seconds, double show) => Math.Clamp(1 - (seconds - show) / FadeSeconds, 0, 1);
 
     /// <summary>The outline's length for an island <paramref name="w"/> by <paramref name="h"/> with bottom corners of radius <paramref name="r"/>.</summary>
-    public static double Length(double w, double h, double r, double inset)
+    public static double Length(double w, double h, double r, double inset, bool floats = false)
     {
+        if (floats)
+        {
+            r = Math.Min(r, h / 2); // Half of it is a hanging island as high as its lower half, and the same above.
+            return 2 * Length(w, h / 2, r, inset);
+        }
         var (side, arc, bottom) = Parts(w, h, ref r, inset);
         return 2 * side + 2 * arc + bottom;
     }
 
     /// <summary>The point <paramref name="s"/> along the outline (clamped to it).</summary>
-    public static (double X, double Y) At(double s, double w, double h, double r, double inset)
+    public static (double X, double Y) At(double s, double w, double h, double r, double inset, bool floats = false)
     {
+        if (floats)
+        {
+            r = Math.Min(r, h / 2);
+            double half = Length(w, h / 2, r, inset);
+            s = Math.Clamp(s, 0, 2 * half);
+            if (s < half / 2 || s > 1.5 * half)
+            {
+                // The upper half, upside down: its light runs from right to left through the top's middle.
+                var (ux, uy) = At(s < half / 2 ? half / 2 - s : 2.5 * half - s, w, h / 2, r, inset);
+                return (ux, h / 2 - uy);
+            }
+            var (x, y) = At(s - half / 2, w, h / 2, r, inset);
+            return (x, h / 2 + y);
+        }
         var (side, arc, bottom) = Parts(w, h, ref r, inset);
         double rr = Math.Max(0, r - inset);
         s = Math.Clamp(s, 0, 2 * side + 2 * arc + bottom);

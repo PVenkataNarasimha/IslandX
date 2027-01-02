@@ -18,7 +18,7 @@ static class NativeMethods
     public const int WM_MOUSEHWHEEL = 0x020E;
     public const int MK_SHIFT = 0x0004;
     public const int WM_SETTINGCHANGE = 0x001A;
-    public const int SPI_SETCLIENTAREAANIMATION = 0x1043;
+    public const int SPI_SETWORKAREA = 0x2F, SPI_SETCLIENTAREAANIMATION = 0x1043;
     public const uint MOD_NOREPEAT = 0x4000;
 
     [StructLayout(LayoutKind.Sequential)]

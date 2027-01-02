@@ -19,7 +19,7 @@ sealed class TrayIcon : IDisposable
     const int NIN_SELECT = 0x0400, NIN_KEYSELECT = 0x0401;
     static readonly int TaskbarCreated = RegisterWindowMessage("TaskbarCreated");
 
-    enum Command { None, Toggle, Hide, Settings, Folder, Exit }
+    enum Command { None, Toggle, Hide, Reset, Settings, Folder, Exit }
 
     readonly IslandWindow _island;
     readonly Action _openSettings, _openSettingsFolder, _exit;
@@ -127,6 +127,10 @@ sealed class TrayIcon : IDisposable
         {
             AppendMenu(menu, MF_STRING | (_island.IsVisible ? 0 : MF_GRAYED), Command.Toggle, _island.IsExpanded ? "Close island" : "Open island");
             AppendMenu(menu, MF_STRING, Command.Hide, _island.IsUserHidden ? "Show island" : "Hide island");
+            if (_island.IsMoved)
+            {
+                AppendMenu(menu, MF_STRING, Command.Reset, "Reset position");
+            }
             AppendMenu(menu, MF_SEPARATOR, Command.None, null);
             AppendMenu(menu, MF_STRING, Command.Settings, "Settings…");
             AppendMenu(menu, MF_STRING, Command.Folder, "Open settings folder");
@@ -155,6 +159,7 @@ sealed class TrayIcon : IDisposable
         {
             case Command.Toggle: _island.ToggleExpanded(); break;
             case Command.Hide: _island.SetUserHidden(!_island.IsUserHidden); break;
+            case Command.Reset: _island.ResetPlace(); break;
             case Command.Settings: _openSettings(); break;
             case Command.Folder: _openSettingsFolder(); break;
             case Command.Exit: _exit(); break;
