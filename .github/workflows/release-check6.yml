@@ -1,0 +1,18 @@
+# Temporary: the fixed app on an older Windows. Not for main.
+name: Release check 6
+on: { push: { branches: [sri-charan-release-check] } }
+permissions: { contents: read }
+jobs:
+  older:
+    strategy: { fail-fast: false, matrix: { what: [fresh, same, all] } }
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '10.0.x' }
+      - shell: pwsh
+        run: |
+          dotnet publish IslandX.App -c Release -r win-x64 --self-contained -o artifacts/published
+          if ('${{ matrix.what }}' -eq 'all') { dotnet run tools/windows-check.cs artifacts/published/IslandX.exe artifacts/pictures }
+          else { dotnet run tools/notes-loop.cs artifacts/published/IslandX.exe artifacts/pictures ${{ matrix.what }} ${{ matrix.what == 'fresh' && 30 || 150 }} }
